@@ -175,7 +175,6 @@ Table: Permission conditions for the password file
 | Windows | A regular file (not a symbolic link) owned by the user or `Administrators`, whose allow access control entries name only the user, `Administrators`, `SYSTEM`, and the creator owner (`CREATOR OWNER`). Read-only access for `Users` or `Everyone` is rejected too. Inherited permissions are evaluated the same way |
 
 These conditions prevent other users from both reading and modifying the password.  
-Files with mode `644` or `640` on Linux, or files that grant read access to `Users` on Windows, are rejected.  
 Restrict the file so that only you can read it, as shown in the steps above.
 
 On Windows, a file created outside the user profile (for example, under `C:\tools\`) inherits permissions from its parent folder, and is rejected under a folder that grants access to `Users` or others.  

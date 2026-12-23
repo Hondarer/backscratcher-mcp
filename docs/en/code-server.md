@@ -42,7 +42,7 @@ Supported targets are Linux x86_64, Linux arm64 (aarch64), and Windows amd64.
 Windows arm64 is not supported because upstream code-server releases do not provide a Windows arm64 build.  
 The bundled code-server version is 4.144.0 (based on VS Code 1.144.0).
 
-- **Linux targets**: Require `bash`, `tar`, `gzip`, `sha256sum`, and `od` (`python3` and `curl` are not required on the target). Because the Node.js runtime bundled with code-server requires glibc, musl-based distributions such as Alpine Linux are not supported. The `install` script stops before extracting the archive if glibc is absent or `HOME` is not writable.
+- **Linux targets**: Require `bash`, `tar`, `gzip`, `sha256sum`, `od`, `uname`, `tr`, `df`, `tail`, and `cut` (`python3` and `curl` are not required on the target). Because the Node.js runtime bundled with code-server requires glibc, musl-based distributions such as Alpine Linux are not supported. The `install` script stops before extracting the archive if glibc is absent or `HOME` is not writable.
 - **Windows targets**: Use Windows PowerShell 5.1 or PowerShell 7 with the built-in OS `tar.exe`.
 - **Clients**: Supported on Linux, macOS, and Windows. Linux and macOS clients use `curl` and `python3` during the download step.
 - **Containers**: code-server can also be injected into a running Linux container connected via `podman exec -i` or similar. See [Connecting into containers](container.md) for container-specific requirements.
@@ -75,9 +75,18 @@ The agent parses the bound port from code-server's `HTTP server listening on htt
 
 - If all ports in 8000–8079 are in use, `start` exits with `no free port in 8000-8079 on 127.0.0.1`.
 - Setting the `CODE_SERVER_PORT` environment variable pins a single port (and fails if that port is already in use).
-- On Windows targets, the folder to open is given in the URL. Append the path that `start.ps1` prints as `workspace URL path: /?folder=%2FC%3A%2FUsers%2Falice` to the client URL (`http://127.0.0.1:<client port>`). The Windows build of code-server redirects a folder given at startup to `?folder=C:\Users\alice`, which the browser cannot open ("unable to resolve filesystem provider"), so `start.ps1` does not pass the folder to code-server and the root URL opens an empty window. Folders on UNC paths are not supported.
 - If another process binds the chosen port between the availability check and startup, code-server exits with `EADDRINUSE` and the agent runs `start` again.
 - If `bridge` was registered with an allow rule for `127.0.0.1:8000` only and port 8000 is already in use, forwarding to the fallback port is rejected. In that case, the agent stops code-server and asks you to update the rule to `'127.0.0.1:80[0-7]?'` and reconnect.
+
+### Opening a folder on a Windows target
+
+On Windows targets, the folder to open is given in the URL.  
+Append the path that `start.ps1` prints as `workspace URL path: /?folder=%2FC%3A%2FUsers%2Falice` to the client URL (`http://127.0.0.1:<client port>`), and open it.
+
+The Windows build of code-server redirects a folder given at startup to `?folder=C:\Users\alice`, which the browser cannot open ("unable to resolve filesystem provider").  
+For this reason, `start.ps1` does not pass the folder to code-server, and the root URL opens an empty window.
+
+Folders on UNC paths are not supported.
 
 ## Multiple MCP connections using the same target user
 
@@ -193,7 +202,9 @@ Use either of the following approaches to install additional extensions:
 
 - **Uploading a `.vsix` file**: Have the agent upload a `.vsix` file from the client and install it with `install --extension <file>`.
 - **Using the [HTTP proxy through the client](client-proxy.md)**: Enable `--permit-proxy` on the target and `--proxy` on `bridge` with `--proxy-allow-host open-vsx.org:443` and `--proxy-allow-host openvsx.eclipsecontent.org:443` (one `--proxy-allow-host` with comma-separated values also works). Because code-server uses `HTTPS_PROXY` to reach the marketplace, both `install --extension <ID>` and installing from the Extensions view in the browser work.
-- **Requests to the target itself**: When `HTTPS_PROXY` or `HTTP_PROXY` is set, `start` adds `127.0.0.1`, `localhost`, and `::1` to `NO_PROXY` before starting code-server. Requests from terminals and extensions to the target itself (`127.0.0.1`, `localhost`) do not go through the proxy.
+
+When `HTTPS_PROXY` or `HTTP_PROXY` is set, `start` adds `127.0.0.1`, `localhost`, and `::1` to `NO_PROXY` before starting code-server.  
+Requests from terminals and extensions to the target itself (`127.0.0.1`, `localhost`) therefore do not go through the proxy.
 
 When using the Extensions view in the browser, different operations originate from different sides:
 
@@ -206,6 +217,13 @@ Table: Connectivity for the Extensions view
 
 - Installing an extension from a publisher for the first time prompts you to trust the publisher.
 - `proxy_status` on `bridge` may report `mobile.events.data.microsoft.com` (telemetry) as denied; extension search and installation work without it.
+
+## Client-side name resolution in extension and agent hosts
+
+To use client-side name resolution in the extension and agent hosts of a Linux target as well, see the [patched-copy mode of remote-dns](remote-dns.md#extension-and-agent-hosts-in-code-server). This mode is used only when you select it explicitly.
+
+In this mode, `start.sh` makes an independent copy (`code-server-<version>-remote-dns-v1`) of a supported distribution and patches only that copy. The patch sets the session's DNS adapter again just before child processes such as the extension host start.  
+Normal startup uses the original distribution.
 
 ## Stopping and uninstalling
 
@@ -253,7 +271,12 @@ Table: Disk usage on the target (approximate)
 
 ## Updating the version
 
-When the version in `version.env` is raised, each target keeps the old installation (about 700 MiB), the `-remote-dns-v1` copy, and the old release archive next to the new version, and `install` asks for another 768 MiB of free space.  
+When the version in `version.env` is raised, the following stay on the target next to the new version, and `install` asks for another 768 MiB of free space.
+
+- The old code-server installation (about 700 MiB)
+- The copy of the old installation (`-remote-dns-v1`). It stays when `start.sh` made it for [client-side name resolution](#client-side-name-resolution-in-extension-and-agent-hosts).
+- The release archive of the old version. It stays when `install` of that version has not succeeded since the archive was transferred.
+
 To update:
 
 1. Run `download`, send the kit, and run `install` for the new version (stop a running code-server with `job_stop` first).
@@ -283,7 +306,13 @@ On subsequent runs, unchanged files with matching SHA-256 hashes are skipped.
 
 ## Security considerations
 
-- Operations performed inside code-server's built-in terminal and file explorer do not go through `backscratcher`, so none of its policy restrictions (`--allow-command`, `--allow-path`, `--deny-command`, etc.), redaction (`--redact`) or confirmation (`--confirm`) applies, and they are not logged in `backscratcher`'s audit log (only the port-forward connection `forward_connect` is logged on the target). When the target has any restriction (`restrictions` in `sys_get_info`, including redaction and confirmation), the agent explains this whatever the entries are and asks for explicit user approval before proceeding. Target administrators control whether this path is available via `--permit-forward-local`.
+- Operations performed inside code-server's built-in terminal and file explorer do not go through `backscratcher`. None of the following restrictions and records of `backscratcher` therefore applies to them.
+    - Policy restrictions (`--allow-command`, `--allow-path`, `--deny-command`, etc.)
+    - Redaction (`--redact`)
+    - Confirmation (`--confirm`)
+    - Recording in the audit log (only the port-forward connection `forward_connect` is logged on the target)
+- When the target has any restriction (`restrictions` in `sys_get_info`, including redaction and confirmation), the agent explains, whatever the entries are, that these restrictions and records do not apply, and asks for explicit user approval before proceeding.
+- Target administrators control whether the port-forward path to code-server is available via `--permit-forward-local`.
 - Because the local listening port on the client does not authenticate callers, other local users on the client machine can connect to it. Do not disable code-server's password authentication.
 - code-server binds exclusively to `127.0.0.1` on the target and is not reachable from the target's external network interfaces.
 
@@ -291,9 +320,6 @@ On subsequent runs, unchanged files with matching SHA-256 hashes are skipped.
 
 The skill scripts are adapted from `download`, `install`, `start`, and `uninstall` in [code-server-launcher](https://github.com/Hondarer/code-server-launcher), and the default settings and extension list match `code-server-container`.  
 For instructions on updating the bundled code-server version, see the [Development Guide](development.md#maintaining-the-code-server-injection-skill).
-
-To use client-side name resolution in extension and agent hosts, see the [explicit remote-dns mode](remote-dns.md).  
-It applies a scoped patch to an independent copy of a supported distribution; normal startup uses the original installation.
 
 ## Verified scope
 

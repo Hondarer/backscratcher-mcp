@@ -4,53 +4,54 @@
 > この文書が正本です。英訳は [../en/ssh-password.md](../en/ssh-password.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
 パスワード認証の SSH サーバー (ジャンプ サーバーや接続先) に、パスワードを入力せずに接続する方法を説明します。  
-`backscratcher ssh-pass` で `USER@HOST` ごとにパスワードを保存しておくと、OpenSSH 標準の `SSH_ASKPASS` の仕組みで `ssh` に渡します。  
-渡す経路は次の 3 つで、Linux、macOS、Windows で同じ操作です。
+`backscratcher ssh-pass` で `USER@HOST` ごとにパスワードを保存しておくと、`backscratcher` が OpenSSH 標準の `SSH_ASKPASS` の仕組みで `ssh` に渡します。  
+パスワードは、次の 3 つのどの方法で起動した `ssh` にも渡されます。  
+操作は Linux、macOS、Windows で同じです。
 
 - `backscratcher bridge` が起動する `ssh` (MCP のエージェント)
 - `backscratcher ssh`、`backscratcher scp` (`ssh`、`scp` の代わりに使うラッパー。スクリプトや `backscratcher-connect` スキル)
 - 専用のフォルダーに `ssh`、`scp` という名前で置いた `backscratcher` (VS Code Remote - SSH の `remote.SSH.path`)
 
-経路 (`ProxyJump`、`ProxyCommand`、ユーザー名、ポート) は、ほかの用途と同じくクライアントの `~/.ssh/config` に記述します。
+経路 (`ProxyJump`、`ProxyCommand`、ユーザー名、ポート) は、ほかの用途と同じく接続元の `~/.ssh/config` に記述します。
 
 ## 使いどころ
 
 - 公開鍵認証を使えない (使わせてもらえない) ジャンプ サーバーや接続先を、MCP のエージェントや VS Code から使う。
-- 認証付き HTTP プロキシ ([SSH 経路プロキシ](ssh-proxy.md)) の先にあるパスワード認証のサーバーへ接続する。プロキシのパスワードは `--password-file` で、SSH のパスワードは `ssh-pass` で、それぞれ保存します。
-- 1 段目のサーバーにだけパスワードで入り、2 段目へは 1 段目のサーバー上の鍵や hostbased 認証で入る (クライアントは 1 段目と 2 段目の間の認証に関与しない)。
+- 認証付き HTTP プロキシ ([SSH 経路プロキシ](ssh-proxy.md)) の先にあるパスワード認証のサーバーへ接続する。プロキシのパスワードは `--password-file` で、SSH のパスワードは `ssh-pass` で、それぞれ保存する。
+- 1 段目のサーバーにだけパスワードで入り、2 段目へは 1 段目のサーバー上の鍵や hostbased 認証で入る (接続元は 1 段目と 2 段目の間の認証に関与しない)。
 
 ## 2 つの構成
 
 Table: 多段 SSH の 2 つの構成
 
-| 構成 | 経路の書き方 | クライアントが認証する段 | 保存するパスワード |
+| 構成 | 経路の書き方 | 接続元が認証する段 | 保存するパスワード |
 | --- | --- | --- | --- |
 | A: 各段がパスワード認証 | 2 段目の Host ブロックに `ProxyJump hop1` | 1 段目と 2 段目 | 1 段目と 2 段目の `USER@HOST` |
 | B: 2 段目は 1 段目の鍵または hostbased 認証 | 入れ子の `ssh hop1 ssh target` | 1 段目だけ | 1 段目の `USER@HOST` |
 
 ```mermaid
 flowchart LR
-    C["クライアント<br/>ssh (保存したパスワード)"] -->|"CONNECT (Basic 認証)"| P["SSH 経路プロキシ"]
+    C["接続元<br/>ssh (保存したパスワード)"] -->|"CONNECT (Basic 認証)"| P["SSH 経路プロキシ"]
     P --> H1["hop1<br/>パスワード認証"]
-    H1 -->|"A: ProxyJump (クライアントが認証)"| T2["target2<br/>パスワード認証"]
+    H1 -->|"A: ProxyJump (接続元が認証)"| T2["target2<br/>パスワード認証"]
     H1 -->|"B: hop1 上の ssh (hop1 の鍵)"| T3["target3<br/>公開鍵・hostbased 認証"]
 ```
 
 Figure: 多段 SSH でのパスワード認証の 2 つの構成
 
-- **A**: 2 段目の SSH はクライアントから 1 段目の転送を通して張られます。2 段目のパスワードは暗号化された SSH の中で送られるため、1 段目のサーバーからは読めません。1 段目の sshd でポート転送 (`AllowTcpForwarding`) の許可が必要です。
-- **B**: 2 段目の `ssh` は 1 段目のサーバー上で動き、1 段目のサーバーの鍵 (`~/.ssh/id_*`) や hostbased 認証で 2 段目に入ります。クライアントに保存したパスワードは 2 段目には使われません。1 段目の sshd でポート転送を許可していなくても使えます。
+- **A**: 2 段目の SSH は接続元から 1 段目の転送を通して張られます。2 段目のパスワードは暗号化された SSH の中で送られるため、1 段目のサーバーからは読めません。1 段目の sshd でポート転送 (`AllowTcpForwarding`) の許可が必要です。
+- **B**: 2 段目の `ssh` は 1 段目のサーバー上で動き、1 段目のサーバーの鍵 (`~/.ssh/id_*`) や hostbased 認証で 2 段目に入ります。接続元に保存したパスワードは 2 段目には使われません。1 段目の sshd でポート転送を許可していなくても使えます。
 
 ## 前提
 
-- クライアントの OpenSSH は 8.5 以降です (Windows の OpenSSH、Git for Windows の OpenSSH を含みます)。8.5 より前は既定で無効です ([OpenSSH 8.5 より前](#openssh-85-より前) を参照)。
+- 接続元の OpenSSH は 8.5 以降です (Windows の OpenSSH、Git for Windows の OpenSSH を含みます)。8.5 より前は既定で無効です ([OpenSSH 8.5 より前](#openssh-85-より前) を参照)。
 - エージェントが使う各段のホスト鍵は、あらかじめ `known_hosts` に登録しておきます。エージェントが起動する `ssh` はホスト鍵の確認に答えられず、未登録のホストへの接続は失敗します。
 
 ## 手順
 
 ### 経路の記述
 
-クライアントの `~/.ssh/config` に経路を記述します。  
+接続元の `~/.ssh/config` に経路を記述します。  
 次の例は、SSH 経路プロキシの先の hop1 (パスワード認証) から、構成 A の target2 と構成 B の target3 へ進むものです。
 
 ```text
@@ -67,8 +68,8 @@ Host target2
     ServerAliveInterval 30
 ```
 
-- 構成 B の target3 は、クライアントの `~/.ssh/config` には記述しません。hop1 のサーバー上で、hop1 の利用者の鍵 (`~/.ssh/id_ed25519` など) と、必要に応じて `~/.ssh/config` (`User` など) を用意し、`ssh target3` が対話なしで通ることを確かめておきます。
-- Windows のクライアントでは、パスの区切りに `/` を使用します (例: `C:/Users/alice/bin/backscratcher.exe`)。
+- 構成 B の target3 は、接続元の `~/.ssh/config` には記述しません。hop1 のサーバー上で、hop1 のユーザーの鍵 (`~/.ssh/id_ed25519` など) と、必要に応じて `~/.ssh/config` (`User` など) を用意し、`ssh target3` が対話なしで通ることを確かめておきます。
+- Windows の接続元では、パスの区切りに `/` を使用します (例: `C:/Users/alice/bin/backscratcher.exe`)。
 - `NumberOfPasswordPrompts` は既定 (3) のままにしてください。保存したパスワードが拒否されたことを、`ssh` の 2 回目の問い合わせで検出します ([動作](#動作) を参照)。1 にすると検出できず、誤ったパスワードを接続のたびに送ります。
 - `PreferredAuthentications` を指定する場合は、サーバーが使う方式 (`password`、`keyboard-interactive`) を含めます。
 
@@ -108,7 +109,8 @@ backscratcher ssh -T hop1 ssh -T target3 id -un
 ### エージェントへの登録
 
 `bridge` が起動する `ssh` には、保存したパスワードが渡されます。  
-クライアントで動く `ssh` には `BatchMode=yes` を指定しません (指定するとパスワード認証を行いません)。  
+接続元で動く `ssh` には `BatchMode=yes` を指定しないでください。  
+指定すると、`ssh` はパスワード認証を行いません。  
 保存したパスワードを使う `ssh` は端末からの入力を待たないため、認証に失敗した場合はすぐに終了します。
 
 ```bash
@@ -131,11 +133,15 @@ export BACKSCRATCHER_SSH="/home/alice/.local/bin/backscratcher ssh"
 
 1. 専用のフォルダーを作り、`backscratcher` を `ssh` と `scp` という名前で置きます (VS Code は、`remote.SSH.path` と同じフォルダーの `scp` でサーバーを転送するため)。このフォルダーは `PATH` に加えません。`backscratcher` を更新したら、ハード リンクとコピーは作り直してください。
 
-    ```text
-    mkdir -p ~/.local/share/backscratcher/vscode-ssh                                  (Linux・macOS)
+    Linux・macOS では、次のコマンドを実行します。
+
+    ```bash
+    mkdir -p ~/.local/share/backscratcher/vscode-ssh
     ln -s ~/.local/bin/backscratcher ~/.local/share/backscratcher/vscode-ssh/ssh
     ln -s ~/.local/bin/backscratcher ~/.local/share/backscratcher/vscode-ssh/scp
     ```
+
+    Windows では、次のコマンドを実行します。
 
     ```powershell
     # Windows (PowerShell)。ハード リンクは同じドライブに作る
@@ -144,7 +150,7 @@ export BACKSCRATCHER_SSH="/home/alice/.local/bin/backscratcher ssh"
     New-Item -ItemType HardLink -Path C:\Users\alice\bin\vscode-ssh\scp.exe -Target C:\Users\alice\bin\backscratcher.exe
     ```
 
-    この `ssh`・`scp` は、`PATH` 上の本物の `ssh`・`scp` (自身は除く) を実行します。自身かどうかは、同じファイル (リンク) であるかに加え、ファイルの内容に `backscratcher` の識別子があるか (コピー) でも判定します。それでも `backscratcher` どうしが 3 回続けて起動し合った場合 (`ssh` という名前のスクリプトが `backscratcher` を起動する場合など) は、環境変数 `BACKSCRATCHER_WRAPPER_DEPTH` で検出してエラーにします。別の版を使う場合は、環境変数 `BACKSCRATCHER_SSH_PATH`、`BACKSCRATCHER_SCP_PATH` で指定します。
+    この `ssh`・`scp` は、`PATH` 上の本物の `ssh`・`scp` を実行します ([本物の ssh と scp の見分け方](#本物の-ssh-と-scp-の見分け方))。別の版を使う場合は、環境変数 `BACKSCRATCHER_SSH_PATH`、`BACKSCRATCHER_SCP_PATH` で指定してください。
 
 2. VS Code の設定で、`remote.SSH.path` に専用のフォルダーの `ssh` の絶対パスを指定します。接続先の OS を尋ねられないよう、`remote.SSH.remotePlatform` も指定しておきます。
 
@@ -157,7 +163,7 @@ export BACKSCRATCHER_SSH="/home/alice/.local/bin/backscratcher ssh"
 
 3. 「Remote-SSH: Connect to Host...」で `target2` に接続します。保存したパスワードは自動で渡され、保存していない `USER@HOST` のパスワード、拒否されたパスワード、ホスト鍵の確認は、VS Code の入力欄で尋ねられます。
 
-構成 B の target3 には、VS Code Remote - SSH から直接接続できません (VS Code の `ssh` はクライアントで動き、hop1 の鍵を使えないため)。  
+構成 B の target3 には、VS Code Remote - SSH から直接接続できません (VS Code の `ssh` は接続元で動き、hop1 の鍵を使えないため)。  
 [VS Code Remote - SSH での接続先の利用](vscode-remote-ssh.md) の構成 (エージェントの MCP 接続を経由したポート転送) を使ってください。  
 この構成では、VS Code は専用の鍵で接続し、パスワードは `bridge` だけが使います。
 
@@ -189,25 +195,73 @@ Table: 環境変数
 
 ## 動作
 
-- **環境の設定**: `bridge`、`backscratcher ssh`、`backscratcher scp` は、`ssh -V` で版を確かめ、8.5 以降であれば `SSH_ASKPASS` (`backscratcher` 自身) と `SSH_ASKPASS_REQUIRE=force` を設定します。`bridge` は、`COMMAND` が `ssh` であればその `ssh` の版を、スクリプトなどであれば `PATH` 上の `ssh` の版を確かめます。すでに `SSH_ASKPASS` が設定されている場合 (VS Code など) は、それを次の問い合わせ先として残します。`ProxyJump` のために `ssh` が起動する `ssh` も、同じ環境を引き継ぎます。
-- **答える問い合わせ**: `ssh` から呼び出された `backscratcher` は、次の 2 つの形式の問い合わせにだけ、保存したパスワードを返します。
-    - `USER@HOST's password:` (パスワード認証。文字列は `ssh` が作ります)
-    - `(USER@HOST) Password:` (キーボード インタラクティブ認証で、サーバーの問い合わせが `Password:` のもの。PAM の既定の問い合わせです。`(USER@HOST)` は `ssh` 8.5 以降が付けるため、サーバーは別の `USER@HOST` を名乗れません)
-- **呼び出し元**: 保存したパスワードを返す前に、ヘルパーの直接の親プロセスが `ssh` であることを確かめます。
-    - **確認方法**: 実行ファイルの完全なパスは、Linux では `/proc/<pid>/exe`、macOS では `sysctl` の `kern.procargs2`、Windows では `QueryFullProcessImageName` で取得します。ファイル名が `ssh` (Windows では大文字と小文字を区別せず `ssh.exe`) であり、そのファイルが `backscratcher` 自身の実行ファイルと同じファイルでないことを要します。`backscratcher` を `ssh` の名前で置いたラッパーから直接呼ばれた場合は、この確認で失敗します。
-    - **失敗時の動作**: 保存したパスワードを返さず、標準エラーに `backscratcher askpass: the caller is not ssh (REASON), so the stored password is not sent` を出力します (`REASON` は、実行ファイルを読めない、`caller is <パス>`、`caller is backscratcher itself` などです)。その後、以前のヘルパー (`BACKSCRATCHER_SSH_ASKPASS_NEXT`) へ渡すか、標準エラーが端末なら端末で尋ねます。どちらもなければ失敗します。初回利用の記録と拒否の記録は変えず、プロセスも止めません。
-    - **非対応 OS**: Linux、macOS、Windows 以外では実行ファイルのパスを取得できないため (`executable path is not available on this OS`)、保存したパスワードは返しません。
-- **答えない問い合わせ**: 保存していない `USER@HOST`、ホスト鍵の確認、鍵のパスフレーズ、ワンタイム パスワードなどの問い合わせには答えず、次の問い合わせ先 (VS Code の入力欄など) に渡します。
-    - 次の問い合わせ先がなく、標準エラーが端末の場合は、`ssh` 自身と同じように端末で尋ねます (パスワードはエコーなし、`(yes/no` の確認はエコーあり)。手元のターミナルで実行した場合と、ターミナルの表示を読み取る VS Code Remote - SSH (Windows の既定) は、この問い合わせに答えられます。
-    - どちらもなければ (エージェントが起動した `ssh` など、標準エラーがパイプの場合)、入力を待たずに `ssh` の認証は失敗します。
-- **拒否の検出**: 保存したパスワードは、1 つの `ssh` のプロセスにつき 1 回だけ渡します。
-    - 渡したことの記録 (保存先の状態ファイル) を作れない場合 (保存先に書き込めない場合など) は、パスワードを渡さず、原因を標準エラーに出力して、下記の拒否と同じ扱いにします。
-    - 同じ `ssh` から同じ `USER@HOST` を再び問い合わされた場合は、サーバーがパスワードを拒否したと判断し、拒否を記録します。記録したパスワードは、`ssh-pass set` で置き換えるまでどの接続にも渡さず、上記と同じく次の問い合わせ先または端末で尋ねます。
-    - どちらもない場合は、その `ssh` を終了させます (`ssh` は応答がなくても空のパスワードで試行を続け、サーバーはそれも失敗として数えるため)。このとき `ssh` の終了コードは、Linux・macOS では 143 (SIGTERM)、Windows では 255 です。これにより、誤ったパスワードによるサーバー側の失敗は 1 回にとどまり、エージェントが再接続を繰り返してもアカウントのロックにつながりません。
-- **保存先**: 1 つの `USER@HOST` につき 1 つのファイルです。
-    - **作成と保存形式**: 存在しないディレクトリは本人だけが使える権限で作ります (Linux・macOS は `0700`、Windows は本人だけを許可する保護された DACL)。Linux・macOS は、ファイルを `0600` で作成し、パスワードを 1 行で保存します。Windows は、ファイルに本人だけを許可する保護された DACL を設定し、パスワードを DPAPI (利用者の資格情報) で暗号化して保存します。
-    - **読み取り時の確認**: ディレクトリとファイルが本人の所有で、本人以外に権限を与えていないこと、ファイルが通常のファイル (リンクではない) であることを確認します。Linux・macOS では、ディレクトリが `0700`、ファイルが `0600` であることです。Windows では、DACL が許可するのが本人、SYSTEM、Administrators だけであることです。満たさない場合はエラーにしてパスワードを使いません (Linux・macOS のエラーは `chmod` を示します)。この条件は、他者の読み取りを許す [経路プロキシのパスワード ファイル](ssh-proxy.md#パスワード-ファイルの権限の確認) の条件より厳しくなっています。保存時も、権限が広い既存のディレクトリは受け付けません。
-- **保護の水準**: Linux・macOS ではパスワードを暗号化せずに保存するため、保護の水準はパスフレーズなしの秘密鍵と同等です。Windows では、同じ利用者として動くプログラムは復号できますが、ディスクやバックアップから取り出したファイルだけでは復号できません。
+### 環境の設定
+
+`bridge`、`backscratcher ssh`、`backscratcher scp` は、`ssh -V` で版を確かめ、8.5 以降であれば `SSH_ASKPASS` (`backscratcher` 自身) と `SSH_ASKPASS_REQUIRE=force` を設定します。  
+`bridge` は、`COMMAND` が `ssh` であればその `ssh` の版を、スクリプトなどであれば `PATH` 上の `ssh` の版を確かめます。
+
+すでに `SSH_ASKPASS` が設定されている場合 (VS Code など) は、それを次の問い合わせ先として残します。  
+`ProxyJump` のために `ssh` が起動する `ssh` も、同じ環境を引き継ぎます。
+
+### 本物の ssh と scp の見分け方
+
+`backscratcher ssh`、`backscratcher scp` と、`ssh`、`scp` という名前で置いた `backscratcher` は、既定では `PATH` 上の `ssh`・`scp` のうち、`backscratcher` 自身を除いたものを実行します。  
+自身かどうかは、同じファイル (リンク) であるかに加え、ファイルの内容に `backscratcher` の識別子があるか (コピー) でも判定します。
+
+それでも `backscratcher` どうしが 3 回続けて起動し合った場合 (`ssh` という名前のスクリプトが `backscratcher` を起動する場合など) は、環境変数 `BACKSCRATCHER_WRAPPER_DEPTH` で検出してエラーにします。
+
+### 問い合わせへの答え方
+
+`ssh` から呼び出された `backscratcher` (ヘルパー) は、次の 2 つの形式の問い合わせにだけ、保存したパスワードを返します。
+
+- `USER@HOST's password:` (パスワード認証。文字列は `ssh` が作ります)
+- `(USER@HOST) Password:` (キーボード インタラクティブ認証で、サーバーの問い合わせが `Password:` のもの。PAM の既定の問い合わせです。`(USER@HOST)` は `ssh` 8.5 以降が付けるため、サーバーは別の `USER@HOST` を名乗れません)
+
+保存していない `USER@HOST`、ホスト鍵の確認、鍵のパスフレーズ、ワンタイム パスワードなどの問い合わせには答えず、次の問い合わせ先 (VS Code の入力欄など) に渡します。
+
+次の問い合わせ先がなく、標準エラーが端末の場合は、`ssh` 自身と同じように端末で尋ねます (パスワードはエコーなし、`(yes/no` の確認はエコーあり)。  
+接続元のターミナルで実行した場合と、ターミナルの表示を読み取る VS Code Remote - SSH (Windows の既定) は、この問い合わせに答えられます。
+
+どちらもなければ (エージェントが起動した `ssh` など、標準エラーがパイプの場合)、入力を待たずに `ssh` の認証は失敗します。
+
+### 呼び出し元の確認
+
+保存したパスワードを返す前に、ヘルパーの直接の親プロセスが `ssh` であることを確かめます。
+
+実行ファイルの完全なパスは、Linux では `/proc/<pid>/exe`、macOS では `sysctl` の `kern.procargs2`、Windows では `QueryFullProcessImageName` で取得します。  
+ファイル名が `ssh` (Windows では大文字と小文字を区別せず `ssh.exe`) であり、そのファイルが `backscratcher` 自身の実行ファイルと同じファイルでないことを要します。  
+`backscratcher` を `ssh` の名前で置いたラッパーから直接呼ばれた場合は、この確認で失敗します。
+
+確認に失敗した場合は、保存したパスワードを返さず、標準エラーに `backscratcher askpass: the caller is not ssh (REASON), so the stored password is not sent` を出力します (`REASON` は、実行ファイルを読めない、`caller is <パス>`、`caller is backscratcher itself` などです)。  
+その後、次の問い合わせ先 (`BACKSCRATCHER_SSH_ASKPASS_NEXT`) へ渡すか、標準エラーが端末なら端末で尋ねます。どちらもなければ失敗します。  
+パスワードを渡したことの記録と拒否の記録は変えず、呼び出し元のプロセスも終了させません。
+
+Linux、macOS、Windows 以外では実行ファイルのパスを取得できないため (`executable path is not available on this OS`)、保存したパスワードは返しません。
+
+### 拒否の検出
+
+保存したパスワードは、1 つの `ssh` のプロセスにつき 1 回だけ渡し、渡したことを保存先の状態ファイルに記録します。  
+同じ `ssh` から同じ `USER@HOST` を再び問い合わされた場合は、サーバーがパスワードを拒否したと判断し、拒否を記録します。  
+拒否を記録したパスワードは、`ssh-pass set` で置き換えるまでどの接続にも渡さず、次の問い合わせ先または端末で尋ねます。
+
+次の問い合わせ先も端末もない場合、`ssh` は応答がなくても空のパスワードで試行を続け、サーバーはそれも失敗として数えます。  
+これを防ぐため、`backscratcher` はその `ssh` を終了させます。  
+このとき `ssh` の終了コードは、Linux・macOS では 143 (SIGTERM)、Windows では 255 です。  
+これにより、誤ったパスワードによるサーバー側の失敗は 1 回にとどまり、エージェントが再接続を繰り返してもアカウントのロックにつながりません。
+
+渡したことを記録できない場合 (保存先に書き込めない場合など) は、パスワードを渡さず、原因を標準エラーに出力します。  
+その後は拒否された場合と同じく、次の問い合わせ先または端末で尋ね、どちらもなければその `ssh` を終了させます。
+
+### 保存先と保護
+
+パスワードは、1 つの `USER@HOST` につき 1 つのファイルに保存します。
+
+- **作成と保存形式**: 存在しないディレクトリは本人だけが使える権限で作ります (Linux・macOS は `0700`、Windows は本人だけを許可する保護された DACL)。Linux・macOS は、ファイルを `0600` で作成し、パスワードを 1 行で保存します。Windows は、ファイルに本人だけを許可する保護された DACL を設定し、パスワードを DPAPI (ユーザーの資格情報) で暗号化して保存します。
+- **読み取り時の確認**: ディレクトリとファイルが本人の所有で、本人以外に権限を与えていないこと、ファイルが通常のファイル (リンクではない) であることを確認します。条件は OS によって次のように異なります。
+    - Linux・macOS では、グループとその他のユーザーに権限がないこと (ディレクトリは `0700`、ファイルは `0600` など) を条件とします。
+    - Windows では、所有者が本人または Administrators で、DACL が許可する相手が本人、SYSTEM、Administrators、作成者所有者だけであることを条件とします。
+- **条件を満たさない場合**: エラーにしてパスワードを使いません (Linux・macOS で権限が原因の場合、エラーは `chmod` を示します)。この条件は、他者の読み取りを許す [経路プロキシのパスワード ファイル](ssh-proxy.md#パスワード-ファイルの権限の確認) の条件より厳しくなっています。保存時も、権限が広い既存のディレクトリは受け付けません。
+- **保護の水準**: Linux・macOS ではパスワードを暗号化せずに保存するため、保護の水準はパスフレーズなしの秘密鍵と同等です。Windows では、同じユーザーとして動くプログラムは復号できますが、ディスクやバックアップから取り出したファイルだけでは復号できません。
 
 ## OpenSSH 8.5 より前
 
@@ -219,8 +273,10 @@ OpenSSH 8.5 より前の `ssh` は、キーボード インタラクティブ認
 この場合は、次の条件をすべて満たしてください。
 
 - `~/.ssh/config` の末尾の `Host *` に `PreferredAuthentications publickey,password` を記述し、キーボード インタラクティブ認証を使わない。OpenSSH 8.0p1 では、`KbdInteractiveAuthentication no` と `ChallengeResponseAuthentication no` を指定してもキーボード インタラクティブ認証が行われます。
-- `ssh` を端末のないプロセスから起動する。8.4 より前の `ssh` は、端末を開けるときは端末から読み取ります。`bridge` は、この場合 `ssh` を新しいセッション (端末なし) で起動します。`backscratcher ssh` は端末を切り離しません。
-- 問い合わせには `USER@HOST's password:` の形式だけを答えます (キーボード インタラクティブ認証のサーバーには使えません)。また、`DISPLAY` が未設定の場合は `DISPLAY` にも値を設定します。
+- `ssh` を端末のないプロセスから起動する。8.4 より前の `ssh` は、端末を開けるときは端末から読み取ります。`bridge` は、この場合 `ssh` を新しいセッション (端末なし) で起動します。`backscratcher ssh` は端末を切り離さないため、端末のないプロセスから実行してください。
+
+この場合、`backscratcher` は `USER@HOST's password:` の形式の問い合わせにだけ答えます。キーボード インタラクティブ認証のサーバーには使えません。  
+また、`DISPLAY` が未設定の場合は、`backscratcher` が `ssh` の環境の `DISPLAY` にも値を設定します。
 
 ## 検証済みの範囲
 
@@ -229,7 +285,7 @@ Table: 検証済みの範囲
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | 保存・取得・削除・一覧、キーの正規化、問い合わせの照合 (偽装した問い合わせの拒否を含む)、拒否の検出と記録、次の問い合わせ先への受け渡し、版の判定、環境の組み立て | 検証済 | 自動テストを Linux (go1.26.0) と Windows 11 Pro for Workstations (ビルド 26300、amd64) で実行。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
-| 構成 A・B、SSH 経路プロキシとの併用、`backscratcher-connect` スキルのスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、`bridge` 経由の MCP の操作 (`exec_run`)、拒否の検出 (サーバー側の失敗が 1 回であること、再接続で送らないこと、`set` の後に成功すること)、`ssh`・`scp` のシンボリック リンク (専用のフォルダーを `PATH` の先頭に置いた場合を含む) | 検証済 | クライアントは Oracle Linux 10.2 のコンテナー (OpenSSH 9.9p1)。Squid 6.10 (Basic 認証)、hop1 (パスワード認証)、target2 (キーボード インタラクティブ認証、PAM)、target3 (hop1 の鍵のみ) は Oracle Linux 10.2 の OpenSSH 9.9p1 のコンテナー (Podman 4.9.4、WSL2) |
+| 構成 A・B、SSH 経路プロキシとの併用、`backscratcher-connect` スキルのスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、`bridge` 経由の MCP の操作 (`exec_run`)、拒否の検出 (サーバー側の失敗が 1 回であること、再接続で送らないこと、`set` の後に成功すること)、`ssh`・`scp` のシンボリック リンク (専用のフォルダーを `PATH` の先頭に置いた場合を含む) | 検証済 | 接続元は Oracle Linux 10.2 のコンテナー (OpenSSH 9.9p1)。Squid 6.10 (Basic 認証)、hop1 (パスワード認証)、target2 (キーボード インタラクティブ認証、PAM)、target3 (hop1 の鍵のみ) は Oracle Linux 10.2 の OpenSSH 9.9p1 のコンテナー (Podman 4.9.4、WSL2) |
 | 同上 (VS Code 以外)。DPAPI での保存、次の問い合わせ先 (`.cmd`) への受け渡し、`ssh.exe`・`scp.exe` のハード リンク (`scp` は Windows の OpenSSH と Git for Windows の両方)、ラッパーを強制終了したときに本物の `ssh.exe` が残らないこと | 検証済 | Windows 11 Pro for Workstations (ビルド 26300) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。サーバー側は上記のコンテナー |
 | Windows: ほかのアカウントが所有する保存先のフォルダーと、保存したパスワードのファイルの拒否 | 検証済 | 自動テスト (`internal/ownerdir`)。所有者を書き換える権限 (`SeRestorePrivilege`) が要り、ない環境では飛ばす。CI (GitHub Actions の `windows-latest`、Windows Server 2025) と、Windows 11 (ビルド 26300.9974、amd64) の仮想マシンの昇格した管理者のセッション |
 | 偽装した問い合わせ (`alice@hop1's password:`、`(alice@hop1) Password:` をキーボード インタラクティブ認証で送る試験用サーバー) に保存したパスワードを渡さないこと | 検証済 | OpenSSH 9.9p1 (Linux)、Windows の OpenSSH 9.5p2、Git for Windows の OpenSSH 10.6p1 |
@@ -237,18 +293,18 @@ Table: 検証済みの範囲
 | OpenSSH 8.4 を 8.5 より前として扱うこと (版の判定) | 検証済 | 自動テスト (`OpenSSH_8.4p1` の出力) |
 | OpenSSH 8.4 での既定の無効と `BACKSCRATCHER_SSH_ASKPASS_LEGACY=1`、`PreferredAuthentications publickey,password` で偽装した問い合わせ (キーボード インタラクティブ認証を先に提示する試験用サーバー) に渡さないこと。指定しない場合は渡ること | 検証済 | podman のコンテナーの Debian 11 (OpenSSH 8.4p1、WSL2、amd64) |
 | VS Code Remote - SSH: 専用のフォルダーの `ssh.exe`・`scp.exe` での接続 (オフラインの接続先への `scp` によるサーバーの転送を含む)、保存していない・拒否されたパスワードの入力欄での入力、ウィンドウを閉じた後にプロセスが残らないこと。ターミナル方式 (既定) と `remote.SSH.useLocalServer: true` の両方 | 検証済 | VS Code 1.145.3 (ZIP 版)、Remote-SSH 0.128.0、Windows 11 Pro for Workstations (ビルド 26300)。`ssh` は Git for Windows の OpenSSH 10.6p1。Windows の OpenSSH 9.5p2 では接続と入力欄での入力 (サーバーの転送は除く) |
-| macOS のクライアントでの接続 (自動テスト以外) | 未検証 | なし |
-| 保存したパスワードを返すのは、呼び出し元の実行ファイルの名前が `ssh` (Windows は `ssh.exe`。大文字と小文字は区別しない) で、`backscratcher` 自身ではないときだけ。名前が違う、自身である、実行ファイルを読めないときは返さず、以前のヘルパーまたは端末へ渡し、利用の記録は変えない | 検証済 | 自動テスト (`internal/sshpass`)。Linux。CI は保存・取得の行と同じ |
+| macOS の接続元での接続 (自動テスト以外) | 未検証 | なし |
+| 保存したパスワードを返すのは、呼び出し元の実行ファイルの名前が `ssh` (Windows は `ssh.exe`。大文字と小文字は区別しない) で、`backscratcher` 自身ではないときだけ。名前が違う、自身である、実行ファイルを読めないときは返さず、次の問い合わせ先または端末へ渡し、パスワードを渡したことの記録と拒否の記録は変えない | 検証済 | 自動テスト (`internal/sshpass`)。Linux。CI は保存・取得の行と同じ |
 | 呼び出し元の実行ファイルのパスの取得 (Linux は `/proc/<pid>/exe`、macOS は `kern.procargs2`、Windows は `QueryFullProcessImageName`)。実行中のプロセス自身のパスを取り、そのプロセスは `ssh` ではないため拒否する | 検証済 | 自動テスト (`internal/sshpass`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
 | Linux、macOS、Windows 以外の OS で、保存したパスワードを返さないこと | 未検証 | なし (CI の対象 OS は Linux、macOS、Windows) |
 
 ## 制限
 
-- 入れ子の `ssh hop1 ssh target` では、2 段目の `ssh` が中継サーバー上で動くため、クライアントに保存したパスワードを 2 段目に使えません。2 段目もパスワード認証の場合は `ProxyJump` (構成 A) を使ってください。
+- 入れ子の `ssh hop1 ssh target` では、2 段目の `ssh` が中継サーバー上で動くため、接続元に保存したパスワードを 2 段目に使えません。2 段目もパスワード認証の場合は `ProxyJump` (構成 A) を使ってください。
 - パスワードの照合はユーザー名とホスト名だけで行い、ポート番号は区別しません。同じ名前の別のホストを区別するには、`HostKeyAlias` で別の名前を付けます。
 - 鍵のパスフレーズ、ワンタイム パスワードなど `Password:` 以外のキーボード インタラクティブ認証の問い合わせ、パスワードの変更の要求には対応していません。
 - 同じ `ssh` のプロセスが同じ `USER@HOST` のパスワードを 2 回求める構成 (`AuthenticationMethods password,keyboard-interactive` など) では、2 回目を拒否と判断します。
 - Linux・macOS の OS の資格情報ストア (Secret Service、キーチェーン) には対応していません。
-- 同じ利用者のプロセスは、本物の `ssh` を自分のサーバーへ接続させれば (`ProxyCommand` など)、そのサーバーでパスワードを受け取れます。呼び出し元の確認は、`ssh` 以外のプログラムがヘルパーから直接パスワードを取り出すことを防ぎます。
+- 同じユーザーのプロセスは、本物の `ssh` を自分のサーバーへ接続させれば (`ProxyCommand` など)、そのサーバーでパスワードを受け取れます。呼び出し元の確認は、`ssh` 以外のプログラムがヘルパーから直接パスワードを取り出すことを防ぎます。
 - `ssh` という名前の、`backscratcher` ではないファイルは、ファイル名の確認を通ります。
 - Linux、macOS、Windows 以外では、保存したパスワードを返しません。

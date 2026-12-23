@@ -14,7 +14,7 @@ flowchart LR
 
 Figure: Connection architecture for containers
 
-This guide covers binary deployment, agent registration, and caveats specific to containers. For features shared with SSH targets, see the [User Guide](user-guide.md).
+For features shared with SSH targets, see the [User Guide](user-guide.md).
 
 ## Supported environments
 
@@ -24,7 +24,7 @@ This guide covers binary deployment, agent registration, and caveats specific to
 
 ## Specifying the route
 
-The scripts in the `backscratcher-connect` skill accept a container as the final element of the comma-separated `ROUTE` argument (after any SSH jump hosts).
+The scripts in the `backscratcher-connect` skill accept one container, only as the final element of the comma-separated `ROUTE` argument (after any SSH jump hosts).
 
 Table: Container route elements
 
@@ -35,7 +35,6 @@ Table: Container route elements
 | `kubectl:<pod>` | `kubectl exec -i ... <pod> -- sh -c <command>` | `BACKSCRATCHER_KUBECTL_OPTS` (e.g., `-n app -c web --context prod`) |
 
 - For example, `podman:web` targets a local container, while `hop1,podman:web` connects to `hop1` over SSH and runs `podman exec -i` there.
-- A container element may appear only at the end of `ROUTE`.
 - Values in the `BACKSCRATCHER_*_OPTS` environment variables are split on whitespace, just like `BACKSCRATCHER_SSH_OPTS`.
 
 ```bash
@@ -52,6 +51,7 @@ As on SSH targets, `deploy.sh` tries `/tmp/backscratcher-<uid>/backscratcher` fi
 - If the container's root file system is read-only or `/tmp` is mounted `noexec`, pass a writable, executable volume path as the third argument to `deploy.sh`.
 - Recreating a container removes any files not stored on a persistent volume (restarting a container with `podman restart` or `docker restart` preserves them). Redeploy `backscratcher` after recreating the container.
 - Check the deployment with `scripts/status.sh podman:web` and remove it with `scripts/uninstall.sh podman:web` (add `--purge` to remove the audit log as well); see [Removing](user-guide.md#removing) and [Checking the target](user-guide.md#checking-the-target).
+- Placement with `deploy.sh` and removal with `uninstall.sh` also work when `backscratcher` on the target runs without `--allow-write` (read-only, the default).
 
 ## Registration commands
 
@@ -67,7 +67,7 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- ssh -T 
 > [!IMPORTANT]
 > Always pass `-i` to `exec`, and never pass `-t`. Allocating a pseudo-terminal corrupts the MCP JSON-RPC stream.
 
-Append policy restriction options (`--allow-write`, `--allow-path`, etc.) after `--mcp`, just as on SSH targets. The target is read-only by default; to use tools that change the target, such as `exec_run` and `fs_write`, add `--allow-write` after `--mcp`. Placement with `deploy.sh` and removal with `uninstall.sh` work with a read-only target.
+Append policy restriction options (`--allow-write`, `--allow-path`, etc.) after `--mcp`, just as on SSH targets. The target is read-only by default; to use tools that change the target, such as `exec_run` and `fs_write`, add `--allow-write` after `--mcp`.
 
 ## Caveats
 
@@ -88,7 +88,7 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- podman 
 ```
 
 - For Docker, use `docker cp`. Note that `kubectl cp` requires `tar` inside the container and therefore cannot copy binaries into distroless Pods.
-- File (`fs_*`) and search (`search_*`) tools work normally without a shell, whereas shell commands in `exec_run` (`command`) and code-server injection require a shell. Both `exec_run` and code-server injection also require `--allow-write` on the target.
+- File (`fs_*`) and search (`search_*`) tools work normally without a shell, whereas shell commands in `exec_run` (`command`) and code-server injection require a shell. `exec_run` without a shell (with `argv`) and changes such as `fs_write` require `--allow-write` on the target.
 
 ## Using code-server
 
@@ -99,7 +99,7 @@ Table: Requirements for running code-server in a container
 | Requirement | Details |
 | --- | --- |
 | glibc | The Node.js runtime bundled with code-server requires glibc. Musl-based images such as Alpine Linux are unsupported (`install` stops before extraction) |
-| Required commands | `bash`, `tar`, `gzip`, `sha256sum`, and `od` must be present in the container (Alpine does not include `bash` by default) |
+| Required commands | `bash`, `tar`, `gzip`, `sha256sum`, `od`, `uname`, `tr`, `df`, `tail`, and `cut` must be present in the container (Alpine does not include `bash` by default) |
 | `HOME` | Configuration, user data, and extensions are stored under `HOME`, which must be set and point to a writable directory |
 | Persistence | Mount a volume at `HOME` if you want settings and extensions to survive container recreation |
 
@@ -127,5 +127,5 @@ Table: Verified scope
 - A container element may appear only at the end of `ROUTE`.
 - Minimal images without `sh` (such as distroless) cannot use the deployment scripts, shell commands in `exec_run` (`command`), or code-server injection (`kubectl cp` also requires `tar` inside the container).
 - Binaries and default audit logs stored outside persistent volumes are lost when the container is recreated.
-- Running code-server inside a container requires glibc, `bash`, `tar`, `gzip`, `sha256sum`, `od`, and a writable `HOME`; musl-based images such as Alpine Linux are not supported.
+- Running code-server inside a container requires glibc, `bash`, `tar`, `gzip`, `sha256sum`, `od`, `uname`, `tr`, `df`, `tail`, `cut`, and a writable `HOME`; musl-based images such as Alpine Linux are not supported.
 - Passing `-t` (pseudo-terminal allocation) to `exec` corrupts the MCP JSON-RPC stream (always pass `-i` only).

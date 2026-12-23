@@ -38,7 +38,7 @@ flowchart LR
 
 Figure: Paths of local forwarding, SOCKS5, and remote forwarding
 
-Only TCP traffic is supported (Unix domain sockets and UDP are not forwarded). Targets are supported on Linux and Windows; `bridge` is supported on Linux, Windows, and macOS.
+Targets are supported on Linux and Windows; `bridge` is supported on Linux, Windows, and macOS.
 
 ## Startup
 
@@ -66,7 +66,7 @@ Table: Bridge forward options (repeatable, except `--forward-local-deny-private`
 | `--forward-local-allow-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination allow rule for local forwards opened via `forward_open` and for SOCKS5 connections |
 | `--forward-remote-allow-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination allow rule for remote forwards opened via `forward_open` |
 | `--forward-local-deny-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination deny rule for local forwards opened via `forward_open` and for SOCKS5 connections. Takes precedence over the allow rules |
-| `--forward-local-deny-private` | None | Refuse local-forward and SOCKS5 destinations that are loopback, link-local, private, or unspecified. Off by default. Enforced when the target connects |
+| `--forward-local-deny-private` | None | Refuse local-forward and SOCKS5 destinations that are loopback, link-local, private, or unspecified (`0.0.0.0/8`, `::/128`). Off by default. Enforced when the target connects |
 | `--forward-remote-deny-host` | `HOST[:PORT]`, `CIDR[:PORT]` (comma-separated) | Destination deny rule for remote forwards opened via `forward_open`. Takes precedence over the allow rules |
 
 #### Address and port rules
@@ -80,12 +80,25 @@ Table: Bridge forward options (repeatable, except `--forward-local-deny-private`
 #### Allow/deny rules and persistent forwards
 
 - **Allow rule syntax**: Uses the same syntax as `--proxy-allow-host`: a host name glob or CIDR range with an optional port, comma-separated (`unix:` rules are rejected). Ports also support globs; for example, `'127.0.0.1:80[0-7]?'` matches 8000–8079 (quote the rule so the shell does not expand it).
-- **Allow CIDR checks**: A CIDR rule allows a destination given as an IP address and a host name whose every address, resolved on the `bridge` machine, lies in the range. The deny and allow checks for one connection resolve the destination name once and judge the same set of addresses (the result is not kept across connections). For `forward_open` remote forwards, the IP address `bridge` actually connects to is checked too; local forwards and SOCKS5 connect from the target, where its `--allow-host` also applies.
-- **Deny rule syntax and precedence**: Uses the same syntax and repetition as `--proxy-deny-host`. A destination matching both an allow rule (even `'*'`) and a deny rule is denied. Host name rules match the host name, and CIDR rules deny a destination when any address resolved on the `bridge` machine lies in the range (also applied to the actual connected IP for `forward_open` remote forwards). Deny rules without allow rules do not enable `forward_open` or SOCKS5 in that direction.
+- **Allow CIDR rules**: A destination given as an IP address is allowed when the address lies in the range. A destination given as a host name is allowed when every address, resolved on the `bridge` machine, lies in the range.
+- **Number of name resolutions**: The deny and allow checks for one connection resolve the destination name once and judge the same set of addresses. The result is not kept across connections.
+- **Deny rule syntax and precedence**: Uses the same syntax and repetition as `--proxy-deny-host`. A destination matching both an allow rule (even `'*'`) and a deny rule is denied. Host name rules match the host name, and CIDR rules deny a destination when any address resolved on the `bridge` machine lies in the range. Deny rules without allow rules do not enable `forward_open` or SOCKS5 in that direction.
 - **Rejection replies**: A denied `forward_open` returns the same error as a destination matching no allow rule. A denied SOCKS5 connection is recorded as `destination not allowed` (`side` `bridge`, `result` `denied`) and answered with reply code `0x02`.
-- **`--forward-local-deny-private`**: Off by default, leaving loopback, link-local, private, unspecified, and closed-network static addresses reachable. When set, it adds those CIDRs to the deny rules for local forwards and SOCKS5 (not remote forwards).
-- **Target `deny_cidrs` enforcement**: For local forwards and SOCKS5 (including persistent local forwards), only the CIDR deny rules are sent to the target as `deny_cidrs` on channel `open`; host name deny rules stay on `bridge`. After the target's `--allow-host` check, an unparsable `deny_cidrs` list refuses the connection, and any destination matching a range or actual connected address is refused (`destination not allowed`, `side` `target`). Forwards created with `forward_open` are also checked against deny rules on `bridge`.
-- **Persistent forwards**: Because `--forward-local` and `--forward-remote` are explicitly authorized by the startup command itself, `bridge` does not check them at startup against `--forward-local-allow-host`, `--forward-remote-allow-host`, or host name deny rules.
+- **`--forward-local-deny-private`**: Off by default, leaving loopback, link-local, private, unspecified (`0.0.0.0/8`, `::/128`), and closed-network static addresses reachable. When set, it adds those CIDRs to the deny rules for local forwards and SOCKS5 (not remote forwards).
+- **Target `deny_cidrs` enforcement**: For local forwards and SOCKS5 (including persistent local forwards), only the CIDR deny rules are sent to the target as `deny_cidrs` on channel `open`; host name deny rules stay on `bridge`. The target checks `deny_cidrs` after its `--allow-host` check. It does not connect when the `deny_cidrs` values cannot be parsed, and it refuses the connection when an address of the destination or the address actually connected to lies in a `deny_cidrs` range. Both are recorded as `destination not allowed` (`side` `target`).
+- **Persistent forwards**: Because `--forward-local` and `--forward-remote` are explicitly authorized by the startup command itself, `bridge` does not check them at startup against `--forward-local-allow-host`, `--forward-remote-allow-host`, or the deny rules. For persistent local forwards, the CIDR deny rules are the only rules of `bridge` that apply, and the target checks them on each connection. For persistent remote forwards, the CIDR deny rules do not apply either.
+
+Which side checks the destination, and against what, depends on the kind of forward.
+
+Table: Destination checks by kind of forward
+
+| Forward | Check on `bridge` | Check on the target |
+| --- | --- | --- |
+| Local forward opened with `forward_open` | Allow and deny rules, when the forward is created | The target's `--allow-host` and `--deny-private`, and the `deny_cidrs` received from `bridge`, for every connection |
+| SOCKS5 | Allow and deny rules, for every connection | Same as above |
+| Persistent local forward | None | Same as above |
+| Remote forward opened with `forward_open` | Allow and deny rules, when the forward is created. The IP address actually connected to against the CIDR rules, for every connection | None |
+| Persistent remote forward | None | None |
 
 ### Target options
 
@@ -99,13 +112,14 @@ Table: Target permission options
 | `--permit-forward-remote` | Permits remote forwards (loopback listeners on the target). Takes no value |
 | `--forward-remote-allow-port PORT[-PORT]` | Restricts target listening ports for remote forwards to the specified ranges (similar to `ssh` `PermitListen`). Repeatable and comma-separated; requires `--permit-forward-remote` |
 
-- Outbound connections from the target for local forwards and SOCKS5 are also checked against `--allow-host` on the target (when omitted, the target does not restrict outbound destinations).
-- Target listening ports for remote forwards are unrestricted unless `--forward-remote-allow-port` is set. When set, listening outside the allowed ranges is rejected (persistent remote forwards fail at startup; `forward_open` returns a tool error). When port `0` (automatic assignment) is requested, the target searches the ranges in order from the lowest port and fails if none is free. Active ranges are reported under `restrictions` in `sys_get_info`.
+- Outbound connections from the target for local forwards and SOCKS5 are also checked against `--allow-host` and `--deny-private` on the target (when both are omitted, the target's options do not restrict outbound destinations).
+- Target listening ports for remote forwards are unrestricted unless `--forward-remote-allow-port` is set. When set, listening outside the allowed ranges is rejected (persistent remote forwards fail at startup; `forward_open` returns a tool error). Active ranges are reported under `restrictions` in `sys_get_info`.
 
   ```bash
   backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432,20000-20099
   ```
 
+- When port `0` (automatic assignment) is requested while `--forward-remote-allow-port` is set, the target searches the ranges in the order given, each from its lowest port, and assigns the first free port. It fails if none is free.
 - The default read-only mode (no `--allow-write`) and `--tools` do not restrict port forwarding. Even on a read-only target, enabling `--permit-forward-local` allows a local forward to write to target services (such as a database). Do not enable forwarding permission options when read-only mode must act as a strict boundary.
 - Forwarding permission options are independent of `--permit-proxy`.
 
@@ -178,7 +192,7 @@ Table: forward_status reasons
 | `reason` | Meaning |
 | --- | --- |
 | `connection established` | The connection was established (`allowed`) |
-| `destination not allowed` | Blocked by an allow or deny rule on `bridge` (`side` `bridge`), the target's `--allow-host`, or `deny_cidrs` enforced by the target (`side` `target`) |
+| `destination not allowed` | Blocked by an allow or deny rule on `bridge` (`side` `bridge`), or by the target's `--allow-host`, its `--deny-private`, or `deny_cidrs` enforced by the target (`side` `target`) |
 | `connection limit reached` | The session concurrent connection limit was reached |
 | `forward closed` | The forward closed before establishment (`denied`), or an established connection ended due to `forward_close` or the forward ending (`closed`) |
 | `unsupported SOCKS request` | Received an unsupported SOCKS command or version |
@@ -205,20 +219,21 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 
 - Listeners on both ends bind only to loopback (`127.0.0.1` or `::1`). Because loopback listeners do not authenticate callers, other OS users on the same host can connect to them, just as with `ssh` `-L`, `-R`, and `-D`.
 - Because port forwarding does not use `sshd` forwarding, `sshd` settings such as `no-port-forwarding` and `AllowTcpForwarding no` do not block it. Target administrators permit forwarding with `--permit-forward-local` / `--permit-forward-remote` and prohibit it by omitting those flags from `command=` in `authorized_keys`.
-- For remote forwards, `bridge` connects directly to the destination over TCP without using `HTTP_PROXY` or `HTTPS_PROXY`.
 - The target's audit log records remote forward listener startups, shutdowns, and refusals (`forward_listen`, `forward_unlisten`) as well as outbound connections for local forwards and SOCKS5 (`forward_connect`, including direction, destination, and result).
 - `sys_get_info` reports the permitted forwarding directions (`permit_forward_local`, `permit_forward_remote`) and any active remote forward listeners (`remote_forwards`) on the target.
 
 ## Limits and shutdown
 
-- **Concurrent connections**: A session supports up to 64 concurrent connections across port forwarding, the [HTTP proxy through the client](client-proxy.md), and [remote-dns](remote-dns.md) combined. Each local forward and SOCKS5 listener accepts up to 64 connections; extras are closed and recorded as `connection limit reached` (`side` `bridge`). A remote forward connection refused at the limit on the target has `side` `target`.
+- **Concurrent connections**: A session supports up to 64 concurrent connections across port forwarding, the [HTTP proxy through the client](client-proxy.md), and [remote-dns](remote-dns.md) combined. Out of those 64 slots, 8 are reserved exclusively for `remote-dns`, so port forwarding, the HTTP proxy, and file transfers share up to 56 non-DNS connections. File transfers are further capped at 16.
+- **Limit per listener**: Each local forward and SOCKS5 listener accepts up to 64 connections; extras are closed and recorded as `connection limit reached` (`side` `bridge`). A remote forward connection refused at the limit on the target has `side` `target`.
 - **Forwards (listeners)**: A session supports at most 16 active forwards (persistent forwards and `forward_open` combined).
 - **Timeouts**: Establishing a connection to a destination times out after 30 seconds. Established forwarded connections have no idle timeout and stay open until either peer closes the connection, `forward_close` is called, or the MCP session ends.
 - **Half-close**: TCP half-closes are propagated to the peer socket on the other end.
 - **Cut-off connections**: When the connection on one end is cut off (a TCP reset), the connection on the other end is also reset rather than closed normally (FIN), so an interrupted download never looks complete. With an older `backscratcher` on the other end that does not pass resets on, the cut arrives as a normal close.
 - **Connections the other end closed**: Writing to a connection that the other end has closed fails at once, and the connection's slot is freed once previously received data has been read.
-- **Session disconnection**: When the MCP session disconnects, all listeners and active connections on both ends close immediately without automatic reconnection.
-- **Sharing with MCP**: Forwarded data and MCP messages (tool calls and results) share the SSH standard input and output fairly by bytes sent. File transfers such as `transfer_push` travel on streams like forwarded data, so they share the link stream by stream. When bytes written but not yet reported as read by the peer reach 1 MiB, the writer waits for the peer's report (preventing buffers in front of the link, such as the ssh pipe, from filling with a large file transfer and delaying window updates). MCP messages over 64 KiB are sent in parts of 32 KiB, and the per-stream window is 512 KiB. Forwarded connections keep moving during a large file transfer, and MCP responses keep moving under heavy forwarded traffic.
+- **Session disconnection**: When the MCP session disconnects, all listeners and active connections on both ends close immediately. With `--reconnect` on `bridge`, the listeners on the client stay open, and the listeners on the target are opened again after the reconnection ([Reconnect](client.md#reconnect---reconnect)).
+- **Sharing with MCP**: Forwarded connections keep moving during a large file transfer, and MCP responses keep moving under heavy forwarded traffic. Forwarded data and MCP messages (tool calls and results) share the SSH standard input and output fairly by bytes sent. File transfers such as `transfer_push` travel on streams like forwarded data, so they share the link stream by stream.
+- **Limits on bytes sent**: Each stream has a limit on the bytes that can be sent without confirmation from the receiver (the flow-control window). The window is 512 KiB. Separately, when bytes written but not yet reported as read by the peer reach 1 MiB, the writer waits for the peer's report (preventing buffers in front of the link, such as the ssh pipe, from filling with a large file transfer and delaying window updates). MCP messages over 64 KiB are sent in parts of 32 KiB.
 - **Slow links**: A write ends the session only when it makes no progress at all for 30 seconds, which means the peer has stopped reading. On a slow link, writing one message may take longer than 30 seconds; the session stays up while the write keeps moving.
 
 ## Verified scope
@@ -241,12 +256,12 @@ Table: Verified scope
 ## Limitations
 
 - Only TCP is supported (Unix domain sockets and UDP are not supported).
-- Listeners on both ends bind only to loopback (`127.0.0.1` or `::1`), but do not authenticate callers, so other OS users on the same host can connect.
+- Connections to the listening ports are not authenticated ([Security](#security)).
 - For remote forwards, `bridge` connects directly over TCP and does not use `HTTP_PROXY` or `HTTPS_PROXY`.
-- The read-only mode (no `--allow-write`) and `--tools` on the target do not restrict port forwarding.
-- SOCKS5 supports only the `CONNECT` command with authentication method `0x00` (no authentication); `BIND`, `UDP ASSOCIATE`, and SOCKS4 / 4a are not supported.
-- For local forwards and SOCKS5, the target connects to the destination. CIDRs from `--forward-local-deny-host` and `--forward-local-deny-private` are sent as `deny_cidrs` and refused both for an address the target resolves and for the address it actually connects to. Host name deny rules apply to the name `bridge` resolved and not to a name the target resolves to a different address. To restrict by address, use a CIDR deny rule or `--allow-host` on the target. By default, private addresses and loopback are not refused.
+- The read-only mode (no `--allow-write`) and `--tools` on the target do not restrict port forwarding ([Target options](#target-options)).
+- SOCKS5 supports only the `CONNECT` command without authentication ([SOCKS5](#socks5)).
+- For local forwards and SOCKS5, only the CIDR deny rules are also checked on the target ([Allow/deny rules and persistent forwards](#allowdeny-rules-and-persistent-forwards)). Host name deny rules apply to the name `bridge` resolved and not to a name the target resolves to a different address. To restrict by address, use a CIDR deny rule or `--allow-host` on the target. By default, private addresses and loopback are not refused.
 - Byte counts in `connections` and `closed` events are the bytes `bridge` relayed. For local forwards and SOCKS5, they include bytes sent by `bridge` that were lost on the target side before reaching the destination.
 - On a real slow SSH path, forwarded data and file transfers share the link stream by stream. While the forward carries heavy traffic, `transfer_push` slows accordingly (37.7 seconds for one 16 MiB file on a 1 MiB/s link without compression in the Verified scope environment, while the local forward carries about 60% of the link bytes). The limit on bytes in front of the link (1 MiB) and the window size cap what one round trip can carry, more so the longer the round trip of a fast link.
 - The receiving side keeps a buffer of the window size (512 KiB) for each stream (32 MiB for 64 connections). A `backscratcher` with a different protocol version (such as mixing v2 or earlier with v3) cannot connect and fails during negotiation with an update prompt.
-- A session supports at most 16 active forwards and 64 concurrent streams in total. Out of those 64 slots, 8 are reserved exclusively for `remote-dns`, so port forwarding, the HTTP proxy, and file transfers share up to 56 non-DNS concurrent streams (with file transfers further capped at 16). Disconnecting the MCP session closes all listeners and connections without automatic reconnection.
+- The number of forwards (listeners) and concurrent connections per session is limited. Without `--reconnect`, disconnecting the MCP session closes all listeners and connections ([Limits and shutdown](#limits-and-shutdown)).

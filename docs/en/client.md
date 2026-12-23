@@ -66,7 +66,7 @@ Table: Options of bridge
 | `--remote-dns` | None | Resolve target names on the client; target also requires `--remote-dns` ([remote-dns](remote-dns.md)) |
 | `--remote-dns-allow-host`, `--remote-dns-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Allow and deny names resolved on the client. Deny wins. Requires `--remote-dns`. Empty lists leave resolution unrestricted |
 | `--proxy-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Explicit proxy denies; takes precedence over allow |
-| `--proxy-deny-private` | None | Refuse proxy destinations that are loopback, link-local, private, or unspecified, including an address a permitted host name resolves to. Requires `--proxy`. `proxy_rules_update` cannot remove it |
+| `--proxy-deny-private` | None | Refuse proxy destinations that are loopback, link-local, private, or unspecified (`0.0.0.0/8`, `::/128`), including an address a permitted host name resolves to. Requires `--proxy`. `proxy_rules_update` cannot remove it |
 | `--proxy-deny-unresolved` | None | When a CIDR deny rule or `--proxy-deny-private` is set, refuse an upstream-proxied destination whose name cannot be resolved locally. When omitted, the request is sent and the target `proxy_connect` `reason` is `unresolved: denied ranges not checked`. With no deny range it does nothing. Requires `--proxy`. Stays in force after `proxy_rules_update` |
 | `--proxy-idle-timeout` | Duration (such as `30m`) | Idle timeout of the client proxy: a `CONNECT` tunnel or a plain HTTP body with no traffic for this long is closed on both ends. Default `5m`; `0` disables it. A positive value below 1 second and a negative value are errors. Requires `--proxy` ([Limits and shutdown](client-proxy.md#limits-and-shutdown)) |
 | `--proxy-allow-rule-updates` | None | Expose `proxy_rules_update` for replacing session-local rules without restarting ([details](client-proxy.md#proxy_rules_update-bridge)) |
@@ -74,7 +74,7 @@ Table: Options of bridge
 | `--forward-socks` | `[BIND:]PORT` (repeatable) | Persistent SOCKS5 proxy (requires `--forward-local-allow-host`) |
 | `--forward-local-allow-host`, `--forward-remote-allow-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations allowed for `forward_open` and SOCKS5 |
 | `--forward-local-deny-host`, `--forward-remote-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations denied for `forward_open` and SOCKS5; takes precedence over allow |
-| `--forward-local-deny-private` | None | Refuse local-forward and SOCKS5 destinations that are loopback, link-local, private, or unspecified, including an address the target resolves, and enforce that when the target connects |
+| `--forward-local-deny-private` | None | Refuse local-forward and SOCKS5 destinations that are loopback, link-local, private, or unspecified (`0.0.0.0/8`, `::/128`), including an address the target resolves, and enforce that when the target connects |
 | `--reconnect` | None | When the connection to the target is lost after it was established (`COMMAND` exits, the channel closes, or the keepalive times out), start `COMMAND` again and restore the state ([Reconnect](#reconnect---reconnect)). Without it, a loss ends with exit code 4 |
 | `--reconnect-timeout` | Duration (default `5m`) | Exit with code 4 when the connection is not back this long after the first loss. Positive values only. Requires `--reconnect` |
 | `--log-file` | Path | Base path of the [local audit log](#local-audit-log). Default: `~/.local/state/backscratcher/bridge-audit.log` on Linux (under `XDG_STATE_HOME` when it is set), `~/Library/Logs/backscratcher/bridge-audit.log` on macOS, `%LOCALAPPDATA%\backscratcher\bridge-audit.log` on Windows |
@@ -91,7 +91,8 @@ Table: Options of bridge
     - Completions (`completions`): `completion/complete` is sent to the target.
     - Logging (`logging`): after connecting and after each reconnect, `bridge` sends `logging/setLevel` (`info`) to the target. The target's `notifications/message` goes to every local session, and each session filters it by the level its client set with `logging/setLevel` (a session without a level gets none). For the events and levels the target reports, see [Log notifications in the Reference](reference.md#log-notifications).
 - `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
-- `bridge` connects to the target with the client name `backscratcher-bridge`. `fs_read` with `content_encoding: base64` is subject to `--redact` and `--max-output` whichever way the call arrived (directly, through `bridge`, or through `session`). Transfer bytes do not pass through `fs_read`, so that check does not apply to them.
+- `bridge` connects to the target with the client name `backscratcher-bridge`.
+- `fs_read` with `content_encoding: base64` is subject to `--redact` and `--max-output` whichever way the call arrived (directly, through `bridge`, or through `session`). Transfer bytes do not pass through `fs_read`, so `--redact` and `--max-output` do not apply to them.
 - When the target session disconnects and `--reconnect` is not set, `bridge` also exits.
 - `tools/list` tells the configuration apart. With `transfer_push` and `transfer_pull`, the session goes through `bridge` with transfer enabled. Without them but with `bridge` tools such as `proxy_status`, it is `bridge --no-transfer`. With neither, the connection is direct or a `bridge` without those tools.
 - Unless `--no-transfer` is set, `bridge` negotiates `internal/channel` (protocol v3 raw binary framing) whether or not a proxy, a port forward, or remote-dns is enabled.
@@ -100,7 +101,7 @@ Table: Options of bridge
     - Older targets using protocol v2 or earlier are rejected at startup with an update error. If the target does not offer `file_transfer` (`--tools` disables `fs_manifest` or `fs_read`), startup stops and does not fall back to the MCP file tools. Enable both tools on the target (`--tools`), or pass `--no-transfer`. A warning that only the version strings differ does not stop the relay.
     - A direct MCP connection without `bridge`, or a `--no-transfer` relay without proxy, forwarding, or remote-dns, stays plain JSON-RPC and uses neither `transfer` streams nor keepalive.
 - Sessions that negotiate a channel enable channel-layer keepalive by default (`--keepalive 30s`, `--keepalive-timeout 30s`). After `--keepalive` of inactivity, `bridge` sends a `PING` frame and closes the session as half-open if neither a `PONG` nor any other frame arrives within `--keepalive-timeout` (`--keepalive 0` disables keepalive).
-- On the target, each operation is checked against the tool it stands for (`manifest` as `fs_manifest`, `pull` as `fs_read`, `stat` as `fs_stat`, `push` as `fs_write`, `mkdir` as `fs_mkdir`, `symlink` as `fs_symlink`, `remove` as `fs_remove`). A read-only target (no `--allow-write`, the default) refuses the write operations with the error `the target is read-only (started without --allow-write), so transfers cannot <op>`. When `--confirm` applies to one of those tools, the operation is refused, because a transfer cannot ask. `--allow-path` still applies.
+- On the target, each operation is checked against the tool it stands for (`manifest` as `fs_manifest`, `pull` as `fs_read`, `stat` as `fs_stat`, `push` as `fs_write`, `mkdir` as `fs_mkdir`, `symlink` as `fs_symlink`, `remove` as `fs_remove`). A read-only target (no `--allow-write`, the default) refuses the write operations with the error `the target is read-only (started without --allow-write), so transfers cannot <op>`. When `--confirm` applies to one of those tools, the operation is refused, because the target cannot ask the user for confirmation during a transfer. `--allow-path` still applies.
 
 ### transfer_push
 
@@ -118,15 +119,18 @@ Table: Arguments of transfer_push
 | `delete` | boolean | | In a directory transfer, delete destination files, directories and symbolic links that the source does not have (see [Deleting entries only at the destination](#deleting-entries-only-at-the-destination)). Ignored for a single file |
 | `parallel` | integer | | Number of concurrent file transfers (1 to 16; `4` when omitted) |
 
-Before anything is sent, the bytes the push is expected to write (files missing on the target or differing in size, plus the largest existing file of the same size) are compared with the free space of the file system holding the destination or its nearest existing parent. Free space is `available_bytes` from the transfer `stat` operation (the same field as `fs_stat`). A target that does not report free space is not checked. If the bytes do not fit, the call fails without writing anything (not checked with `dry_run`).
+Before anything is sent, the bytes the push is expected to write are compared with the free space at the destination. If the bytes do not fit, the call fails without writing anything (not checked with `dry_run`).
+
+- The expected bytes are the total of the files missing on the target or differing in size, plus the largest existing file of the same size.
+- The free space is that of the file system holding the destination or its nearest existing parent, taken from `available_bytes` of the transfer `stat` operation (the same field as `fs_stat`). A target that does not report free space is not checked.
 
 When `local_path` or `remote_path` is a symbolic link (or, on Windows, a junction) to a directory, only that path itself is followed and the directory it points to is transferred. Symbolic links below it are not followed. A single file sent to a `remote_path` that links to a directory is placed inside that directory under its own name.
 
 Both `transfer_push` and `transfer_pull` preserve the modification times of transferred files to the precision supported by the destination file system. Directory modification times are not preserved. Files reported as `unchanged` or `exists` keep their existing modification times. A `dry_run` leaves the destination untouched.
 
-A directory transfer creates every directory at the destination that `exclude` does not skip, including directories that hold only excluded files or symbolic links.
+A directory transfer creates every directory at the destination that `exclude` does not skip, including directories that hold only excluded files and directories that hold only symbolic links.
 
-- A directory with a file to transfer below it (at any depth) is created by writing the file (`make_dirs` in step 3).
+- A directory with a file to transfer below it (at any depth) is created by writing the file (`make_dirs` in step 3 of the steps for each file, later in this section).
 - A directory without a file to transfer below it is created with the transfer `mkdir` operation before the files are transferred, if the target does not have it. When the source root holds no regular file, the destination root is created too. Whether the target has a directory is decided from `dirs` of the destination listing and from the parent directories of its files.
 - The mode of created directories follows the target's umask. Directory modification times are not preserved.
 - A directory that cannot be created (a file with the same name exists, the path is outside the allowed paths, and so on) is reported as an `error` entry with its path in `files` and counted in `failed`. The other directories and the files are still transferred.
@@ -135,7 +139,8 @@ A directory transfer creates every directory at the destination that `exclude` d
 
 During directory transfers, `transfer_push` and `transfer_pull` apply these rules to symbolic links that `exclude` does not skip.
 
-- Both tools recreate relative links that stay inside the source root, even if the target is missing. After all files have transferred, `transfer_push` creates the links with the transfer `symlink` operation on the remote host and `transfer_pull` creates them locally. Neither tool follows links to copy their contents, even for directory links. Links are created after the files so that no file write goes through a link just created, and so that on Windows a link to a directory gets its kind while its target exists.
+- Both tools recreate relative links that stay inside the source root, even if the target is missing. After all files have transferred, `transfer_push` creates the links with the transfer `symlink` operation on the remote host and `transfer_pull` creates them locally. Neither tool follows links to copy their contents, even for directory links.
+- Links are created after the files so that no file write goes through a link just created. In addition, on Windows a link to a directory gets its kind while its target exists.
 - A target starting with `/` or `\` or containing a drive prefix produces `skipped` with `link target is absolute` in `error`. If resolving `.` and `..` relative to the link's parent would leave the source root, the result is `skipped` with `link target is outside the source root`. This check works on the text only, without looking at the file system, because the target may not exist yet and may be on the other host.
 - `transfer_pull` checks the link paths and link text that the remote host returns locally, with the same rules. A link path outside the destination or denied by `--transfer-allow-path` gets an `error` entry.
 - An existing link with identical text after converting path separators to `/` is `unchanged`. Replacing a link with a different link, a file with a link, or a link with a file requires `overwrite: true`. Otherwise the result is `exists`. A link cannot replace a directory. The result is `error` regardless of `overwrite`.
@@ -160,27 +165,33 @@ Table: Output of transfer_push and transfer_pull
 | `bytes` | integer | Total bytes transferred |
 | `dirs` | integer | Directories without a file to transfer below them that this call created (or would create with `dry_run`). Directories that already existed and directories created as parents of files are not counted. Returned also when 0 |
 | `deleted` | integer | Entries deleted by `delete` (or that would be deleted with `dry_run`). Present even when 0 |
-| `files` | object[] | File and link results (`path`, `bytes`, `link_target`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`deleted`/`would-delete`/`skipped`/`error`], `error`, `resumed_bytes`). When there are more than 500 entries, every `unchanged` entry is omitted, then `sent` and `would-send` entries from the end, and `truncated: true` is set. `exists`, `error`, `skipped`, `deleted` and `would-delete` entries stay; when they alone exceed 500, the entries after the 500th are omitted. A directory that could not be created is included as an `error` entry with its path (`.` for the destination root) |
-| `truncated` | boolean | `true` when entries were omitted from `files` (omitted when `false`). With `true`, `files` is partial; `transferred`, `unchanged`, `failed`, `deleted`, and `bytes` still count every entry, including omitted ones. To check a large `delete`, preview again with `dry_run` in ranges split with `exclude` |
+| `files` | object[] | File and link results (`path`, `bytes`, `link_target`, `result` [`sent`/`unchanged`/`exists`/`would-send`/`deleted`/`would-delete`/`skipped`/`error`], `error`, `resumed_bytes`). A directory that could not be created is included as an `error` entry with its path (`.` for the destination root) |
+| `truncated` | boolean | `true` when entries were omitted from `files` (omitted when `false`) |
 | `files[].link_target` | string | Link text with `/` separators, present only for symbolic links. Each link has `bytes` set to 0 |
 | `files[].resumed_bytes` | integer | Bytes not transferred again because the transfer continued a partial file (only when it continued one; omitted when the file was transferred from the start) |
 | `duration_ms` | integer | Elapsed time (milliseconds) |
+
+When `files` has more than 500 entries, every `unchanged` entry is omitted, then `sent` and `would-send` entries from the end, and `truncated: true` is set. `exists`, `error`, `skipped`, `deleted` and `would-delete` entries stay; when they alone exceed 500, the entries after the 500th are omitted.
+
+When `truncated` is `true`, `files` is partial. `transferred`, `unchanged`, `failed`, `deleted`, and `bytes` still count every entry, including omitted ones. To check a large `delete`, preview again with `dry_run` in ranges split with `exclude`.
 
 #### Deleting entries only at the destination
 
 With `delete: true`, a directory transfer deletes, after every file and link has been transferred, the entries below the destination root that meet all of these conditions:
 
 - The entry is a file, a directory or a symbolic link. Special entries such as FIFOs, sockets, devices and Windows junctions are not deleted.
-- The source has no entry at the same path. Source entries reported as `skipped` (links that are absolute or point outside the root, special files) and, for `transfer_pull`, the entries in `others` of the target listing count as present.
+- The source has no entry at the same path. Source entries reported as `skipped` (links that are absolute or point outside the root, special files) and, for `transfer_pull`, the entries in `others` of the target listing (FIFOs, sockets, devices and Windows junctions; see the output of [`fs_manifest`](tools.md#fs_manifest)) count as present.
 - The entry is not below the path of a source entry that is not a directory (a file, a link, a `skipped` entry or an `others` entry). For example, when the source `www/shared` is a `skipped` link and the destination `www/shared` is a directory, nothing below it is deleted.
 - No element of the path matches `exclude`.
 - The entry is not a partial file (ending in `.backscratcher-part`).
 
 When the path of a destination entry differs from the path of a source entry only in letter case (Unicode simple case folding) and Unicode normalization (both compared in NFC), the entry is not deleted, and `files` gets a row with that `path`, `result` `skipped` and the reason in `error`. Nothing below it is deleted either. On a file system that ignores case or normalization (Windows NTFS, macOS APFS), both paths name the same entry. The rule is the same on every OS.
 
-Entries are deleted one at a time, deepest first, without recursion. A symbolic link is deleted itself, not its target. A directory that holds an entry to keep is kept and gets no row. `transfer_push` deletes with the transfer `remove` operation on the target and `transfer_pull` deletes locally. `transfer_pull` checks each entry itself (the resolved directory that holds the link, and its name; not where the link points) against `--transfer-allow-path` for writing and reports entries that fail as `error`. When the destination root of `transfer_pull` is a link to a directory (or, on Windows, a junction), the directory it points to is examined. Directories that match `exclude` are not walked.
+Entries are deleted one at a time, deepest first, without recursion. A symbolic link is deleted itself, not its target. A directory that holds an entry to keep is kept and gets no row. Directories that match `exclude` are not walked.
 
-For `transfer_push`, the transfer `remove` operation on the target checks the directory that holds the link and the link name against `--allow-path`, not where the link points. When the target runs with `--allow-path`, a link placed inside it that points outside can be deleted; a link placed outside it cannot be deleted, even when it points inside, and its row is `error` and counts toward `failed`.
+`transfer_pull` deletes locally. It checks each entry itself (the resolved directory that holds the link, and its name; not where the link points) against `--transfer-allow-path` for writing and reports entries that fail as `error`. When the destination root is a link to a directory (or, on Windows, a junction), the directory it points to is examined.
+
+`transfer_push` deletes with the transfer `remove` operation on the target. When the target runs with `--allow-path`, `remove` checks the directory that holds the link and the link name against it. Only the location of the link decides, not where it points. A link placed inside the allowed directories can be deleted even when it points outside. A link placed outside them cannot be deleted; its row is `error` and counts toward `failed`.
 
 Nothing is deleted, and the first row of `files` has `path` `.`, `result` `skipped` and the reason in `error`, when either of these applies:
 
@@ -204,11 +215,11 @@ Each file is transferred as follows:
 
 When a transfer fails because the call is cancelled or the session with the target is lost (the channel or `ssh` ends), the partial file is kept, and the next transfer of the same file continues it in step 2. Other failures (read or write errors, a verification mismatch, a failed rename) remove the partial file.
 
-The bridge checks each file, directory and link path returned by the remote host locally. It rejects absolute paths and paths that use `..` to leave the destination with an `error` entry. It also checks write access under `--transfer-allow-path` for each path and reports `error` if an existing link would lead outside the allowed directories. When a file replaces an entry, or a link is created or replaced, the check is on the entry itself (the resolved directory that holds it, and its name), not on where the replaced link points. A link placed outside the allowed directories cannot be changed, even when it points inside; a link placed inside them that points outside is replaced as a link only.
+The bridge checks each file, directory and link path returned by the remote host locally. It rejects absolute paths and paths that use `..` to leave the destination with an `error` entry. It also checks write access under `--transfer-allow-path` for each path and reports `error` if an existing link would lead outside the allowed directories. When a file replaces an entry, or a link is created or replaced, the check is on the entry itself (the resolved directory that holds it, and its name). Only the location of the link decides, not where the replaced link points. A link placed inside the allowed directories is replaced as a link only, even when it points outside. A link placed outside them cannot be changed, even when it points inside.
 
 ### Local audit log
 
-`bridge` and `session` (foreground and `--detach`) record the operations they handle on this machine as JSON Lines. Recording is on by default (`--no-log` turns it off). The format, the daily switch, the retention of the last 5 days, and the size limit of `--log-max-bytes` are the same as in the target's audit log ([Managing the audit log](operations.md#managing-the-audit-log)). Files are created readable only by their owner. When the default location cannot be opened, a warning goes to standard error and recording is off; when the location given with `--log-file` cannot be opened, startup fails.
+`bridge` and `session` record the operations they handle on this machine as JSON Lines. `session` records them both in the foreground (started without `--detach`) and with `--detach`. Recording is on by default (`--no-log` turns it off). The format, the daily switch, the retention of the last 5 days, and the size limit of `--log-max-bytes` are the same as in the target's audit log ([Managing the audit log](operations.md#managing-the-audit-log)). Files are created readable only by their owner. When the default location cannot be opened, a warning goes to standard error and recording is off; when the location given with `--log-file` cannot be opened, startup fails.
 
 Table: Local audit log
 
@@ -223,7 +234,7 @@ Table: Local audit log
 
 ### Reconnect (--reconnect)
 
-With `--reconnect`, when the connection to the target is lost after it was established (`COMMAND` exits, the channel closes, or `--keepalive-timeout` expires), `COMMAND` is started again. A failure of the first connection is not retried. The wait starts at 1 second and doubles up to 30 seconds; when `--reconnect-timeout` (default `5m`) has passed since the first loss, `bridge` exits with code 4.
+With `--reconnect`, when the connection to the target is lost after it was established (`COMMAND` exits, the channel closes, or `--keepalive-timeout` expires), `COMMAND` is started again. A failure of the first connection is not retried; `bridge` and `session start` just fail. The wait starts at 1 second and doubles up to 30 seconds; when `--reconnect-timeout` (default `5m`) has passed since the first loss, `bridge` exits with code 4.
 
 - Tool calls, `resources/read`, `prompts/get` and `completion/complete` made during the reconnect fail at once with an error that contains `target disconnected; reconnecting`. `tools/list`, `resources/list`, `resources/templates/list` and `prompts/list` return the lists from before the loss.
 - After the reconnect, the state is restored in this order.
@@ -249,14 +260,26 @@ Table: State re-applied after a reconnect
 The channel between `bridge` and the target `backscratcher` can compress frame payloads with zstd. It is separate from SSH compression (`ssh -C`): `bridge` asks for it and the target follows when it supports it. It is on by default when both ends support it.
 
 - The payloads of `MCP`, `MCP_PART` and `DATA` frames are compressed, each frame on its own (no context is shared between frames). A payload under 256 bytes, and a payload that does not get smaller, is sent as it is.
-- `--compress off|fastest|default|better` selects the level (default `default`). `off` does not ask for compression. The target uses the level that `bridge` asked for in the direction it sends, too. An unknown value stops startup with an error (`--compress must be off, fastest, default or better`). A profile's `bridge` can hold it as `"--compress", "off"`; it takes one value, so the command line wins.
+- `--compress off|fastest|default|better` selects the level (default `default`). `off` does not ask for compression. The target uses the level that `bridge` asked for in the direction it sends, too. An unknown value stops startup with an error (`--compress must be off, fastest, default or better`). A profile's `bridge` can hold it as `"--compress", "off"`. When both the profile and the command line set it, the value of the command line is used ([Connection profiles](#connection-profiles-profile)).
 - The target refuses compression when its start command has `--no-compress` ([target options](reference.md#options)).
 - A pair where one end is an older version connects without compression, and the bytes on the wire do not change. `bridge` recognizes an older target by a `HELLO` without `compression`.
 - After each channel negotiation (including each reconnect with `--reconnect`), `bridge` writes one line to standard error.
     - In use: `backscratcher: channel compression: zstd (level default)`
     - Not in use: `backscratcher: channel compression: off (<reason>)`. The reason is one of `--compress off`, `the target does not support compression (older backscratcher)`, `the target refuses compression (--no-compress)` and `no common method`.
-- The `compression` object in the JSON of `session status` shows the state and the bytes sent and received ([Session state JSON](#use-from-the-shell-session-call-tools)).
+- The `compression` object in the JSON of `session status` shows the state and the bytes sent and received ([Session state JSON](#session-state-json)).
 - The in-flight limit, the fair share between MCP and data, and the write stall watch count wire bytes (after compression). The flow-control window of each stream counts decompressed bytes. The decompressed size is limited to 32 KiB for `DATA` and `MCP_PART` and 64 MiB for `MCP`; a payload over it, and a payload that cannot be decompressed, is a protocol violation and closes the connection. For the protocol, see the [development guide](development.md#multiplexed-channel-proxy-port-forwarding-and-remote-dns-architecture).
+
+#### When to use which
+
+The figures for speed and size come from the [measurements](#measurements).
+
+- Keep the default `default` on a slow link (a VPN, a mobile link, multi-hop SSH) that carries text (logs, source, configuration, JSON). The wire bytes go down to about a quarter.
+- Use `--compress off` when:
+    - The link is fast and the speed of one stream is above the compression speed (about 78 MiB/s with `default`, about 95 MiB/s with `fastest`), for example the same LAN or a virtual machine on the same host. Compression then caps the transfer speed; even `fastest` can be slower.
+    - The data is already compressed (images, video, archives, encrypted files). The wire bytes do not change and only CPU time is added.
+    - SSH compression (`ssh -C`, `Compression yes`) is on. The data would be compressed twice with no gain.
+- When the target has little CPU, add `--no-compress` to the target's start command. The target does both the decompression and the compression.
+- The difference between `fastest` and `default` is small, so the default is enough. Use `better` only on a slow link that carries a lot of text, because it is slower on a fast link.
 
 #### Measurements
 
@@ -294,7 +317,7 @@ Table: Wire bytes and time by compression level (in process)
 - Text goes down to about 24% of the wire bytes at every level. On the slow link the time drops to about a quarter; the levels differ by about 10% in time and about 3% in wire bytes.
 - Random data does not shrink, so frames are sent uncompressed and the wire bytes do not change. Only the CPU time of trying to compress is added (about 1% of the time on the slow link).
 - On a link without a limit (an in-memory connection), the CPU time of compression is the slowness. The text transfer of one stream is over 1 GiB/s with `off`, about 95 MiB/s with `fastest`, about 78 MiB/s with `default` and about 55 MiB/s with `better`.
-- The cost of compressing one frame (`TestCompressionThreshold`, `default`) shows that a frame of log-line text does not shrink at 256 bytes (it becomes 271 bytes), shrinks by about 30% at 384 bytes and by about half at 1,024 bytes. Repetitive JSON shrinks from 192 bytes. Compression takes 1.5 to 5 microseconds and decompression 0.2 to 2 microseconds. The threshold is 256 bytes for these reasons.
+- The cost of compressing one frame (`TestCompressionThreshold`, `default`) shows that a frame of log-line text does not shrink at 256 bytes (it becomes 271 bytes), shrinks by about 30% at 384 bytes and by about half at 1,024 bytes. Repetitive JSON shrinks from 192 bytes. Compression takes 1.5 to 5 microseconds and decompression 0.2 to 2 microseconds. The threshold is 256 bytes in light of these results.
 
 The measurement through the sshd of a container (`scripts/measure-forward-share.sh`). Environment: the same development machine (amd64, Podman, OpenSSH 9.9p1 in an Oracle Linux 10 container), a `ProxyCommand` relay that limits both directions to 1 MiB/s, and a `transfer_push` of a 16 MiB random file (`parallel` 4) run together with a port forward in the same direction (log-line text). `link` is the bytes the relay passed from this machine to the container; `fwdbytes` is the bytes of text the receiver got (before compression).
 
@@ -309,23 +332,13 @@ The random file does not shrink, so with `default` more text passes in the same 
 
 With an unlimited relay (rate `0`, a 64 MiB random file and a text port forward), `link` was 638,568,888 bytes (1.1 s) with `off` and 128,888,056 bytes (0.7 s) with `default`. The relay is a Python `ProxyCommand`, so the limit of the unlimited case is the speed of the relay.
 
-#### When to use which
-
-- Keep the default `default` on a slow link (a VPN, a mobile link, multi-hop SSH) that carries text (logs, source, configuration, JSON). The wire bytes go down to about a quarter.
-- Use `--compress off` when:
-    - The link is fast and the speed of one stream is above the compression speed (about 78 MiB/s with `default`, about 95 MiB/s with `fastest`), for example the same LAN or a virtual machine on the same host. Compression then caps the transfer speed; even `fastest` can be slower.
-    - The data is already compressed (images, video, archives, encrypted files). The wire bytes do not change and only CPU time is added.
-    - SSH compression (`ssh -C`, `Compression yes`) is on. The data would be compressed twice with no gain.
-- When the target has little CPU, add `--no-compress` to the target's start command. The target does both the decompression and the compression.
-- The difference between `fastest` and `default` is small, so the default is enough. Use `better` only on a slow link that carries a lot of text, because it is slower on a fast link.
-
 ### Client HTTP proxy, port forwarding, and name resolution
 
-When the corresponding options are enabled on both `bridge` and the target, `bridge` multiplexes HTTP/HTTPS proxy traffic, TCP / SOCKS5 port forwarding, and client-side name resolution over the existing SSH session's standard I/O channel.
+When the corresponding options are enabled on both `bridge` and the target, `bridge` multiplexes HTTP/HTTPS proxy traffic, TCP / SOCKS5 port forwarding, and client-side name resolution over the existing SSH session's standard I/O channel. For the options, tools, and limits, see these documents.
 
-- **Client HTTP proxy**: For startup options (`--proxy`, `--proxy-allow-host`, `--proxy-deny-host`, `--proxy-deny-private`, `--proxy-allow-rule-updates`, `--permit-proxy`), `proxy_status` and `proxy_rules_update` tools, environment variable precedence, and limits, see [HTTP proxy through the client](client-proxy.md).
-- **Port forwarding**: For local forwards, remote forwards, SOCKS5, startup options (including `--forward-local-deny-private`), permission matching, `forward_open`, `forward_close`, and `forward_status` tools, and limits, see [Port forwarding over SSH stdio](port-forward.md).
-- **Client-side name resolution (`remote-dns`)**: For `getaddrinfo` relaying on Linux/glibc targets, the loopback DNS server on Windows targets and on Linux targets where the adapter does not work, `--remote-dns` on both ends, `--remote-dns-allow-host` and `--remote-dns-deny-host` on `bridge`, `--remote-dns-library`, `--remote-dns-fallback`, `--remote-dns-listen`, and `--remote-dns-configure` on the target, and limitations, see [Client-side name resolution (remote-dns)](remote-dns.md).
+- **Client HTTP proxy**: [HTTP proxy through the client](client-proxy.md)
+- **Port forwarding** (local forwards, remote forwards, SOCKS5): [Port forwarding over SSH stdio](port-forward.md)
+- **Client-side name resolution (`remote-dns`)**: [Client-side name resolution (remote-dns)](remote-dns.md)
 
 ## SSH route proxy (connect)
 
@@ -335,11 +348,21 @@ When the corresponding options are enabled on both `bridge` and the target, `bri
 backscratcher connect [-d] [-w SECONDS] [--password-file PATH] -H [http://][USER@]PROXY[:PORT] HOST PORT
 ```
 
+Table: Arguments of backscratcher connect
+
+| Argument | Description |
+| --- | --- |
+| `-H` | SSH route proxy. Required. Default port 80 |
+| `-w` | Limit from connecting until the `CONNECT` response. Default 30 seconds, `0` for no limit |
+| `--password-file` | Password file ([SSH route proxy](ssh-proxy.md)) |
+| `-d` | Diagnostics |
+| `-V` | Prints the version to standard output |
+| `-h`, `--help`, or `help` as the first argument | Prints the help to standard output |
+
 Table: Summary of backscratcher connect
 
 | Item | Description |
 | --- | --- |
-| Arguments | `-H` (SSH route proxy; required, default port 80), `-w` (limit until the `CONNECT` response; default 30 seconds, `0` for no limit), `--password-file`, `-d` (diagnostics), `-V` (prints the version to standard output), `-h`, `--help` or `help` as the first argument (prints the help to standard output) |
 | Environment variables | User name: `HTTP_PROXY_USER`, `CONNECT_USER`. Password: `HTTP_PROXY_PASSWORD`, `CONNECT_PASSWORD`. `HTTP_PROXY` is not read |
 | Authentication | When a user name is given, Basic authentication is included from the first request. A 407 response fails without retrying |
 | Exit code | 0 when relaying ends, 1 on failure (prints the reason on a single line to standard error), 2 on wrong arguments (prints a one-line error and a short usage to standard error), 5 when Ctrl+C stops the password prompt |
@@ -363,18 +386,123 @@ backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 
 Table: Overview of backscratcher session, call and tools
 
-| Item | Description |
+| Command | Description |
 | --- | --- |
-| `session start` | Accepts all `bridge` options. `--session` (default `$BACKSCRATCHER_SESSION`, or `default` when it is not set; 1 to 32 letters, digits, `.`, `_` or `-`), `--idle-timeout` (end when no client has been connected for this long; by default the session does not end), `--connect-timeout` (limit for connecting to the target; default `60s`, `0` for no limit), `--verbose` (record the use, refetching and dropping of the kept `tools/list` result in the session log; see [Kept tool list](cli-without-mcp.md#kept-tool-list)). `call` and `tools` on a connecting session fail at once with exit code 4, and `stop` also ends a connecting session |
-| `session start --detach` | Starts in the background and prints the state as JSON once connected; on failure prints the log to standard error and exits with code 1. Output is written to `NAME.log`. Starting the same name again renames the existing `NAME.log` to `NAME.log.1` (replacing an older `NAME.log.1`) and creates a new log; if the rename fails, `NAME.log` is truncated and the session still starts |
-| `session status`, `stop`, `list` | `status` prints the state as one line of JSON and `list` one line per running session. `stop` asks the session to end and waits until it has. Without the session, `status` and `stop` exit with code 4. When `NAME.log` exists, the message ends with `backscratcher session logs --session NAME`. `--session` defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default` |
-| `session approve` | Answers the confirmation questions of a detached session in a terminal. It runs only when standard input and standard output are terminals, and otherwise exits with status 2. It connects to the session socket (control request `approve`), receives the questions, asks `y` / `n` with the same display as a foreground session and returns the answers. A question whose call is cancelled is withdrawn from the display. A question that arrived before it connected is shown when it connects. Only one `approve` runs at a time; a second one exits with status 1. Ctrl+C ends it with status 0. Status 4 when there is no such session or the connection is lost; status 1 for a foreground session |
-| `session logs` | Prints a detached session's `NAME.log` to standard output, exactly as it was written. The session does not have to be running. `--previous` prints the previous log, `NAME.log.1`. When there is no such log, it prints `no log of session "NAME"` (`no previous log of session "NAME"` with `--previous`) to standard error and exits with code 1. `--session` defaults as for `status`. `--tail N` prints only the last `N` lines (0 or more; a last line without a newline counts as a line). `--follow` keeps printing appended output and, when the session ends, prints the rest and exits with code 0. It exits with code 0 at once for a session that is not running, and with code 5 when interrupted. `--follow` with `--previous` is a usage error (exit code 2) |
-| `call` | `TOOL` comes right after `call`. Arguments: `KEY=VALUE` (converted to the type in the input schema; repeat for elements of a string array; a string-array value starting with `[` that reads as a JSON array of strings is still one element, with a note on standard error pointing to `KEY:=`), `KEY=@FILE` (contents of a file; UTF-8 text only), `KEY=@-` (contents of standard input; one key only), `KEY:=JSON` (parsed as JSON and checked against the schema type: array, object, number, integer, boolean or string; a mismatch is a usage error naming the key and expected type; `KEY:=@FILE` and `KEY:=@-` are also supported; mixing `KEY=VALUE` and `KEY:=JSON` for one key, or repeating `KEY:=`, is a usage error), `--json FILE` (`-` for standard input). Prints the tool's JSON result as one line to standard output and progress to standard error (`--pretty` prints indented JSON, `--field KEY` only the value of a top-level key; see [Calling tools](cli-without-mcp.md#calling-tools)). An interrupt cancels the call on the target |
-| Exit codes of `call` | 0 success, 1 tool error (`--field` missing key or text-only result included), 2 wrong usage (including unknown tools and arguments that do not fit the input schema; the tool is not called), 4 no session or the connection was lost, 5 interrupted |
+| `session start` | Starts a session ([Starting a session](#starting-a-session-session-start)) |
+| `session status`, `stop`, `list` | Print the state of a session, end a session, and list the running sessions ([State and end of a session](#state-and-end-of-a-session-session-status-stop-list)) |
+| `session approve` | Answers the confirmation questions of a detached session in a terminal ([Answering confirmations](#answering-confirmations-session-approve)) |
+| `session logs` | Prints the log of a detached session ([Printing the log](#printing-the-log-session-logs)) |
+| `call` | Calls a tool ([Calling tools](#calling-tools-call)) |
 | `tools` | Prints one line per tool with its name and the first sentence of its description. `--schema` prints full descriptions and input schemas as JSON, `--instructions` the guidance for agents |
-| Confirmation (`--confirm`) | A session started in the foreground with a terminal on standard input and standard error asks in that terminal. A foreground session without a terminal fails matching tools. A session started with `--detach` holds the call of a matching tool until `session approve` answers it; the call is declined (it fails) when no `approve` is connected, when nobody answers within 5 minutes, or when the call is cancelled. Answers attached by clients are not passed to the target. A line typed before the question was shown (a `y` typed ahead for an ssh prompt, for example) is not an answer: the terminal's unread input is discarded before the question, and a line read before the question was shown is dropped |
-| Socket | `$XDG_RUNTIME_DIR/backscratcher/sessions` (Linux), `backscratcher-UID/sessions` in the temporary directory (Linux without `XDG_RUNTIME_DIR`), `/tmp/backscratcher-UID/sessions` (macOS), `%LOCALAPPDATA%\backscratcher\sessions` (Windows). `BACKSCRATCHER_SESSION_DIR` overrides it. Without `BACKSCRATCHER_SESSION_DIR`, a session whose socket path in the default directory exceeds 103 bytes uses `/tmp/backscratcher-UID/sessions` (except on Windows), with its state and log files in the same directory. The choice is made per name, and `session list` looks at both directories. A path that is still too long there, or with `BACKSCRATCHER_SESSION_DIR` set, is an error. Created for the current user only; directories other users can use are rejected |
+
+In every command, `--session` defaults to the environment variable `BACKSCRATCHER_SESSION`, then `default`.
+
+### Starting a session (session start)
+
+`session start` accepts all `bridge` options. It also has the following options.
+
+Table: Options of session start
+
+| Option | Description |
+| --- | --- |
+| `--session` | Session name: 1 to 32 letters, digits, `.`, `_` or `-` |
+| `--detach` | Starts in the background and prints the state as JSON once connected; on failure prints the log to standard error and exits with code 1 |
+| `--idle-timeout` | End when no MCP client has been connected for this long. By default the session does not end |
+| `--connect-timeout` | Limit for connecting to the target. Default `60s`, `0` for no limit |
+| `--verbose` | Record the use, refetching and dropping of the kept `tools/list` result in the session log ([Kept tool list](cli-without-mcp.md#kept-tool-list)) |
+
+`call` and `tools` on a session that is still connecting to the target fail at once with exit code 4. `stop` also ends such a session.
+
+Without `--detach`, the session runs in the foreground. The output of a session detached with `--detach` is written to `NAME.log`. Starting the same name again renames the existing `NAME.log` to `NAME.log.1` and creates a new log. An older `NAME.log.1` is replaced. If the rename fails, `NAME.log` is truncated and the session still starts.
+
+### State and end of a session (session status, stop, list)
+
+- `status` prints the state as one line of JSON and `list` one line per running session ([Session state JSON](#session-state-json)).
+- `stop` asks the session to end and waits until it has.
+- Without the session, `status` and `stop` exit with code 4. When `NAME.log` exists, the error message then ends with `backscratcher session logs --session NAME`.
+
+### Answering confirmations (session approve)
+
+`session approve` answers the confirmation questions of a detached session in a terminal. It connects to the session socket (control request `approve`), receives the questions, asks `y` / `n` with the same display as a foreground session and returns the answers.
+
+- It runs only when standard input and standard output are terminals, and otherwise exits with code 2.
+- A question that arrived before it connected is shown when it connects. A question whose call is cancelled is withdrawn from the display.
+- Only one `approve` runs at a time; a second one exits with code 1.
+- For a foreground session (one started without `--detach`), it exits with code 1.
+- When there is no such session or the connection is lost, it exits with code 4.
+- Ctrl+C ends it with code 0.
+
+### Printing the log (session logs)
+
+`session logs` prints a detached session's `NAME.log` to standard output, exactly as it was written. The session does not have to be running. When there is no such log, it prints `no log of session "NAME"` (`no previous log of session "NAME"` with `--previous`) to standard error and exits with code 1.
+
+Table: Options of session logs
+
+| Option | Description |
+| --- | --- |
+| `--previous` | Prints the previous log, `NAME.log.1` |
+| `--tail N` | Prints only the last `N` lines (0 or more; a last line without a newline counts as a line) |
+| `--follow` | Keeps printing appended output and, when the session ends, prints the rest and exits with code 0. It exits with code 0 at once for a session that is not running, and with code 5 when interrupted. With `--previous` it is a usage error (exit code 2) |
+
+### Calling tools (call)
+
+Put `TOOL` right after `call`. Pass the arguments in the following forms. For the details of each form, see [Calling tools](cli-without-mcp.md#calling-tools).
+
+Table: Forms of the arguments of call
+
+| Form | Description |
+| --- | --- |
+| `KEY=VALUE` | Converted to the type in the input schema. Repeat it for the elements of a string array. A value starting with `[` that reads as a JSON array of strings is still one element, with a note on standard error pointing to `KEY:=` |
+| `KEY=@FILE` | The contents of a file. UTF-8 text only |
+| `KEY=@-` | The contents of standard input. One key only |
+| `KEY:=JSON` | Parsed as JSON and checked against the schema type: array, object, number, integer, boolean or string. `KEY:=@FILE` and `KEY:=@-` are also supported. A mismatch is a usage error naming the key and expected type |
+| `--json FILE` | All the arguments as JSON. `-` for standard input |
+
+Mixing `KEY=VALUE` and `KEY:=JSON` for one key, or repeating `KEY:=`, is a usage error.
+
+`call` prints the tool's JSON result as one line to standard output and progress to standard error. `--pretty` prints indented JSON, and `--field KEY` only the value of a top-level key. An interrupt cancels the call on the target.
+
+Table: Exit codes of call
+
+| Exit code | Description |
+| --- | --- |
+| 0 | Success |
+| 1 | Tool error. Includes a result without the key of `--field` and a text-only result with `--field` |
+| 2 | Wrong usage. Includes unknown tools and arguments that do not fit the input schema. The tool is not called |
+| 4 | No session, or the connection was lost |
+| 5 | Interrupted |
+
+### Handling tools that need confirmation (--confirm)
+
+How a session handles the tools that need confirmation by the target's `--confirm` depends on how the session was started.
+
+Table: Confirmation by how the session was started
+
+| Start | Handling |
+| --- | --- |
+| In the foreground, with a terminal on standard input and standard error | Asks in that terminal |
+| In the foreground, when standard input or standard error is not a terminal | Matching tools fail |
+| Detached with `--detach` | Holds the call of a matching tool until `session approve` answers it |
+
+- A session detached with `--detach` declines the call (it fails) when nobody answers within 5 minutes (including when no `approve` connects within that time), or when the call is cancelled.
+- Answers attached by MCP clients are not passed to the target.
+- A line typed before the question was shown (a `y` typed ahead for an ssh prompt, for example) is not an answer. The terminal's unread input is discarded before the question, and a line read before the question was shown is discarded too.
+
+### Socket location
+
+Table: Default location of the socket
+
+| OS | Directory |
+| --- | --- |
+| Linux | `$XDG_RUNTIME_DIR/backscratcher/sessions`. Without `XDG_RUNTIME_DIR`, `backscratcher-UID/sessions` in the temporary directory |
+| macOS | `/tmp/backscratcher-UID/sessions`. With `XDG_RUNTIME_DIR`, the same as on Linux |
+| Windows | `%LOCALAPPDATA%\backscratcher\sessions` |
+
+`BACKSCRATCHER_SESSION_DIR` changes the location. The directory is created for the current user only, and directories other users can use are rejected.
+
+A socket path can have up to 103 bytes. Without `BACKSCRATCHER_SESSION_DIR`, a session whose path in the default directory is longer uses `/tmp/backscratcher-UID/sessions` (except on Windows). Its state and log files are in the same directory. The choice is made per name, and `session list` looks at both directories. A path that is still too long there, or too long in the directory given with `BACKSCRATCHER_SESSION_DIR`, is an error.
+
+### Session state JSON
 
 The session state that `session status`, `session list`, and `session start --detach` print as JSON has the following fields.
 
@@ -395,7 +523,19 @@ Table: Session state JSON
 | `log` | string | Absolute path of a detached session's `NAME.log`. Omitted for a foreground session. Read it with `session logs` |
 | `clients` | integer | Number of connected clients |
 | `idle_timeout` | string | Value of `--idle-timeout` (Go duration format, for example `30m0s`); omitted when not set |
-| `compression` | object | State of [channel compression](#channel-compression---compress); omitted until `ready`. `method` (`zstd`, or `none` when not in use), `level` (`fastest`, `default` or `better` when in use), `reason` (why it is not in use; the same sentence as the line on standard error), `sent_bytes` and `sent_wire_bytes` (the totals of the `MCP`, `MCP_PART` and `DATA` payloads sent, before compression and on the wire), `received_bytes` and `received_wire_bytes` (the totals of the payloads received, after decompression and on the wire). The totals run from the start of the session, continue across a reconnect with `--reconnect`, and are counted for a connection without compression too (the two values are then equal). `method`, `level` and `reason` are the result of the negotiation of the current connection |
+| `compression` | object | State of [channel compression](#channel-compression---compress); omitted until `ready`. The next table lists its fields |
+
+Table: Fields of compression
+
+| Field | Description |
+| --- | --- |
+| `method` | `zstd`, or `none` when not in use |
+| `level` | `fastest`, `default` or `better` when in use |
+| `reason` | Why it is not in use; the same sentence as the line on standard error |
+| `sent_bytes`, `sent_wire_bytes` | Totals of the `MCP`, `MCP_PART` and `DATA` payloads sent, before compression and on the wire |
+| `received_bytes`, `received_wire_bytes` | Totals of the payloads received, after decompression and on the wire |
+
+`method`, `level` and `reason` are the result of the negotiation of the current connection. The totals run from the start of the session and continue across a reconnect with `--reconnect`. They are counted for a connection without compression too, and the two values are then equal. Frames other than `MCP`, `MCP_PART` and `DATA` (control frames, ACKs and window updates) are not counted.
 
 `session`, `call` and `tools` print their results to standard output. Only `--mcp` and `bridge` reserve standard output for MCP messages.
 
@@ -417,14 +557,23 @@ Table: Connection profiles
 | --- | --- |
 | Location | `backscratcher/profiles/NAME.json` under `os.UserConfigDir()` (Linux `~/.config/`, macOS `~/Library/Application Support/`, Windows `%APPDATA%\`). The environment variable `BACKSCRATCHER_PROFILE_DIR` changes it |
 | Name | Letters, digits and `.`, `_`, `-` only, starting with a letter or digit |
-| Content | `{ "command": [...], "bridge": [...], "target": [...], "description": "..." }`. `command` (required) is the route and the start of the target, up to `--mcp`. `bridge` holds options of the local `bridge`, written as on the command line, one argument per element (`--` and `--profile` are not allowed). `target` holds options of the target's `backscratcher`. `description` is the text `profile list` shows. An unknown key is an error |
+| Content | `{ "command": [...], "bridge": [...], "target": [...], "description": "..." }`. The next table lists the keys. An unknown key is an error |
 | `bridge --profile NAME`, `session start --profile NAME` | Start with the content of the profile. `--profile` can be given once |
 | `profile list` | Prints the name and `description`, separated by a tab, one profile per line. A file that cannot be used shows the reason in place of the description |
 | `profile show NAME` | Prints the file, its content, the `--args-b64` value of `target`, and the command line it stands for |
 | `profile dir` | Prints the location |
 
+Table: Keys of a profile
+
+| Key | Description |
+| --- | --- |
+| `command` | Required. The route and the start of the target, up to `--mcp` |
+| `bridge` | Options of the local `bridge`, written as on the command line, one argument per element (`--` and `--profile` are not allowed) |
+| `target` | Options of the target's `backscratcher` |
+| `description` | The text `profile list` shows |
+
 - The options of the command line come after the `bridge` options of the profile. An option that takes one value (such as `--keepalive`) uses the command line's, and a repeatable option (such as `--forward-remote-allow-host`) uses both. The profile has no list of `bridge` options, so an option added to `bridge` can be written in a profile as it is.
-- A `-- COMMAND` on the command line replaces the `command` of the profile. The `target` options are then not used either, because they belong to the command the profile starts. When you use `--profile`, write `COMMAND` after `--`.
+- A `-- COMMAND` on the command line replaces the `command` of the profile. The `target` options are then not used either, because they belong to the command the profile starts. When you use `--profile`, write `COMMAND` after `--`. A `COMMAND` written without `--` is mixed with the `command` of the profile and is an error.
 - The `target` options are encoded as `--args-b64` by the same code as `backscratcher args encode` and appended to the end of `command`. Values with spaces, quotes, `$` or `\` reach the target unchanged, without passing through a shell.
 - The file must be owned by you or root, and the group and others must not be able to write to it (the check OpenSSH makes of `~/.ssh/config`); otherwise it is an error. The name is checked before the file is read, and a name with `..` or a path separator is refused.
 - Do not write passwords or other secrets in a profile. Store SSH passwords with [`ssh-pass`](ssh-password.md). Other users may read the file and it still passes the check.
@@ -488,20 +637,16 @@ Table: Verified scope
 ## Limitations
 
 - Channel compression compresses each frame on its own, so a little about the content can still be inferred from the compressed size when one frame holds both a secret and data the attacker chose. The link is encrypted by SSH.
-- On a fast link, responses and transfers can be slower by the CPU time of compression. With SSH compression enabled, the data is compressed twice.
-- A pair where one end is an older version does not use compression.
-- The totals in `compression` of `session status` run from when the relay of the session opened and count only `MCP`, `MCP_PART` and `DATA` frames (not control frames, ACKs or window updates).
-- A reconnect applies to a loss after the connection was established. A failure of the first connection is not retried; `bridge` and `session start` fail as before.
+- On a fast link, responses and transfers can be slower by the CPU time of compression ([When to use which](#when-to-use-which)).
 - Jobs that ran on the target, session environment other than `env_init`, and calls made during the reconnect do not return. The agent retries a call made during the reconnect.
 - A reconnect returns only to a target with the same version and tool list as before the loss. When the target was started again with other options or a different version, start `bridge` again.
-- A reconnect does not wait for terminal input. A route whose password was not saved with `backscratcher ssh-pass` cannot reconnect.
+- A route that needs password input cannot reconnect unless the password was saved with `backscratcher ssh-pass` ([Reconnect](#reconnect---reconnect)).
 - On a Windows local machine, the `ssh` that a reconnect starts cannot be detached from the terminal (there is no counterpart of Unix `setsid`). On a route without a saved password, `ssh` may ask at the terminal.
 - The lists of Prompts and Resource Templates are those at connection time. When the target reports that a list changed, the list of `bridge` does not change.
 - The log level that `bridge` sets on the target is fixed at `info`. When a local client sets `debug`, notifications below `info` on the target still do not arrive.
 - The local audit log records only the operations handled on this machine. The target's audit log has the operations handled on the target.
 - The local audit log is written with the user's privileges. To prevent tampering by the agent, forward it to an external log collection system.
 - An element of `bridge` in a profile is one argument. Write `--keepalive 5s` as two elements (`"--keepalive", "5s"`). A boolean option (one that takes no value) set in a profile cannot be cancelled on the command line.
-- When you use `--profile`, write `COMMAND` after `--`. A `COMMAND` written without `--` is mixed with the `command` of the profile and is an error.
 - The permissions of the directory that holds the profiles are not checked; only the file is.
 - `register` does not rewrite settings files and does not start agents. It does not generate a registration without `bridge` (registering `ssh ... --mcp` directly).
 - When `COMMAND` has no `--mcp`, `register` treats everything as `COMMAND` and does not turn target options into `--args-b64`.

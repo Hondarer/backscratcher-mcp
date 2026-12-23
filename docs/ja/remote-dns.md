@@ -32,7 +32,7 @@ HTTP プロキシに対応したプログラム (curl など) は、宛先のホ
 
 ## 有効化
 
-クライアント側 (`bridge`) と接続先の両方で `--remote-dns` を指定します。接続先には名前解決用のアダプター (共有ライブラリ) が必要です。
+接続元の `bridge` と接続先の両方で `--remote-dns` を指定します。接続先には名前解決用のアダプター (共有ライブラリ) が必要です。
 
 Table: アダプターの用意
 
@@ -58,7 +58,7 @@ backscratcher bridge --remote-dns -- \
 
 ソースからビルドする場合は、接続先と同じ CPU アーキテクチャーかつ接続先以下のバージョンの glibc を持つ環境で `make dns-lib` を実行します。`--remote-dns-library` を省略すると、接続先の `cc` で同梱の C ソースからセッション開始時にアダプターを作成します。
 
-アダプターには版の印 (シンボル `backscratcher_dns_adapter_v2`) があります。`--remote-dns-library` に指定したライブラリにこの印がない場合 (別版のソースから作成したものなど) は、読み込まず、アダプターなしで続行します。`--remote-dns-require` を指定した場合は、起動時にエラーで停止します。`backscratcher` 本体と同じリリース アーカイブのアダプターを使ってください。
+アダプターにはバージョンの印 (シンボル `backscratcher_dns_adapter_v2`) があります。`--remote-dns-library` に指定したライブラリにこの印がない場合 (別のバージョンのソースから作成したものなど) は、読み込まず、アダプターなしで続行します。`--remote-dns-require` を指定した場合は、起動時にエラーで停止します。`backscratcher` 本体と同じリリース アーカイブのアダプターを使ってください。
 
 ### 有効時の動作
 
@@ -73,15 +73,28 @@ backscratcher bridge --remote-dns -- \
 
 `bridge` の `--remote-dns-allow-host` と `--remote-dns-deny-host` は、接続元で解決して接続先へ返す名前を制限します。どちらも `--remote-dns` が必要で、値はホスト名の glob または CIDR と任意のポート (`HOST[:PORT]`、`CIDR[:PORT]`) をカンマ区切りまたは複数指定で渡します。宛先は名前解決のため、`unix:` の規則は起動時に拒否します。
 
-両方とも空のとき (既定) は、すべての名前とアドレスを返します。ループバック、プライベート アドレス、閉鎖網の固定 IP とその名前も通過します。拒否は許可より優先します。
+両方とも空のとき (既定) は、すべての名前とアドレスを返します。ループバック、プライベート アドレス、閉鎖網の固定 IP とその名前も通過します。
+
+規則を指定した場合は、名前ごとに次の表のとおり扱います。拒否は許可より優先します。
+
+Table: 規則の状態と返すアドレス
+
+| 規則の状態 | 返すアドレス |
+|---|---|
+| 拒否のホスト名に一致する | 解決前に拒否する |
+| 許可規則がない、または許可ホスト名に一致する | 拒否 CIDR に入るアドレスを除いた残り |
+| 許可ホスト名に一致せず、許可規則に CIDR がある | 許可規則の CIDR に入り、拒否 CIDR に入らないアドレス |
+| 許可ホスト名に一致せず、許可規則に CIDR がない | 解決前に拒否する |
+
+解決で得た 1 つ以上のアドレスがすべて除かれた場合は、拒否します。
 
 - ホスト名は、大文字と小文字、末尾の `.` を区別せずに比較します。
 - ポートを付けない規則はすべての問い合わせに一致し、ポートを付けた規則はそのポートの glob が `53` に一致するときのみ一致します (`:53` は名前解決に一致し、`:80` は一致しません)。
-- 拒否のホスト名に一致した名前は解決前に拒否します。許可規則に CIDR がなく、どの許可ホスト名にも一致しない名前も解決前に拒否します。
-- 許可規則がないか許可ホスト名に一致した名前は、解決後に拒否 CIDR に入るアドレスを除いた残りを返します。許可ホスト名に一致せず許可規則に CIDR がある名前は、その CIDR に入り拒否 CIDR に入らないアドレスだけを残します。使えるアドレスが残れば返し、1 つ以上あったアドレスがすべて除かれた場合は拒否します。
 - IPv4 射影の IPv6 アドレス (`::ffff:10.0.0.1` など) は射影を外してから比較します。
-- 拒否した問い合わせに対して、アダプターと `--remote-dns-listen` への応答は `ERR NONAME` です。Linux のアダプターはこれを `EAI_NONAME` として返します (`--remote-dns-fallback` 指定時は、接続元が名前を知らない場合と区別せず接続先の `getaddrinfo` で再解決します)。`--remote-dns-listen` の DNS サーバーはフォールバックせず、片方のアドレス ファミリーだけの `ERR NONAME` は NODATA、どのファミリーでもアドレスがない (`any` 問い合わせも `ERR NONAME`) ときは NXDOMAIN を返します。
-- `dns_status` は拒否を `result` が `denied`、`reason` が `denied by host rules` として記録し、アドレスは出力しません。接続先の `remote_dns_lookup` は `ERR NONAME` を `not_found` と `name not found` として記録します。
+- 拒否した問い合わせに対して、アダプターと `--remote-dns-listen` への応答は `ERR NONAME` です。
+- Linux のアダプターは `ERR NONAME` を `EAI_NONAME` として返します。`--remote-dns-fallback` を指定した場合は、接続元が名前を知らない場合と区別せず、拒否した名前も接続先の `getaddrinfo` で再解決します。
+- `--remote-dns-listen` の DNS サーバーはフォールバックしません。片方のアドレス ファミリーだけの `ERR NONAME` には NODATA を返します。どのファミリーでもアドレスがない (`any` 問い合わせも `ERR NONAME`) ときは NXDOMAIN を返します。
+- 拒否した問い合わせの記録は [dns_status (bridge)](#dns_status-bridge) を参照してください。
 - 数値 IP、`localhost`、`AI_NUMERICHOST` は接続先の libc に委ねるため、これらの規則では制限しません。
 - `--remote-dns` なしで指定すると、起動時に `--remote-dns-allow-host and --remote-dns-deny-host require --remote-dns` で停止します。
 
@@ -99,7 +112,7 @@ backscratcher bridge --remote-dns -- \
 - 接続元の時間切れと中継の失敗ではフォールバックせず、`EAI_AGAIN` で失敗します。
 - 接続元が解決した名前は、接続先の `/etc/hosts` に別のアドレスがあっても接続元の回答を使います。
 - `--remote-dns` なしで指定した場合と、Linux 以外の接続先 (Windows など) で指定した場合は、起動時にエラーで停止します。
-- `dns_status` と接続先の操作ログ `remote_dns_lookup` には中継した問い合わせの結果を記録します。接続元が名前を知らないためフォールバックで解決した名前は、どちらも `not_found` として記録されます。ホスト規則で拒否した名前は `dns_status` では `denied` です。
+- `dns_status` と接続先の操作ログ `remote_dns_lookup` には、フォールバックの結果ではなく、中継した問い合わせの結果を記録します ([dns_status (bridge)](#dns_status-bridge))。
 
 ## アダプターが働かない Linux の接続先
 
@@ -108,7 +121,8 @@ backscratcher bridge --remote-dns -- \
 - `--remote-dns-listen` も指定していない場合は何も中継されません。標準エラー、`dns_status` の `notice`、`sys_get_info` の `remote_dns_inactive` (`true`) で動作していないことを示し、`exec_run` / `job_start` に remote-dns の環境変数 (`LD_PRELOAD`、`BACKSCRATCHER_DNS_*`、`GODEBUG`) を設定しません。
 - `--remote-dns-listen` を指定した場合は、DNS サーバーだけで中継します。
 - オプション `--remote-dns-require` (値なし、`--remote-dns` 必須) を指定すると、アダプターを用意できない場合に起動時にエラーで停止します。DNS サーバーや `/etc/resolv.conf` を使わずアダプターを必須とする運用で指定してください。
-- `bridge` 側の `--remote-dns` の検査 (`bridge must enable --remote-dns`) は変わりません。musl 向けのアダプターは作成しません。
+- アダプターを用意できない場合も、`bridge` 側に `--remote-dns` がなければ、`target requires remote DNS; start the bridge with --remote-dns` のエラーで接続に失敗します。
+- musl 向けのアダプターは作成しません。
 
 ### DNS サーバー (--remote-dns-listen)
 
@@ -130,11 +144,18 @@ Linux の接続先で `--remote-dns-configure` を使うには、実効ユーザ
 - **置き換えずに書き換える理由**: コンテナーでは `/etc/resolv.conf` がバインド マウントされており rename による置き換えができないため、同じファイルの中身を書き換えます。シンボリック リンクの場合はリンク先のファイルを書き換えます。
 - **元の中身の保存**: 書き換え前に、元の中身、プロセス ID、書き換え後の要約 (SHA-256) を `/run/backscratcher/resolv-<プロセス ID>.json` に保存します。`/run/backscratcher` を作れない場合は一時ディレクトリの `backscratcher-remote-dns/` を使います (所有者だけが書き込める非公開ディレクトリに限定)。
 - **元へ戻す処理**: 切断時に、ファイルの要約が書き込んだ内容と一致することを確認してから元の中身へ戻します。DHCP クライアントや `resolvconf` などによって変更されていた場合は戻さずに、標準エラーと操作ログ (`remote_dns_note`) に記録します。
-- **強制終了で残った変更**: 保存されたプロセスが動いていない変更は、次回の `--remote-dns-configure` 起動時と `backscratcher remote-dns cleanup` (root で実行) で戻します。Linux には見張りプロセスがないため、強制終了されると次の起動か `remote-dns cleanup` まで書き換えたままになり、残った `nameserver 127.0.0.1` に応答するものがないため名前解決が失敗します。稼働中の別 `backscratcher` の変更は残し、`state file <保存ファイル> is in use by backscratcher (pid N); left in place` を出力します。
+- **強制終了で残った変更**: 保存ファイルに記録したプロセス ID のプロセスがすでに終了している変更は、次回の `--remote-dns-configure` 起動時と `backscratcher remote-dns cleanup` (root で実行) で元へ戻します。Linux には見張りプロセスがないため、強制終了されると次の起動か `remote-dns cleanup` まで書き換えたままになり、残った `nameserver 127.0.0.1` に応答するものがないため名前解決が失敗します。
+- **稼働中の別の `backscratcher` の変更**: 元へ戻さずに残します。`backscratcher remote-dns cleanup` は `state file <保存ファイル> is in use by backscratcher (pid N); left in place` を出力します。
 - **確認**: 行った変更は `sys_get_info` の `remote_dns_configured` で確認できます。
 
 > [!IMPORTANT]
-> 書き換えている間は、接続先全体 (すべてのユーザーとサービス) の名前解決が接続元を通ります。`--remote-dns-configure` を指定する前に、変更内容 (`/etc/resolv.conf` の書き換え、接続先の `backscratcher` が強制終了されると次の起動か `remote-dns cleanup` まで残ること、接続先のプログラムの名前の問い合わせが接続元のネットワークに流れること) を利用者に示し、承諾を得てください。エージェントは承諾なしにこのオプションを付けてはいけません。
+> 書き換えている間は、接続先全体 (すべてのユーザーとサービス) の名前解決が接続元を通ります。`--remote-dns-configure` を指定する前に、次の点を利用者に示し、承諾を得てください。
+>
+> - `/etc/resolv.conf` を書き換えること
+> - 接続先の `backscratcher` が強制終了されると、書き換えが次の起動か `remote-dns cleanup` まで残ること
+> - 接続先のプログラムの名前の問い合わせが、接続元のネットワークに流れること
+>
+> エージェントは承諾なしにこのオプションを付けてはいけません。
 
 ### Linux での名前解決の経路ごとの結果
 
@@ -144,9 +165,9 @@ Table: Linux での名前解決の経路ごとの中継
 |---|---|---|---|
 | glibc の動的リンクのプログラム (`getaddrinfo`) | 中継する | 対象外 | 中継する |
 | cgo を使って作った Go のプログラム | 中継する (`getaddrinfo` を通る) | 必要 (`exec_run` / `job_start` では自動で加える) | 中継する |
-| `CGO_ENABLED=0` で作った Go のプログラム | 中継しない (自前のリゾルバー) | 効かない | 中継する (`/etc/resolv.conf` を直接読む) |
+| `CGO_ENABLED=0` で作った Go のプログラム | 中継しない (自前のリゾルバー) | 効果がない | 中継する (`/etc/resolv.conf` を直接読む) |
 | musl (Alpine など) のプログラム | 使えない (アダプターは glibc 用) | 対象外 | 中継する |
-| 静的リンクのプログラム | 中継しない (`LD_PRELOAD` は効かない) | 対象外 | `/etc/resolv.conf` を読む実装なら中継する |
+| 静的リンクのプログラム | 中継しない (`LD_PRELOAD` は効果がない) | 対象外 | `/etc/resolv.conf` を読む実装なら中継する |
 | Node.js の `dns.lookup` | glibc 上では中継する | 対象外 | 中継する |
 | Node.js の `dns.resolve*` | 中継しない (DNS サーバーへ直接問い合わせる) | 対象外 | 中継する (`/etc/resolv.conf` の `nameserver` を使う) |
 | setuid のプログラム | 中継しない (`LD_PRELOAD` は無視される) | 対象外 | `/etc/resolv.conf` を読む実装なら中継する |
@@ -201,23 +222,28 @@ Table: 終わり方と設定の扱い
 | 終わり方 | 設定の扱い |
 |---|---|
 | 正常終了、接続元の切断 (接続元の bridge や ssh の強制終了を含む) | 終了時に削除する |
-| 接続先の `backscratcher` の強制終了 | 見張りのプロセス (下記) が終了の直後に片付ける。見張りプロセスを起動できなかった場合は、`backscratcher remote-dns cleanup`、次の `--remote-dns-configure` 起動時、または再起動で片付く。それまでは残り、残った規則の問い合わせ先に応答するものがないため、その間の名前解決はすぐ失敗する |
+| 接続先の `backscratcher` の強制終了 | 見張りプロセス (下記) が終了の直後に片付ける。見張りプロセスを起動できなかった場合は、`backscratcher remote-dns cleanup`、次の `--remote-dns-configure` 起動時、または再起動で片付く。それまでは残り、残った規則の問い合わせ先に応答するものがないため、その間の名前解決はすぐ失敗する |
 | 再起動、電源断 | 揮発性なので、すべて消える |
 
-起動時に片付ける対象は、コメントが `backscratcher-remote-dns` (手動手順の規則を含む) か、動いていないプロセスの ID を持つ規則です。空の揮発性の `DnsPolicyConfig` キーと、メトリック 9999 のループバックのデフォルト ルートも片付けます。稼働中の別セッションの規則があれば起動時にエラーで停止します。行った設定は `sys_get_info` の `remote_dns_configured` で確認できます。
+起動時には、コメントが `backscratcher-remote-dns` だけの規則 (手動手順で追加した規則) と、コメントのプロセス ID の `backscratcher` がすでに終了している規則を片付けます。空の揮発性の `DnsPolicyConfig` キーと、メトリック 9999 のループバックのデフォルト ルートも片付けます。稼働中の別セッションの規則があれば起動時にエラーで停止します。行った設定は `sys_get_info` の `remote_dns_configured` で確認できます。
 
 > [!IMPORTANT]
-> 揮発性であっても、設定がある間はマシン全体の名前解決に影響し、接続先のすべてのユーザーとサービスが対象になります。`--remote-dns-configure` を指定する前に、変更内容 (NRPT 規則、必要な場合のループバックのデフォルト ルート) を利用者に示し、承諾を得てください。見張りのプロセスを起動できない環境では、強制終了されると `backscratcher remote-dns cleanup`、次の起動、再起動のいずれかまで残ることも伝えてください。手動設定の手順で変更する場合も同じです。エージェントは承諾なしにこのオプションを付けたり、手動設定のコマンドを実行したりしてはいけません。
+> 揮発性であっても、設定がある間はマシン全体の名前解決に影響し、接続先のすべてのユーザーとサービスが対象になります。`--remote-dns-configure` を指定する前に、次の点を利用者に示し、承諾を得てください。手動設定の手順で変更する場合も同じです。
+>
+> - NRPT 規則と、必要な場合はループバックのデフォルト ルートを追加すること
+> - 見張りプロセスを起動できない環境では、強制終了されると、設定が `backscratcher remote-dns cleanup`、次の起動、再起動のいずれかまで残ること
+>
+> エージェントは承諾なしにこのオプションを付けたり、手動設定のコマンドを実行したりしてはいけません。
 
-接続ユーザーが管理者で、昇格済みのセッションである必要があります。Windows の OpenSSH は、公開鍵認証の管理者には昇格済みのトークンを渡します。昇格していない場合は起動時にエラーで停止します。
+`--remote-dns-configure` を使うには、接続ユーザーが管理者で、セッションが昇格済みである必要があります。Windows の OpenSSH は、公開鍵認証の管理者には昇格済みのトークンを渡します。昇格していない場合は起動時にエラーで停止します。
 
 揮発性キーの下には永続キーを作れないため、backscratcher が `DnsPolicyConfig` キーを揮発性で作っている間は、管理者が `Add-DnsClientNrptRule` で永続規則を追加できません。
 
 #### 強制終了からの回復
 
-- **見張りのプロセス**: 設定を追加した後、`backscratcher` は自身の実行ファイルを見張りのプロセスとして起動します。見張りプロセスは `backscratcher` の終了を待ち、そのセッションの NRPT 規則が残っていれば削除します。ループバックのデフォルト ルートを追加していた場合は、稼働中の別 `backscratcher` が規則を持っていなければルートも削除し、空の揮発性 `DnsPolicyConfig` キーも削除して名前解決キャッシュを消去します。正常終了で設定が削除済みなら何もしません。SSH セッションの標準入出力は引き継がず、操作ログにも記録しません。
-- **見張りのプロセスを起動できない場合**: `backscratcher` は子プロセスを自身の終了と同時に終わらせるため Job Object に入っており、見張りプロセスはそこから離脱して起動します。外側の Job Object (sshd が作るものなど) が離脱を許さない場合は、見張りプロセスなしで続行し、標準エラーに `remote DNS: the cleanup watcher could not leave the job object (<理由>); if backscratcher is killed, run "backscratcher remote-dns cleanup" as an administrator or restart Windows` を出力します。設定そのものは行います。
-- **手動の片付け**: 昇格済みの管理者の PowerShell で次を実行します。停止済みの `backscratcher` の規則、空の揮発性 `DnsPolicyConfig` キー、(稼働中の `backscratcher` の規則がなければ) メトリック 9999 のループバックのデフォルト ルートを削除し、変更ごとに 1 行出力します。稼働中の規則は残して `rule <サブキー> is in use by backscratcher (pid N); left in place` を出力し、対象がなければ `nothing to clean up` を出力します。非昇格または Windows 以外では終了コード 1 で終わります。
+- **見張りプロセス**: 設定を追加した後、`backscratcher` は自身の実行ファイルを見張りプロセスとして起動します。見張りプロセスは `backscratcher` の終了を待ち、そのセッションの NRPT 規則が残っていれば削除します。ループバックのデフォルト ルートを追加していた場合は、稼働中の別 `backscratcher` が規則を持っていなければルートも削除し、空の揮発性 `DnsPolicyConfig` キーも削除して名前解決キャッシュを消去します。正常終了で設定が削除済みなら何もしません。SSH セッションの標準入出力は引き継がず、操作ログにも記録しません。
+- **見張りプロセスを起動できない場合**: `backscratcher` は子プロセスを自身の終了と同時に終わらせるため Job Object に入っており、見張りプロセスはそこから離脱して起動します。外側の Job Object (sshd が作るものなど) が離脱を許さない場合は、見張りプロセスなしで続行し、標準エラーに `remote DNS: the cleanup watcher could not leave the job object (<理由>); if backscratcher is killed, run "backscratcher remote-dns cleanup" as an administrator or restart Windows` を出力します。設定そのものは行います。
+- **手動の片付け**: 昇格済みの管理者の PowerShell で次を実行します。停止済みの `backscratcher` の規則、空の揮発性 `DnsPolicyConfig` キー、(稼働中の `backscratcher` の規則がなければ) メトリック 9999 のループバックのデフォルト ルートを削除し、変更ごとに 1 行出力します。稼働中の規則は残して `rule <サブキー> is in use by backscratcher (pid N); left in place` を出力し、対象がなければ `nothing to clean up` を出力します。昇格していない場合は、終了コード 1 で終わります。
 
 ```powershell
 backscratcher.exe remote-dns cleanup
@@ -280,13 +306,14 @@ Table: Windows での名前解決の経路
 | `Resolve-DnsName` | 失敗する | 成功する (デフォルト ルートは不要) |
 | DNS サーバーへ自分で問い合わせるプログラム (Node.js の `dns.resolve4`) | ネットワーク アダプターに DNS サーバーが設定されていなければ成功する (127.0.0.1 を既定の問い合わせ先にするため) | 成功する |
 
-- **デフォルト ルート**: Windows の `getaddrinfo` は、IPv4 のデフォルト ルートがないと回答を受け取っても `The requested name is valid, but no data of the requested type was found` (WSANO_DATA) を返します。デフォルト ゲートウェイがある接続先ではルートの追加は不要で、NRPT 規則だけで足ります。ゲートウェイがない場合、追加するルートの次ホップはループバック インターフェイス、同じネットワーク (オンリンク)、転送を行わないホストのいずれでも条件を満たします。ルートがある間は、外部への直接接続が「ネットワークに到達できない」ですぐ失敗せず約 21 秒待ってタイムアウトしますが、どのルートでも外部へは出られません。
+- **デフォルト ルート**: Windows の `getaddrinfo` は、IPv4 のデフォルト ルートがないと回答を受け取っても `The requested name is valid, but no data of the requested type was found` (WSANO_DATA) を返します。デフォルト ゲートウェイがある接続先ではルートの追加は不要で、NRPT 規則だけで足ります。ゲートウェイがない場合、追加するルートの次ホップはループバック インターフェイス、同じネットワーク (オンリンク)、転送を行わないホストのいずれでも条件を満たします。
+- **追加したルートがある間の動作**: 外部への直接接続は、「ネットワークに到達できない」ですぐ失敗せず、約 21 秒待ってタイムアウトします。どの次ホップのルートでも、外部へは出られません。
 - **回答の内容**: A と AAAA に答え、canonical name が問い合わせ名と異なる場合は CNAME を付けます (TTL は 30 秒)。その他の種別 (HTTPS、SVCB、PTR、MX など) には回答なし (NODATA) を返します。NXDOMAIN は、どのアドレス ファミリーでもアドレスがない名前に限って返します (IPv6 だけの名前を「存在しない」と OS にキャッシュさせないため)。
 - **待ち受け**: ループバック アドレスだけを受け付けます。同じアドレスを別セッションが使っている場合は起動時に bind エラーで停止します。待ち受けは接続中のみで切断時に閉じ、`sys_get_info` の `remote_dns_listen` で確認できます。
 - **アクセス制御**: Linux の非公開ソケットと異なり、接続先のすべてのユーザーとサービスが問い合わせできます。NRPT 規則もマシン全体に適用されます。
 - **OS のサービスの問い合わせ**: NRPT 規則がある間は、Windows Defender、Windows Update、テレメトリなど OS サービスの名前解決も接続元へ中継されます (例: `wdcp.microsoft.com`、`ctldl.windowsupdate.com`、`self.events.data.microsoft.com`)。中継されるのは名前解決だけで通信そのものは接続先のネットワークに従いますが、利用者の承諾を得る際に接続先の OS の問い合わせが接続元のネットワークに流れることを伝えてください。
-- **`nslookup`**: NRPT 規則を使わず、ネットワーク アダプターの DNS サーバーに直接問い合わせます (未設定時は既定アドレス `fec0:0:0:ffff::1` へ問い合わせて失敗)。確認時は `nslookup <名前> 127.0.0.1` のように問い合わせ先を指定するか、`Resolve-DnsName` を使います。
-- **ドットを含まない名前**: Windows の DNS クライアントはドットを含まない単一ラベルの名前を既定で DNS に問い合わせないため、手元だけで解決できる単一ラベルの名前は NRPT 規則があっても OS の名前解決 (`ping` など) や既定の `Resolve-DnsName` では解決できません。`Resolve-DnsName -DnsOnly <名前>` と末尾にドットを付けた `Resolve-DnsName <名前>.` では中継されて解決できます (`ping` は末尾にドットを付けても解決できません)。ドットを含む名前は OS の名前解決でも中継されます。
+- **`nslookup`**: NRPT 規則を使わず、ネットワーク アダプターの DNS サーバーに直接問い合わせます。DNS サーバーが未設定の場合は、既定アドレス `fec0:0:0:ffff::1` へ問い合わせて失敗します。確認時は `nslookup <名前> 127.0.0.1` のように問い合わせ先を指定するか、`Resolve-DnsName` を使ってください。
+- **ドットを含まない名前**: ドットを含まない単一ラベルの名前は、NRPT 規則があっても、OS の名前解決 (`ping` など) と既定の `Resolve-DnsName` では中継されません。Windows の DNS クライアントが、単一ラベルの名前を既定で DNS に問い合わせないためです。接続元だけで解決できる単一ラベルの名前は、`Resolve-DnsName -DnsOnly <名前>` か、末尾にドットを付けた `Resolve-DnsName <名前>.` で解決できます。`ping` は末尾にドットを付けても解決できません。ドットを含む名前は OS の名前解決でも中継されます。
 - **切断後に規則が残った場合**: 問い合わせ先がないため、名前解決は待たずにすぐ失敗します。手動設定の手順 3 で削除するか、`--remote-dns-configure` で起動し直すか、再起動してください。
 - **環境変数**: `exec_run` と `job_start` の環境変数は変更しません。OS 全体の設定で中継するため、code-server の拡張ホストのような子孫プロセスにも同じ経路が使われます。
 
@@ -300,7 +327,7 @@ backscratcher bridge --remote-dns --proxy \
   ssh -T target /path/to/backscratcher --mcp --remote-dns --permit-proxy
 ```
 
-code-server はこのセッションの `job_start` から起動します。すでに起動しているプロセスの環境は変わりません。追加の Python サービス、別の MCP セッション、リモート ポート転送は不要です。
+code-server を使う場合は、このセッションの `job_start` で起動してください。すでに起動しているプロセスの環境は変わりません。追加の Python サービス、別の MCP セッション、リモート ポート転送は不要です。
 
 DNS 問い合わせ自体には HTTP プロキシの許可・拒否リストを適用せず、名前の範囲は `--remote-dns-allow-host` と `--remote-dns-deny-host` で別に制限します (両方空のときは接続元から任意の名前を解決できます)。HTTP / HTTPS の通信先は引き続きプロキシの許可・拒否リストで制限されるため、名前解決に成功しても未許可宛先への通信は `403` になります。
 
@@ -311,7 +338,7 @@ VS Code は拡張ホスト・エージェント ホストの起動時に `LD_PRE
 ### 手順
 
 1. 両端の `backscratcher` に `--remote-dns` を指定して起動します。Web アクセスを行う場合は、クライアント経由 HTTP プロキシと必要な宛先許可も指定します。
-2. 接続先に code-server を導入します (導入済みで接続先の `<kit>/scripts/linux` が古い場合は、スキルの `scripts/linux` を転送して更新します。code-server 本体は導入済みの配布物をそのまま利用できます)。
+2. 接続先に code-server を導入します。導入済みで接続先の `<kit>/scripts/linux` が古い場合は、スキルの `scripts/linux` を転送して更新します。code-server 本体は導入済みの配布物をそのまま利用できます。
 3. `job_start` で環境変数 `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS: "1"` を指定して `start.sh` を起動します。`<kit>` は配置したキットの絶対パスです。
 
    ```json
@@ -324,7 +351,7 @@ VS Code は拡張ホスト・エージェント ホストの起動時に `LD_PRE
    }
    ```
 
-`start.sh` は通常のユーザー データを使います。既存インスタンスと並行して確認する場合は、専用コピーの `bin/code-server` を別ポート・別 `--user-data-dir`・別 `--session-socket` で直接起動し、同じ有効化環境変数を渡してください (実行中のユーザー データ ディレクトリを共有しないでください)。
+`start.sh` は通常のユーザー データを使います。既存インスタンスと並行して確認する場合は、専用コピーの `bin/code-server` を別ポート・別 `--user-data-dir`・別 `--session-socket` で直接起動し、同じ有効化環境変数を渡してください。実行中のユーザー データ ディレクトリは共有しないでください。
 
 停止は該当ジョブの `job_stop` と転送の `forward_close` で行います。通常版へ戻す場合は、次回 `start.sh` 起動時に `BACKSCRATCHER_CODE_SERVER_REMOTE_DNS` を指定しないか `0` にします (既存プロセスの環境は変わりません)。専用コピーはセッション終了後も残り、通常の code-server アンインストールで一緒に削除されます。
 
@@ -332,7 +359,7 @@ VS Code は拡張ホスト・エージェント ホストの起動時に `LD_PRE
 
 初回は元のインストールと並ぶ `code-server-4.144.0-remote-dns-v1` に独立したコピーを作成します。コピー用に約 800 MiB (100 MiB 単位で切り上げた概算値) の空き領域が必要です。パッチ作成前に空き容量を検査し、コピー後に JavaScript の構文検査に通ってから正式なディレクトリ名へ配置します。元の配布物や実行中セッションは書き換えません。再起動時はコピーを再作成せず、マニフェストと変更後ハッシュを検証し、変更を検出した場合は拒否して上書き修復しません。
 
-対象は code-server 4.144.0 / VS Code 1.144.0 の公式 Linux amd64・arm64 配布物です。パッチ対象の 3 ファイルの SHA-256 と 4 箇所の置換対象文字列が一致する場合だけ適用します。未知の版や変更済みファイル、二重適用は拒否します。
+対象は code-server 4.144.0 / VS Code 1.144.0 の公式 Linux amd64・arm64 配布物です。パッチ対象の 3 ファイルの SHA-256 と 4 箇所の置換対象文字列が一致する場合だけ適用します。未知のバージョンや変更済みファイル、二重適用は拒否します。
 
 ```mermaid
 flowchart LR
@@ -357,7 +384,18 @@ Figure: 専用コピーでの DNS アダプター再設定の流れ
 `bridge` に `--remote-dns` を指定した場合だけ公開するツールです。接続先から届いた問い合わせの結果を、直近の 100 件まで返します。
 
 - **入力**: `forward_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`)。
-- **出力**: `state` (`ready` または `disconnected`)、`notice` (アダプターなしで動作している理由、または remote-dns が働いていない旨。それ以外は省略)、`allow_hosts` (`--remote-dns-allow-host` の規則。全許可時は省略)、`deny_hosts` (`--remote-dns-deny-host` の規則。未指定時は省略)、`active_connections` (チャネルの開いているストリーム数。HTTP プロキシとポート転送を含む)、`next_seq`、`truncated`、`events`。
+- **出力**: `next_seq`、`truncated` と、次の表の項目。
+
+Table: dns_status の出力
+
+| 項目 | 内容 |
+| --- | --- |
+| `state` | `ready` または `disconnected` |
+| `notice` | アダプターなしで動作している理由、または remote-dns が動作していない旨。それ以外は省略 |
+| `allow_hosts` | `--remote-dns-allow-host` の規則。全許可時は省略 |
+| `deny_hosts` | `--remote-dns-deny-host` の規則。未指定時は省略 |
+| `active_connections` | チャネルの開いているストリーム数。HTTP プロキシとポート転送を含む |
+| `events` | 問い合わせのイベント (下記) |
 
 イベントは問い合わせごとに 1 件で、`seq`、`time`、`name`、`family` (`any`、`ipv4`、`ipv6`。形式不正で判別不能時は省略)、`result`、`reason`、`addresses` (解決したアドレス数。`resolved` のみ)、`duration_ms` を持ちます。解決したアドレス自体は記録しません。
 
@@ -369,12 +407,24 @@ Table: dns_status の result と reason
 | `not_found` | `name not found` | 名前がない |
 | `failed` | `lookup timeout` | 3 秒の時間切れ |
 | `failed` | `lookup failed` | ほかの失敗 |
-| `denied` | `connection limit reached` | チャネルのストリームの上限 (64) による拒否 |
+| `denied` | `connection limit reached` | チャネルのストリームの上限 (64) による `bridge` での拒否 |
 | `denied` | `denied by host rules` | `--remote-dns-allow-host` または `--remote-dns-deny-host` による拒否。アドレスは記録しない。呼び出し元への応答は `ERR NONAME` |
 | `denied` | `invalid request` | 形の違う問い合わせ |
 
-- `dns_status` が記録するのは `bridge` 側で処理した結果です。接続先の `--remote-dns-fallback` で解決した名前も、接続元が名前を知らない場合は `not_found` として記録されます (ホスト規則で拒否した名前は `denied`)。
-- 接続先の操作ログには、接続先が受けた全問い合わせ (チャネルのストリーム上限で `bridge` に届かなかったものも含む) を `remote_dns_lookup` として記録します。項目は `name`、`family`、`result`、`reason` です。接続先が見るのは中継の応答だけのため、`ERR NONAME` (名前なし・ホスト規則拒否) は `not_found` と `name not found`、時間切れと中継不能は `failed` と `lookup failed` として記録されます (`bridge` の `dns_status` では、ホスト規則拒否が `denied` と `denied by host rules`、時間切れが `failed` と `lookup timeout` です)。
+- `dns_status` が記録するのは `bridge` 側で処理した結果です。接続先の `--remote-dns-fallback` で解決した名前も、接続元が名前を知らない場合は `not_found` として記録されます。
+- 接続先の操作ログには、接続先が中継しようとした問い合わせをすべて `remote_dns_lookup` として記録します。チャネルのストリーム上限で `bridge` に届かなかったものも含みます。項目は `name`、`family`、`result`、`reason` です。
+- 接続先が受け取るのは中継の応答だけのため、同じ問い合わせでも、2 つの記録の `result` と `reason` が次の表のとおり異なる場合があります。
+
+Table: dns_status と remote_dns_lookup の記録の対応
+
+| 事象 | `dns_status` の記録 | `remote_dns_lookup` の記録 |
+| --- | --- | --- |
+| 接続元に名前がない (応答は `ERR NONAME`) | `not_found`、`name not found` | `not_found`、`name not found` |
+| ホスト規則による拒否 (応答は `ERR NONAME`) | `denied`、`denied by host rules` | `not_found`、`name not found` |
+| 時間切れ | `failed`、`lookup timeout` | `failed`、`lookup failed` |
+| 中継不能で `bridge` に届かない | 記録しない | `failed`、`lookup failed` |
+| チャネルのストリームの上限による `bridge` での拒否 | `denied`、`connection limit reached` | `denied`、`connection limit reached` |
+| チャネルのストリームの上限による接続先での拒否 | 記録しない | `denied`、`connection limit reached` |
 
 Table: 診断の観点
 
@@ -384,7 +434,13 @@ Table: 診断の観点
 | HTTP `403`、`CONNECT tunnel failed, response 403` | プロキシの宛先拒否であり、DNS 障害ではない。`proxy_status` で拒否理由を確認する |
 | `a transport-level failure (DNS, connection, or TLS handshake)` などの曖昧な表示 | この表示だけで DNS 障害と判断せず、`proxy_status` で実際の拒否理由を確認する |
 | プロセスがアダプターを読み込んでいるか | 対象 PID の環境変数と `/proc/<pid>/maps` に `libbackscratcher_dns` があるかを確認する |
-| フックを通った問い合わせ | 起動時に `BACKSCRATCHER_DNS_TRACE=1` を設定すると、ホスト名とアドレス ファミリーを標準エラーへ記録する。フォールバックした問い合わせはもう 1 行 `backscratcher-dns: fallback getaddrinfo <host> family=<n>` を記録する。code-server 専用コピー モードでは、`copilot-runtime` の記録が code-server 出力に `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` として現れる (エージェント ホストの中継分と合わせ 1 件につき 2 行)。記録に時刻はないため、操作前後の差分で対応付ける |
+| フックを通った問い合わせ | 起動時に `BACKSCRATCHER_DNS_TRACE=1` を設定すると、ホスト名とアドレス ファミリーを標準エラーへ記録する (下記) |
+
+`BACKSCRATCHER_DNS_TRACE=1` の記録は、次のように読んでください。
+
+- フォールバックした問い合わせは、もう 1 行 `backscratcher-dns: fallback getaddrinfo <host> family=<n>` を記録します。
+- code-server 専用コピー モードでは、`copilot-runtime` の記録が code-server の出力に `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` として現れます。エージェント ホストの中継分と合わせ、1 件につき 2 行です。
+- 記録に時刻はないため、操作前後の差分で対応付けてください。
 
 確認には同じ許可済み URL (例: `https://api.github.com/zen`) を使い、HTTP `403` と名前解決失敗を分けてください。
 
@@ -408,7 +464,7 @@ Table: Linux の接続先での検証済みの範囲
 | 接続先でのビルド (同梱ソースのコンパイルと読み込み) | 検証済 | OL10 コンテナー |
 | ビルド済みアダプター (amd64・arm64 とも glibc 2.28 と新しい glibc での読み込みとフック動作) | 検証済 | CI (AlmaLinux 8 コンテナーと GitHub ランナー) |
 | `deploy.sh` によるアダプター配置 (配置、更新時の照合、読み込み確認、musl 除外、読込不能アダプターの削除) | 検証済 | Podman コンテナー (Oracle Linux 10、Oracle Linux 8、Alpine) |
-| 不正なアダプターの拒否 (形式・アーキテクチャー・版不一致、`backscratcher_dns_adapter_v1`) | 検証済 | 自動テスト |
+| 不正なアダプターの拒否 (形式・アーキテクチャー・バージョン不一致、`backscratcher_dns_adapter_v1`) | 検証済 | 自動テスト |
 | Copilot CLI (ターミナル) の内蔵 Web Fetch (remote-dns なしで失敗、ありで成功) | 検証済 | OL10 コンテナー、Copilot CLI 1.0.83 |
 | Node.js (`dns.lookup()` 成功、`dns.resolve4()` の `ECONNREFUSED` 対象外挙動) | 検証済 | OL10 コンテナー |
 | code-server 専用コピー モード (元ファイル保持、変更済み拒否、構文エラー後の後片付け、無効時の既存動作、2 セッション分離、危険な権限・リンク・期限切れソケットの拒否) | 検証済 | 自動テスト |
@@ -443,11 +499,11 @@ Table: Windows の接続先での検証済みの範囲
 | 設定の永続性 (再起動後に `Add-DnsClientNrptRule` 残存、揮発性キー・`DnsPolicyConfig`・ActiveStore ルート消滅、DNS Client は追加・削除直後から追従) | 検証済 | 同上 |
 | `--remote-dns-configure` (揮発性規則とループバック デフォルト ルートの追加、各ツールの解決、終了時・接続元強制終了時の削除、接続先強制終了後の次回起動時削除と再起動消滅、手動永続規則の片付け、既存デフォルト ルート時のスキップ) | 検証済 | 同上 |
 | 手動設定手順 (揮発性の規則・ルート・作成 `DnsPolicyConfig` キーの追加と削除) | 検証済 | 同上 |
-| 片付け処理 (停止済みプロセスの規則削除、稼働中規則の維持、他コメントの非干渉、空の揮発性キー削除、見張りプロセスによる自セッション規則のみの削除)、Job Object 離脱子プロセスの親終了検出、`remote-dns cleanup` の引数と Windows 以外のエラー | 検証済 | 自動テスト (`internal/remotedns`、`internal/proc`、`cmd/backscratcher`)。CI (GitHub Actions `windows-latest`。レジストリはテスト用 `HKCU` キー、実際の NRPT 規則・ルート・キャッシュ消去は差し替えて確認) |
+| 片付け処理 (停止済みプロセスの規則削除、稼働中規則の維持、他コメントの非干渉、空の揮発性キー削除、見張りプロセスによる自セッション規則のみの削除)、Job Object 離脱子プロセスの親終了検出、`remote-dns cleanup` の引数と Windows・Linux 以外のエラー | 検証済 | 自動テスト (`internal/remotedns`、`internal/proc`、`cmd/backscratcher`)。CI (GitHub Actions `windows-latest`。レジストリはテスト用 `HKCU` キー、実際の NRPT 規則・ルート・キャッシュ消去は差し替えて確認)。Windows・Linux 以外のエラーは `macos-latest` と `macos-26-intel` |
 | 実際の NRPT 規則・ループバック デフォルト ルートでの強制終了後の見張りプロセスによる片付けと `remote-dns cleanup`、sshd の Job Object 下での離脱 | 未検証 | なし |
 | 非管理者の接続ユーザー (Users、Power Users): DNS サーバー待ち受け・`Resolve-DnsName`・`dns.resolve4` は成功、`--remote-dns-configure` と手動手順は拒否・OS 設定不変 | 検証済 | 同上 (Administrators に属さない接続ユーザー) |
 | code-server 統合ターミナルからの起動プロセス (`--remote-dns-configure` 併用で Node.js `dns.lookup` と .NET が接続元経由で解決) | 検証済 | 同上 (code-server 4.144.0、ブラウザー操作) |
-| code-server サーバー プロセス (拡張機能の別版インストールで `open-vsx.org` を接続元経由で解決) | 検証済 | 同上 |
+| code-server サーバー プロセス (拡張機能の別バージョンのインストールで `open-vsx.org` を接続元経由で解決) | 検証済 | 同上 |
 | code-server 拡張ホスト (GitLens 19.5.0 が起動時に接続元経由で解決、専用コピー モード不要) | 検証済 | 同上 |
 | `nslookup` (問い合わせ先未指定で失敗、`127.0.0.1` 指定で成功) | 検証済 | 同上 |
 | Copilot CLI・Copilot Chat (Windows 接続先での動作) | 検証済 | Windows 11 仮想マシン (デフォルト ゲートウェイあり)、backscratcher v20261208.1.0 (`--remote-dns-configure`)、code-server 4.144.0 の画面内 Copilot Chat、Copilot CLI 1.0.123 (Windows 版、SHA-256 を GitHub digest と照合) でサインイン・応答・`https://example.com` 取得が成功。キャッシュ消去後の名前解決中は NIC 上の DNS 通信 0 件 (`pktmon`)。Copilot CLI の Web Fetch はクライアント経由 HTTP プロキシを通過 |
@@ -457,16 +513,21 @@ Table: Windows の接続先での検証済みの範囲
 ## 制限
 
 - Windows の接続先に固有の条件と制限は [Windows の接続先](#windows-の接続先) も参照してください。
-- アダプターが中継するのは Linux / glibc 接続先の `getaddrinfo` のみです (接続元は backscratcher が対応する各 OS)。musl (Alpine など)、静的バイナリ、setuid で無視される `LD_PRELOAD`、独自 DNS 実装、`CGO_ENABLED=0` の Go プログラム、Node.js の `dns.resolve*`、`gethostbyname`、逆引きはアダプターの対象外で、musl 向けのアダプターは作成しません。逆引き以外は DNS サーバーと `--remote-dns-configure` (root) で中継できます ([Linux での名前解決の経路ごとの結果](#linux-での名前解決の経路ごとの結果))。DNS サーバーが中継するのは A と AAAA だけのため、逆引きは中継できません。
+- アダプターが中継するのは Linux / glibc 接続先の `getaddrinfo` のみです (接続元は backscratcher が対応する各 OS)。musl (Alpine など)、静的バイナリ、setuid で無視される `LD_PRELOAD`、独自 DNS 実装、`CGO_ENABLED=0` の Go プログラム、Node.js の `dns.resolve*`、`gethostbyname`、逆引きはアダプターの対象外で、musl 向けのアダプターは作成しません。
+- アダプターの対象外の経路のうち、逆引き以外は DNS サーバーと `--remote-dns-configure` (root) で中継できます ([Linux での名前解決の経路ごとの結果](#linux-での名前解決の経路ごとの結果))。DNS サーバーが中継するのは A と AAAA だけのため、逆引きは中継できません。
 - `--remote-dns-configure` (Linux) は `/etc/resolv.conf` の中身のみを書き換え、`/etc/hosts`、`/etc/nsswitch.conf`、`nscd` や `systemd-resolved` のキャッシュは変更しません。DHCP クライアント、NetworkManager、`resolvconf` などがファイルを書き換える環境では上書きされる場合があり、その際は終了時に元へ戻しません。
 - `--remote-dns-configure` (Linux) は存在しない `/etc/resolv.conf` を作成せず、なければ起動時にエラーで停止します。元の `search`・`domain`・`options` 以外の行 (`sortlist` など) は書き換え中は使われません。
-- `--remote-dns-configure` (Linux) では見張りプロセスがないため、強制終了後に残った変更は次の起動か `remote-dns cleanup` まで残ります。プロセス ID が別プロセスに再利用された場合は、開始時刻を比較して同じプロセスとみなされなければ片付けます。
+- `--remote-dns-configure` (Linux) では、強制終了後に変更が残ります ([`/etc/resolv.conf` の書き換え](#etcresolvconf-の書き換え---remote-dns-configure))。プロセス ID が別プロセスに再利用された場合は、開始時刻を比較して同じプロセスとみなされなければ片付けます。
 - ブラウザー内の Web 拡張機能の名前解決は、接続先のプロセスではないため対象外です。
-- `getaddrinfo` を通らない名前解決 (プログラムが自分で DNS サーバーへ問い合わせるもの) は remote-dns の対象外です。Copilot SDK の `web_fetch` 以外の内部処理と、拡張ホストの拡張機能が行う名前解決がどちらに当たるかは未確認です。
-- `--remote-dns-allow-host` と `--remote-dns-deny-host` は既定で空であり、そのままではループバック、プライベート アドレス、閉鎖網の名前を拒否しません。規則は中継する名前解決のみに適用します。
-- 数値 IP、`localhost`、`AI_NUMERICHOST` は接続先の libc に委ねます。`--remote-dns-fallback` を指定しない場合、それ以外の接続先固有の hosts エントリと内部 DNS のみにある名前は解決できません。
-- `--remote-dns-fallback` 指定時も、接続元のネットワークに同じ名前があれば接続元の答えが使われます。接続先の名前解決を使うのは接続元が `ERR NONAME` と答えた場合のみです (ホスト規則で拒否した名前も `ERR NONAME` となるため接続先で解決されます)。時間切れと中継失敗では接続先へフォールバックしません。
+- `getaddrinfo` を通らない名前解決 (プログラムが自分で DNS サーバーへ問い合わせるもの) は、アダプターの対象外です。Copilot SDK の `web_fetch` 以外の内部処理と、拡張ホストの拡張機能が行う名前解決がどちらに当たるかは未確認です。
+- 既定では、名前もアドレスも拒否しません。`--remote-dns-allow-host` と `--remote-dns-deny-host` の規則は、中継する名前解決のみに適用します ([解決する名前の許可と拒否](#解決する名前の許可と拒否))。
+- `--remote-dns-fallback` を指定しない場合、接続先固有の hosts エントリと内部 DNS のみにある名前は解決できません。
+- `--remote-dns-fallback` 指定時も、接続元のネットワークに同じ名前があれば接続元の答えが使われます。接続先の名前解決を使う条件は [接続先の名前解決へのフォールバック](#接続先の名前解決へのフォールバック) を参照してください。
 - `--remote-dns-fallback` は Linux 接続先のアダプターのみが対象であり、Windows の接続先と `--remote-dns-listen` の DNS サーバーへの問い合わせには使えません。
 - 接続元は Go 標準リゾルバーを使用するため、OS ごとの libc / NSS の全挙動を再現するものではありません (IPv4 / IPv6、canonical name、サービス名に対応しますが、完全な libc の代替ではありません)。
-- 接続先で同時に処理する問い合わせは、アダプターのソケットと DNS サーバーの合計で 64 件までです。超過分は UDP では破棄し、TCP とアダプターのソケットでは接続を閉じます。拒否は接続先の操作ログに `remote_dns_limit` (`count` 付き。最初の 1 件は直ちに、以降は 1 分ごとと終了時にまとめて記録) として記録されます。チャネルの同時ストリーム上限 64 枠のうち 8 枠は `remote-dns` 専用に予約されているため、非 DNS 上限の 56 枠がすべて使用中でも最低 8 並列の名前解決を行えます (空き共有枠を含め最大 64 並列)。全体上限 64 到達時は `bridge` の標準エラーに記録し、`dns_status` に `denied` と `connection limit reached` のイベントを出力します。
-- 問い合わせの処理時間は約 3 秒に制限します。時間切れと中継不能時は `--remote-dns-fallback` の指定にかかわらず接続先 DNS へフォールバックせず失敗します。キャッシュは保持せず、ソケットは同じユーザーから利用できます。
+- 接続先で同時に処理する問い合わせは、アダプターのソケットと DNS サーバーの合計で 64 件までです。超過分は UDP では破棄し、TCP とアダプターのソケットでは接続を閉じます。拒否は接続先の操作ログに `remote_dns_limit` (`count` 付き。最初の 1 件は直ちに、以降は 1 分ごとと終了時にまとめて記録) として記録されます。
+- チャネルの同時ストリームの上限は、ほかの機能との合計で 64 枠です。うち 8 枠は `remote-dns` 専用に予約されているため、非 DNS 上限の 56 枠がすべて使用中でも最低 8 並列の名前解決を行えます (空き共有枠を含め最大 64 並列)。
+- 全体上限 64 に達したときの問い合わせは、接続先または `bridge` が拒否します。`bridge` が拒否した場合は、`bridge` の標準エラーに記録し、`dns_status` に `denied` と `connection limit reached` のイベントを出力します。接続先が拒否した場合は、接続先の操作ログだけに記録します ([dns_status (bridge)](#dns_status-bridge))。
+- 問い合わせの処理時間は約 3 秒に制限します。時間切れと中継不能時は、`--remote-dns-fallback` の指定にかかわらず失敗します。
+- キャッシュは保持しません。
+- アダプターのソケットは、同じユーザーから利用できます。

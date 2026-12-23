@@ -41,7 +41,7 @@ Inside `backscratcher` (between the CLI and the session, and between the session
 The target runs the same `backscratcher --mcp` as with MCP registration.
 
 When the session ends, the connection to the target closes.  
-As with MCP registration, the target then cleans up the commands and jobs it started, its port forwards and its proxy.
+As with MCP registration, `backscratcher` on the target then ends the commands and jobs it started, its port forwards and its proxy, as far as possible ([Runs only while connected](user-guide.md#runs-only-while-connected)).
 
 ## Procedure
 
@@ -55,13 +55,13 @@ Locally, use the executable for the local OS from `dist/` (`make dist`) or from 
 
 Take the `backscratcher bridge` registration command and replace `bridge` with `session start`. `bridge` options go before `--`, target options after `--mcp`.
 
-In the foreground (occupies the terminal; Ctrl+C ends it):
+To start it in the foreground (without `--detach`), run the following. The session occupies the terminal, and Ctrl+C ends it.
 
 ```bash
 backscratcher session start -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-Detached (prints the state as JSON and returns once connected):
+To start it detached, add `--detach`. The command prints the state as JSON and returns once connected.
 
 ```bash
 backscratcher session start --detach -- ssh -T -o BatchMode=yes target /tmp/backscratcher-1000/backscratcher --mcp
@@ -77,9 +77,11 @@ Table: Forms of starting a session
 A detached session has no terminal, so it cannot ask for a password.  
 If it fails to connect, `session start --detach` prints the session log to standard error and exits with code 1.
 
-A detached session writes its output to `NAME.log` in the session directory (a foreground session does not create a log).  
+A detached session writes its output to `NAME.log` in the session directory.  
+A foreground session does not create a log.  
 `NAME.log` remains after the session ends.  
-Starting the same name again with `session start --detach` renames the existing `NAME.log` to `NAME.log.1` and creates a new `NAME.log` (replacing an older `NAME.log.1` and keeping one previous log).  
+Starting the same name again with `session start --detach` renames the existing `NAME.log` to `NAME.log.1` and creates a new `NAME.log`.  
+An older `NAME.log.1` is replaced, so one previous log is kept.  
 If the rename fails, `NAME.log` is truncated and the session still starts.  
 Read either file with `backscratcher session logs`.
 
@@ -95,9 +97,10 @@ For what returns and what does not (jobs), see [Reconnect](client.md#reconnect--
 
 The session records the operations it handles on this machine in the [local audit log](client.md#local-audit-log) (`--log-file`, `--no-log`).
 
-If the agent's shell ends every process that a command started when the command returns, a session that the agent starts with `--detach` ends with that command.  
+Some agents use a shell that ends every process a command started when the command returns.  
+A session that such an agent starts with `--detach` ends together with the command that started it.  
 Codex in its sandbox (`workspace-write`) works this way.  
-In that case, the user starts the session in their own terminal.
+With such an agent, the user starts the session in their own terminal.
 
 `session start` accepts `--profile NAME`.  
 A profile that holds the `COMMAND` and the `bridge` options of a target saves repeating a long command ([Connection profiles](client.md#connection-profiles-profile)).  
@@ -130,10 +133,14 @@ Table: Passing arguments
 | Form | Meaning |
 | --- | --- |
 | `KEY=VALUE` | Converted to the type in the input schema: strings as they are, integers, numbers and booleans (`true`, `false`) to their types, arrays and objects as JSON. For an array of strings, repeating the key adds one element each time |
-| `KEY=@FILE` | The contents of a local file. If the key takes a string, the contents are used as they are; otherwise they are read as JSON. Write `@@` for a string that starts with `@`. The file must be UTF-8 text. A file that is not valid UTF-8 is refused as wrong usage (exit code 2) without sending anything. Send binary files with `transfer_push`, or pass them as base64 with `content_encoding=base64` |
+| `KEY=@FILE` | The contents of a local file. If the key takes a string, the contents are used as they are; otherwise they are read as JSON. Write `@@` for a string that starts with `@` |
 | `KEY=@-` | The contents of standard input, handled like `KEY=@FILE`. Only one key per call can use it, and it cannot be combined with `--json -`. Write `@./-` for a file named `-` |
 | `KEY:=JSON` | The value is read as JSON and checked against the type in the input schema (array, object, number, integer, boolean, string). `KEY:=@FILE` and `KEY:=@-` also work. Mixing it with `KEY=VALUE` for the same key, or repeating `KEY:=` for the same key, is wrong usage |
 | `--json FILE` | All arguments as a JSON object read from a file; `-` is standard input. `KEY=VALUE` takes precedence for the same key |
+
+A file passed with `KEY=@FILE` must be UTF-8 text.  
+A file that is not valid UTF-8 is refused as wrong usage (exit code 2) without sending anything.  
+Send binary files with `transfer_push`, or pass them as base64 with `content_encoding=base64`.
 
 Keys that are not in the input schema and values that cannot be converted fail without calling the tool (the message lists the valid keys).  
 The arguments from `--json` and `KEY=VALUE` together are checked before sending against the whole input schema of the tool (required arguments, types, unknown keys and so on), with the same validator as the MCP server on the target (`github.com/google/jsonschema-go`).  
@@ -180,7 +187,10 @@ Table: Exit codes of backscratcher call
 | 4 | No session to connect to, or the session or target connection was lost during the call |
 | 5 | Interrupted (the call is cancelled on the target) |
 
-- When `backscratcher call` is interrupted with Ctrl+C, or ended by the time limit of the agent's shell, the call is cancelled on the target too. For long work, start it with `job_start` and wait with `job_read` and its `wait_sec` (and `until`), which wait on the target, or give `exec_run` a `timeout_sec` shorter than the shell's limit.
+- When `backscratcher call` is interrupted with Ctrl+C, or ended by the time limit of the agent's shell, the call is cancelled on the target too.
+- For long work, use one of the following.
+    - Start it with `job_start`, and wait on the target with `job_read` and its `wait_sec` (and `until`).
+    - Give `exec_run` a `timeout_sec` shorter than the limit of the agent's shell.
 - Several `backscratcher call` commands can run at the same time. Progress reaches only the `backscratcher call` that made the request.
 - Local paths of `transfer_push` and `transfer_pull` are relative to the directory where `backscratcher call` runs.
 
@@ -195,7 +205,7 @@ The list is dropped, and fetched again by the next request, when:
 - the connection is re-established (`--reconnect`).
 
 `call` and `tools` always go through a session (`--session NAME`, the environment variable `BACKSCRATCHER_SESSION`, or else `default`), so every call uses the kept list.  
-The output does not change.  
+The output of `call` and `tools` is the same whether the answer comes from the kept list or from the target.  
 Only with `session start --verbose`, the session log (standard error of a foreground session, `NAME.log` with `--detach`) records whether the kept list was used, fetched again or dropped.
 
 ### Shell completion
@@ -214,7 +224,9 @@ Table: Completion candidates
 | Right after `call`, arguments of `tools` | Tool names |
 | After `call TOOL` | The argument keys of the tool (`KEY=`; keys already given are left out) |
 
-The tool names and keys come from the session that `call` would use (`--session NAME` on the command line (the first one when there are several), the environment variable `BACKSCRATCHER_SESSION`, or else `default`) when it is running.  
+The tool names and keys come from the tool list of the session that `call` would use, when it is running.  
+That session is `--session NAME` on the command line, the environment variable `BACKSCRATCHER_SESSION`, or else `default`.  
+When there are several `--session NAME`, the first one is used.  
 When the session is not running or does not answer within 0.4 seconds, they come from the tool list built into `backscratcher` (the tools of every group and OS of the target, and the names of the tools that `bridge` adds).  
 Completion never starts a session.  
 When there are no candidates, the shell completes file names.
@@ -253,8 +265,8 @@ Use `backscratcher call env_clear` to clear it, and `backscratcher session stop`
 
 To import it when the session starts, add the [startup initialization](session-env.md#startup-initialization) options (`--init-shell`, `--init-command`) after `--mcp` in the target command of `session start`.  
 The first `exec_run` waits for the initialization to finish.  
-Quote the values so that they stay one argument through every shell on the route.  
-Ask the user which script to run; do not guess its path.  
+Quote the values of `--init-shell` and `--init-command` so that each stays one argument through every shell on the route.  
+Instruct the agent to ask the user which script to run and not to guess its path.  
 See [Session environment](session-env.md) for details.
 
 ### Several sessions
@@ -273,22 +285,35 @@ Names consist of 1 to 32 letters, digits, `.`, `_` or `-`.
 #### Calling in several sessions
 
 `backscratcher call` accepts `--session NAME` more than once (`--session web --session db`).  
-A comma-separated form such as `--session=web,db` is not accepted (it is one name that contains a comma, and exit code 4 results when no session has that name).  
-Repeating a name and an empty name are usage errors (exit code 2).  
-With zero or one `--session`, the behavior is the same as for a single session.
+A comma-separated form such as `--session=web,db` is not accepted.  
+It is taken as one name that contains a comma, and the exit code is 4 when no session has that name.  
+Repeating a name and an empty name are usage errors (exit code 2).
+
+Only read-only tools (those whose `readOnlyHint` annotation is true, such as `sys_get_info`, `fs_read` and `job_read`) can be called in several sessions.  
+A tool that writes or runs commands, called in many sessions at once, would change many targets at one time because of a wrong session name or wrong arguments.  
+Reading is harmless to repeat, so it is the only kind that can be called across sessions.  
+Call a tool that changes a target in one session.  
+`--session` of `tools` stays single.
 
 ```bash
 backscratcher call sys_get_info --session web --session db --pretty
-backscratcher call exec_run --session web --session db --field stdout command='uname -a'
+backscratcher call fs_read --session web --session db --field content path=/etc/hosts
 ```
 
-With two or more sessions:
+With two or more sessions, the command works in this order.
 
-- Connecting to each session, looking up the tool, and converting and checking the arguments run in parallel. At most 8 sessions are handled at once; the others wait for a free slot. Arguments read from standard input (`--json -`, `KEY=@-`) are read once and shared by all sessions. Progress and log lines go to standard error with the session name in front (`[web] `).
-- If the tool is missing in any session, or its `readOnlyHint` is not true in any session, the tool is called in no session and the command ends with a usage error (exit code 2). The same applies when the arguments do not fit the input schema.
-- After every session is ready, the tool is called in the sessions in parallel (at most 8 at once). A session that fails does not stop the calls in the others.
-- The result is one JSON object keyed by session name, printed on one line to standard output (keys sorted by name). Each value is the JSON that a call in a single session prints. When the result has only text and no structured result, it is the text as a JSON string. A session that failed (tool errors included) has `{"error": "..."}`.
-- `--pretty` indents the whole object. `--field KEY` applies to each session's value (a string is put in as a JSON string, without an added newline). A session whose result has no such key gets `{"error": "..."}`.
+1. **Preparation**: Connecting to each session, looking up the tool, and converting and checking the arguments run in parallel.
+2. **Checking the preparation**: If the tool is missing in any session, if its `readOnlyHint` is not true in any session, or if the arguments do not fit the input schema, the tool is called in no session and the command ends with a usage error (exit code 2).
+3. **Calls**: After every session is ready, the tool is called in the sessions in parallel. A session that fails does not stop the calls in the others.
+4. **Output**: The result is one JSON object keyed by session name, printed on one line to standard output (keys sorted by name). Each value is the JSON that a call in a single session prints. When the result has only text and no structured result, it is the text as a JSON string. A session that failed (tool errors included) has `{"error": "..."}`.
+
+Parallel work, input and output, and the options are handled as follows.
+
+- **Sessions handled at once**: At most 8, both in the preparation and in the calls. The others wait for a free slot.
+- **Standard input**: Arguments read from standard input (`--json -`, `KEY=@-`) are read once and shared by all sessions.
+- **Progress and logs**: The lines go to standard error with the session name in front (`[web] `).
+- **`--pretty`**: Indents the whole object.
+- **`--field KEY`**: Applies to each session's value. A string is put in as a JSON string, without an added newline. A session whose result has no such key gets `{"error": "..."}`.
 
 Table: Exit codes of backscratcher call with several sessions
 
@@ -299,12 +324,6 @@ Table: Exit codes of backscratcher call with several sessions
 | 2 | Wrong usage (a session without the tool, a tool that is not read-only, bad arguments). No session is called. When 2 and 4 occur together, the exit code is 2 |
 | 4 | Any session is missing or cannot be connected. No session is called |
 | 5 | Interrupted |
-
-Only read-only tools (those whose `readOnlyHint` annotation is true, such as `sys_get_info`, `fs_read` and `job_read`) can be called in several sessions.  
-A tool that writes or runs commands, called in many sessions at once, would change many targets at one time because of a wrong session name or wrong arguments.  
-Reading is harmless to repeat, so it is the only kind that can be called across sessions.  
-Call a tool that changes a target in one session.  
-`--session` of `tools` stays single.
 
 ### Session state and ending a session
 
@@ -357,7 +376,9 @@ Tools that the target's `--confirm` requires the user to approve are handled as 
   ```
 
 - A foreground session without a terminal fails such tools without running them.
-- A detached session holds the call of such a tool. The user runs `backscratcher session approve [--session NAME]` in another terminal, where the question appears with the same display as in a foreground session, and answers `y` or `n`. The call is declined when no `approve` is connected, when nobody answers within 5 minutes, or when the call is cancelled. Only one `approve` runs at a time. `approve` exits with status 2 unless standard input and standard output are terminals.
+- A detached session holds the call of such a tool. The user runs `backscratcher session approve [--session NAME]` in another terminal, where the question appears with the same display as in a foreground session, and answers `y` or `n`.
+- A held call is declined when nobody answers within 5 minutes, or when the call is cancelled. A question held before `approve` runs is shown when `approve` connects.
+- `approve` exits with status 2 unless standard input and standard output are terminals. Only one `approve` runs at a time for a session.
 - Answers are accepted only from the terminal of a foreground session, or from the terminal of `session approve` for a detached session. Answers sent from `backscratcher call` are not passed to the target.
 
 The agent itself runs `backscratcher call`. If the CLI asked for confirmation, the agent could approve its own calls, so confirmation happens in the terminal the user watches.
@@ -383,7 +404,8 @@ Permission rules that match command names may not match when the agent puts the 
 ## Where sessions are kept
 
 The socket (`NAME.sock`), the state (`NAME.json`), the log of a detached session (`NAME.log`), the previous log (`NAME.log.1`) and the lock that keeps a name to one session (`NAME.lock`) are kept in the following directory.  
-A session holds an exclusive lock on `NAME.lock` from start to end, so of two sessions with the same name started at once, one runs and the other ends with "already running".  
+A session holds an exclusive lock on `NAME.lock` from start to end.  
+Therefore, of two sessions with the same name started at once, one runs and the other ends with "already running".  
 The OS releases the lock when the process ends, so nothing needs cleaning up after a crash (the `NAME.lock` file itself stays).  
 The environment variable `BACKSCRATCHER_SESSION_DIR` changes it.
 
@@ -392,12 +414,17 @@ Table: Where sessions are kept
 | OS | Directory |
 | --- | --- |
 | Linux | `$XDG_RUNTIME_DIR/backscratcher/sessions`. Without `XDG_RUNTIME_DIR`, `backscratcher-UID/sessions` in the temporary directory |
-| macOS | `/tmp/backscratcher-UID/sessions` (without `XDG_RUNTIME_DIR`) |
+| macOS | `/tmp/backscratcher-UID/sessions`. With `XDG_RUNTIME_DIR`, the same as on Linux |
 | Windows | `%LOCALAPPDATA%\backscratcher\sessions` |
 
-- The directory is created so that only the current user can use it (mode 0700 on Linux and macOS, a protected DACL for the user alone on Windows). Only a directory that does not exist is created. An existing directory (including one given by `BACKSCRATCHER_SESSION_DIR`) keeps its permissions, and it is rejected, and not used, when it is owned by another user or other users can access it. On Windows, the owner must be the user (or Administrators), and the DACL must allow nobody but the user, SYSTEM, Administrators and the creator owner. For an existing folder on Windows, remove the permissions it inherits for `Users`, `Authenticated Users` and the like (for example `icacls <folder> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`).
+- **Permissions at creation**: Only a directory that does not exist is created, so that only the current user can use it (mode 0700 on Linux and macOS, a protected DACL for the user alone on Windows).
+- **Check of an existing directory**: An existing directory keeps its permissions, including one given by `BACKSCRATCHER_SESSION_DIR`. It is rejected, and not used, in either of these cases.
+    - Another user owns it. On Windows, the owner must be the user or Administrators.
+    - Other users can access it. On Windows, the DACL must allow nobody but the user, SYSTEM, Administrators and the creator owner.
+- **Preparing an existing folder on Windows**: Remove the permissions it inherits for `Users`, `Authenticated Users` and the like (for example `icacls <folder> /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F"`).
 - Only the user's own processes can connect to the socket. Any process of the user can call the tools; that is the same reach as the user's own `ssh` to the target.
-- The path of a Unix domain socket must be 103 bytes or shorter. Without `BACKSCRATCHER_SESSION_DIR`, a session whose path in the default directory is too long goes to `/tmp/backscratcher-UID/sessions` (its state and log files too; the directory is checked as the default directory is). It is an error when the path is still too long there or when `BACKSCRATCHER_SESSION_DIR` is set; set `BACKSCRATCHER_SESSION_DIR` to a shorter directory. Windows has no switching.
+- The path of a Unix domain socket must be 103 bytes or shorter. Without `BACKSCRATCHER_SESSION_DIR`, a session whose path in the default directory is too long is kept in `/tmp/backscratcher-UID/sessions` instead. Its state and log files go there too, and the directory is checked as the default directory is. Windows has no switching, so a path that is too long is an error there.
+- It is an error when the path is still too long in the fallback directory (`/tmp/backscratcher-UID/sessions`), or when it is too long in the directory that `BACKSCRATCHER_SESSION_DIR` gives. Set `BACKSCRATCHER_SESSION_DIR` to a shorter directory.
 
 ## Troubleshooting
 
@@ -405,12 +432,12 @@ Table: Troubleshooting
 
 | Symptom | Action |
 | --- | --- |
-| `no session "NAME" is running` (exit code 4) | Check the running sessions with `backscratcher session list`, then start the session or pass the right `--session`. When `NAME.log` exists, the message ends with `backscratcher session logs --session NAME` (`call`, `status`, `stop` and `tools`) |
+| `no session "NAME" is running` (exit code 4) | Check the running sessions with `backscratcher session list`, then start the session or pass the right `--session`. When `NAME.log` exists, the error message of `call`, `status`, `stop` and `tools` ends with `backscratcher session logs --session NAME`, the command that reads the log |
 | `session start --detach` prints a log and exits with code 1 | The log is the output of the route (`ssh`) and of the target. Check the route and the deployment as in the [User Guide](user-guide.md) |
 | A detached session ended later | Read it with `backscratcher session logs --session NAME`. The previous log is `--previous` |
 | `this tool needs the user's confirmation, but this session cannot ask` | The target uses `--confirm`. The user starts the session in the foreground in a terminal, or starts it with `--detach` and runs `backscratcher session approve` in another terminal |
-| `this tool needs the user's confirmation, but nobody answered within 5m0s` | `approve` did not answer in a detached session. Ask the user to run `backscratcher session approve` in another terminal, then call the tool again |
-| `socket path ... is too long` | The path is too long even in the fallback (`/tmp/backscratcher-UID/sessions`). Set `BACKSCRATCHER_SESSION_DIR` to a shorter directory |
+| `this tool needs the user's confirmation, but nobody answered within 5m0s` | `approve` did not answer in a detached session. The user runs `backscratcher session approve` in another terminal, then the agent calls the tool again |
+| `socket path ... is too long` | The socket path is too long even in the fallback (`/tmp/backscratcher-UID/sessions`; on Windows, which has no fallback, in the default directory), or in the directory that `BACKSCRATCHER_SESSION_DIR` gives. Set `BACKSCRATCHER_SESSION_DIR` to a shorter directory |
 | `... is accessible to other users` | Change the session directory to mode 0700 (on Windows, remove the permissions for other users), or choose another directory with `BACKSCRATCHER_SESSION_DIR` |
 
 ## Verified scope
@@ -442,7 +469,7 @@ Table: Verified scope
 | `call` with several `--session` (the shape of the result of two sessions, a failure in one session, `--pretty`, `--field`, shared standard input, exit code 2 without calling when the tool is missing in a session or is not read-only, exit code 4 for a missing session, repeated and empty names, completion using the first `--session`) | Verified | Automated tests (`internal/cli`, including `-race`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5). The targets are a small MCP server with read-only tools and a tool that writes |
 | `call` with several `--session`: real remote targets over SSH, and several `--session` in the completion of each shell | Unverified | None |
 | Default name of `session start` (`BACKSCRATCHER_SESSION`); `KEY:=JSON` in `call` (types, type mismatches, `@FILE`, `@-`, the mixing error and the note) | Verified | Automated tests (`internal/session`, `internal/cli`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
-| Switching to a short directory for long socket paths, the errors when the fallback is still too long or `BACKSCRATCHER_SESSION_DIR` is set, and `session list` looking at both directories | Verified | Automated tests (`internal/session`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
+| Switching to a short directory for long socket paths, the errors when the path is still too long in the fallback or is too long in the directory that `BACKSCRATCHER_SESSION_DIR` gives, and `session list` looking at both directories | Verified | Automated tests (`internal/session`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | `session approve`: approval, decline, the timeout (shortened in tests), call cancellation, a second `approve` (pseudo-terminal) | Verified | Automated tests (`internal/session`; the pseudo-terminal comes from `internal/pty`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | `session approve`: exit status 2 without a terminal | Verified | Automated tests (`internal/session`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | Interactive `session approve` on Windows (including ConPTY) | Unverified | None (the pseudo-terminal tests are skipped on Windows) |
@@ -457,7 +484,7 @@ Table: Verified scope
 - Tools that need confirmation work only in the terminal of a foreground session, or with `session approve` in another terminal for a detached session. The terminal check of `approve` keeps an agent's `call` from approving by mistake. It does not stop a program that fakes a terminal, or one that connects to the socket itself and sends the `approve` request.
 - A detached session keeps the confirmation questions in its own process. When the session ends, calls that are waiting fail.
 - `session approve` cannot be used with a foreground session, which asks in its own terminal.
-- Windows has no switching for long socket paths (sessions use named pipes there).
+- Windows has no switching for long socket paths. A path longer than 103 bytes is an error, so set `BACKSCRATCHER_SESSION_DIR` to a shorter directory.
 - The type check of `KEY:=JSON` looks only at the `type` of the input schema. Other constraints (`enum` and the like) are checked by the validation against the whole input schema before the call.
 - Confirmation (`--confirm`) covers operations that go through `backscratcher`. It does not stop an agent with a shell from operating the target directly with `ssh` (the same applies with MCP registration).
 - A detached session cannot use interactive authentication (typing a password, a second factor).

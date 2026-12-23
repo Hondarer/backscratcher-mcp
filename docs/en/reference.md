@@ -50,7 +50,7 @@ backscratcher --version
 - **`bridge`**: Local relay subcommand that connects to `backscratcher` on the target ([Transfer with the local machine (bridge)](client.md#transfer-with-the-local-machine-bridge)). `bridge` and `session start` record locally handled operations in the [local audit log](client.md#local-audit-log) (`--log-file`, `--log-max-bytes`, `--no-log`), and `--reconnect` and `--reconnect-timeout` restore the connection after a loss ([Reconnect](client.md#reconnect---reconnect)).
 - **`connect`**: Subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) ([SSH route proxy (connect)](client.md#ssh-route-proxy-connect)).
 - **`ssh-pass`, `ssh`, `scp`**: `ssh-pass` stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `backscratcher ssh` pass stored passwords to `ssh` through `SSH_ASKPASS`. `backscratcher ssh` and `backscratcher scp` wrap `ssh` and `scp`; placed under the names `ssh` and `scp`, the executable behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).
-- **`session`, `call`, `tools`**: Let agents that cannot register MCP servers use the target's tools through shell commands ([Use from the shell (session, call, tools)](client.md#use-from-the-shell-session-call-tools)). `call` changes output shape with `--pretty` (indented JSON) and `--field KEY` (value of a top-level key only). Given `--session NAME` more than once, it calls only read-only tools in several sessions and prints one JSON object keyed by session name (exit code 0: all succeeded, 1: any failed, 2: non-read-only tool or session without the tool, 4: session missing; see [Calling in several sessions](cli-without-mcp.md#calling-in-several-sessions)). `session start --verbose` records use of the kept tool list in the session log.
+- **`session`, `call`, `tools`**: Let agents that cannot register MCP servers use the target's tools through shell commands ([Use from the shell (session, call, tools)](client.md#use-from-the-shell-session-call-tools)). `call` changes output shape with `--pretty` (indented JSON) and `--field KEY` (value of a top-level key only). Given `--session NAME` more than once, it calls only read-only tools in several sessions and prints one JSON object keyed by session name. For the exit codes in this case, see [Calling in several sessions](cli-without-mcp.md#calling-in-several-sessions). `session start --verbose` records use of the kept tool list in the session log.
 - **`completion`**: Prints the completion script for bash, zsh, fish, or PowerShell to standard output (see [Shell completion](cli-without-mcp.md#shell-completion)). A missing or unknown shell exits with code 2.
 - **`args`**: Makes values for `--args-b64` ([Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)).
 - **`profile`, `register`**: `profile` handles profiles describing how `bridge` is started for a target, used by `bridge --profile` and `session start --profile`. `register` prints the command or setting that registers `bridge` in an agent (it runs nothing). See [Connection profiles (profile)](client.md#connection-profiles-profile) and [Generating registration commands (register)](client.md#generating-registration-commands-register).
@@ -89,7 +89,7 @@ Table: Startup options
 | `--mcp` | None | | Run as an MCP server over standard input and output |
 | `--version` | None | | Print the version to standard output and exit |
 | `--args-b64` | Base64 of a JSON array of strings (repeatable) | | Treat the elements of the array as options placed at its position ([Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)) |
-| `--no-compress` | None | | Refuses the channel compression that `bridge` asks for and connects without compressing (for a target with little CPU). Put it in the command that `bridge` starts (the profile, the registration command that `register` generates, `command=` in `authorized_keys`) ([Channel compression](client.md#channel-compression---compress)) |
+| `--no-compress` | None | | Refuses the channel compression that `bridge` asks for and connects without compressing (for a target with little CPU). Put it in the command that starts `backscratcher --mcp` on the target (the one in the profile, in the registration command that `register` generates, or in `command=` of `authorized_keys`) ([Channel compression](client.md#channel-compression---compress)) |
 | `--finish-on-eof` | None | | At the end of standard input, write the responses to all requests already read before exiting ([Input, output and exit](#input-output-and-exit)) |
 | `--log-file` | Path | See [Audit log](#audit-log) | Base path for the audit log (written to a daily file with the date inserted before the extension) |
 | `--no-log` | None | | Disable audit logging (takes precedence over `--log-file`) |
@@ -111,18 +111,18 @@ Table: Startup options
 | `--allow-command` | Program name globs (comma-separated, repeatable) | None | Programs allowed to execute |
 | `--deny-command` | Regular expression (repeatable) | None | Command line patterns to reject |
 | `--allow-host` | Destinations (comma-separated, repeatable) | None | Network destinations that network tools may connect to |
-| `--deny-private` | None | None (unrestricted) | Refuse connections to loopback, link-local, private, and unspecified addresses, including an address a permitted host name resolves to ([Network destinations](#network-destinations---allow-host)) |
-| `--deny-unresolved` | None | None | With `--deny-private`, refuse a proxied `net_request_http` (an environment proxy, the client proxy, or the `proxy` argument) whose destination name cannot be resolved locally. When omitted, the request is sent and the tool call records `result.reason` `unresolved: denied ranges not checked`. With no `--deny-private` it does nothing |
+| `--deny-private` | None | None (unrestricted) | Refuse connections to loopback, link-local, private, and unspecified addresses (`0.0.0.0/8`, `::/128`), including an address a permitted host name resolves to ([Network destinations](#network-destinations---allow-host)) |
+| `--deny-unresolved` | None | None | With `--deny-private`, refuse a proxied `net_request_http` (an environment proxy, the client proxy, or the `proxy` argument) whose destination name cannot be resolved on the target. When omitted, the request is sent and noted in the audit log. With no `--deny-private` it does nothing ([Network destinations](#network-destinations---allow-host)) |
 | `--unset-env` | Environment variable name globs (comma-separated, repeatable) | None | Environment variables excluded from child processes |
 | `--redact` | None | | Mask secrets matching known patterns in tool output |
 | `--redact-pattern` | Regular expression (repeatable) | None | Additional regular expression patterns to mask |
 | `--permit-proxy` | None | | Enables the [HTTP proxy through the client](client-proxy.md) when paired with `--proxy` on `bridge` |
 | `--remote-dns` | None | Disabled | Relay Linux/glibc `getaddrinfo` to the client; enable at both ends ([remote-dns](remote-dns.md)) |
 | `--remote-dns-library` | Path | Build automatically | Prebuilt adapter matching target ABI; requires `--remote-dns`. A library that fails the check does not stop startup unless `--remote-dns-require` is given; the target continues without the adapter |
-| `--remote-dns-require` | None | Disabled | On Linux targets, stop at startup with an error when the adapter cannot be prepared (no `cc` or glibc headers, musl, a `--remote-dns-library` that fails the check) instead of continuing without it. Without it the reason is given on standard error, in the operation log, in `remote_dns_adapter_error` of `sys_get_info`, and in `notice` of `dns_status`. Requires `--remote-dns`; an error on targets other than Linux ([Linux targets where the adapter does not work](remote-dns.md#linux-targets-where-the-adapter-does-not-work)) |
+| `--remote-dns-require` | None | Disabled | On Linux targets, stop at startup with an error when the adapter cannot be prepared (no `cc` or glibc headers, musl, a `--remote-dns-library` that fails the check) instead of continuing without it. Without it the reason is recorded and the target continues. Requires `--remote-dns`; an error on targets other than Linux ([Linux targets where the adapter does not work](remote-dns.md#linux-targets-where-the-adapter-does-not-work)) |
 | `--remote-dns-fallback` | None | Disabled | On Linux targets, resolve only the names the client answers as not existing with the target's own `getaddrinfo`; timeouts and relay failures do not fall back. Requires `--remote-dns`; an error on targets other than Linux ([Fallback to the target's resolver](remote-dns.md#fallback-to-the-targets-resolver)) |
 | `--remote-dns-listen` | Loopback `IP:port` | Disabled | Run a DNS server on this address that answers A and AAAA queries through the client (for example `127.0.0.1:53`); requires `--remote-dns` and is required on Windows; on Linux it works with or without the adapter ([Windows targets](remote-dns.md#windows-targets), [Linux targets where the adapter does not work](remote-dns.md#linux-targets-where-the-adapter-does-not-work)) |
-| `--remote-dns-configure` | None | Disabled | Machine-wide name resolution is routed through the client, so the user's approval is required before passing it. On Linux (root; `--remote-dns-listen` a loopback address with port 53), rewrites `/etc/resolv.conf` to `nameserver <listen address>` plus the original `search`, `domain`, and `options` lines (same file rewritten, not replaced; symlinks followed) and restores it on exit unless something else changed it (after a forced exit it remains until the next start or `remote-dns cleanup`; [Rewriting `/etc/resolv.conf`](remote-dns.md#rewriting-etcresolvconf---remote-dns-configure)). On Windows (requires an elevated administrator session), adds at startup and removes on exit an NRPT rule in a volatile registry key routing the OS resolver to `--remote-dns-listen` (port 53), and without an IPv4 default route a loopback default route in the ActiveStore (a restart clears both; a watcher process removes them if `backscratcher` is killed, or where the watcher cannot start they remain until `backscratcher remote-dns cleanup`, the next start, or a restart; [Procedure (automatic configuration)](remote-dns.md#procedure-automatic-configuration)) |
+| `--remote-dns-configure` | None | Disabled | Routes OS name resolution through the client and undoes the change on exit. It affects the whole machine, so the user's approval is required before passing it. `--remote-dns-listen` must be a loopback address with port 53. Linux requires root ([Rewriting `/etc/resolv.conf`](remote-dns.md#rewriting-etcresolvconf---remote-dns-configure)). Windows requires an elevated administrator session ([Procedure (automatic configuration)](remote-dns.md#procedure-automatic-configuration)) |
 | `--permit-forward-local` | None | | Permits local forwards and SOCKS5 connections originating from the target via `bridge` ([Port forwarding](port-forward.md)) |
 | `--permit-forward-remote` | None | | Permits remote forwards listening on the target's loopback via `bridge` ([Port forwarding](port-forward.md)) |
 | `--forward-remote-allow-port` | `PORT` or `PORT-PORT` (comma-separated, repeatable) | None (unrestricted) | Restricts target listening ports for remote forwards; requires `--permit-forward-remote` ([Port forwarding](port-forward.md)) |
@@ -214,9 +214,14 @@ In read-only mode the target hides tools that do not carry the `readOnlyHint` an
 - `net_request_http`: Only `GET`, `HEAD`, and `OPTIONS` methods are permitted, and `save_to` is disabled
 - `net_exchange`: `send` is disabled (only receiving server-initiated data is permitted)
 
-While the target runs read-only, the `instructions` of the `initialize` result tell the agent that changing files, running commands and write transfers need the target option `--allow-write`, and that it must not try workarounds but tell the user. The `restrictions` of `sys_get_info`, and the restrictions table of `help_get` when the topic is omitted (`overview`) or is `limits`, list a `Read-only (default)` entry. The `policy` topic does not include that table.
+While it runs read-only, the target adds the following guidance to the `instructions` of the `initialize` result:
 
-With `--allow-write`, `--tools`, `--allow-path`, `--confirm` and the other restrictions work as they do on a target that is not read-only. The meaning of the `readonly` and `destructive` selectors of `--tools` does not change.
+- Changing files, running commands and write transfers need the target option `--allow-write`
+- The agent must not try workarounds but tell the user
+
+The `restrictions` of `sys_get_info`, and the restrictions table of `help_get` when the topic is omitted (`overview`) or is `limits`, list a `Read-only (default)` entry. The `policy` topic does not include that table.
+
+With `--allow-write`, `--tools`, `--allow-path`, `--confirm` and the other restrictions still apply.
 
 Whether `--allow-write` is given, and `--tools`, control published MCP tools only; they do not restrict traffic over the [HTTP proxy through the client](client-proxy.md) or [port forwarding](port-forward.md). Port forwarding is enabled only when `--permit-forward-local` or `--permit-forward-remote` is set. Even on a read-only target, enabling `--permit-forward-local` allows a local forward to write to target services.
 
@@ -245,11 +250,15 @@ Table: What the location checks cover
 | Search | `path` in `search_grep`, `search_find` | |
 | Logs | `path` and `paths` in `log_read_file` (a glob is checked for each matched file before it is opened) | |
 | Running commands | `cwd` in `exec_run`, `job_start`, `exec_sudo`, `env_init` | |
-| Network | `body_file`, `ca_cert`, `client_cert`, `client_key` in `net_request_http`, `net_exchange`, and `net_check` | `save_to` in `net_request_http` |
+| Network | `body_file` in `net_request_http`; `ca_cert`, `client_cert`, `client_key` in `net_request_http`, `net_exchange`, and `net_check` | `save_to` in `net_request_http` |
 
 - Read operations are permitted under both `--allow-path` and `--allow-read-path`, whereas write operations are permitted only under `--allow-path` (specifying only `--allow-read-path` blocks all writes).
-- Paths are converted to absolute paths and existing symbolic links are resolved before validation. On Windows, directory junctions are resolved the same way. Access through symbolic links or junctions pointing outside allowed directories is rejected. A symbolic link whose target does not exist yet is also followed, one link at a time (up to 40), and judged by where the write would create the file.
-- Writes that change a directory entry itself (removing, renaming and moving, replacing by rename, creating or replacing a link) are judged by the directory that holds the entry (resolved) and the entry's name, not by where a link points. This applies to `path` in `fs_remove` and `fs_symlink`, `source` and `destination` in `fs_move`, `destination` in `fs_copy`, and `save_to` in `net_request_http`. A link placed outside the allowed directories cannot be changed, even when it points inside. A link placed inside them can be changed even when it points outside; only the link changes, not its target. A write through a link (`fs_write`, `fs_edit`, `fs_chmod` and other operations that change the content or mode of the target) is judged by the target, as described above.
+- Paths are converted to absolute paths and existing symbolic links are resolved before validation. On Windows, directory junctions are resolved the same way. Access through symbolic links or junctions pointing outside allowed directories is rejected.
+- A symbolic link whose target does not exist yet is also followed, one link at a time (up to 40), and judged by where the write would create the file.
+- Writes that change a directory entry itself (removing, renaming and moving, replacing by rename, creating or replacing a link) are judged by the directory that holds the entry (resolved) and the entry's name, not by where a link points. This applies to `path` in `fs_remove` and `fs_symlink`, `source` and `destination` in `fs_move`, `destination` in `fs_copy`, and `save_to` in `net_request_http`.
+    - A link placed outside the allowed directories cannot be changed, even when it points inside.
+    - A link placed inside them can be changed even when it points outside; only the link changes, not its target.
+- A write through a link (`fs_write`, `fs_edit`, `fs_chmod` and other operations that change the content or mode of the target) is judged by the target, as described above.
 - Path comparisons on Windows are case-insensitive.
 
 ### Commands (--allow-command, --deny-command)
@@ -259,7 +268,8 @@ Validates programs launched by `exec_run`, `job_start`, `exec_sudo`, and `env_in
 - When `--allow-command` is set, the base name of the executable (on Windows, lowercased and stripped of extensions such as `.exe`) must match at least one configured glob. When `argv[0]` includes a directory (such as `/usr/bin/git`), it is allowed only if it is the same file that `backscratcher` finds for that name through `PATH` (`/tmp/git` and `./git` are rejected).
 - Using `command` (shell command lines) requires the shell itself (`sh`, `bash`, `cmd`, `powershell`, `pwsh`) to be allowed. Because allowing a shell permits running arbitrary commands through it, omit shells from `--allow-command` and have the agent pass `argv` when restricting runnable binaries.
 - `exec_sudo` requires both `sudo` and `sh` to be allowed.
-- On Linux this also applies to the administrative tools. `svc_list`, `svc_status`, and `svc_control` start `systemctl`, `log_query` starts `journalctl`, and `proc_kill` with `sudo` starts `kill`, so a call with `sudo` also needs `sudo` to be allowed (not when running as root, which starts no `sudo`). Unit names are passed after `--`. The administrative tools on Windows start no external program and are not covered.
+- On Linux this also applies to the administrative tools. `svc_list`, `svc_status`, and `svc_control` start `systemctl`, `log_query` starts `journalctl`, and `proc_kill` with `sudo` starts `kill`, so these programs need to be allowed. A call with `sudo` also needs `sudo` to be allowed (not when running as root, which starts no `sudo`). Unit names are passed after `--`.
+- The administrative tools on Windows start no external program and are not covered.
 - `--deny-command` rejects calls whose command string (or space-joined `argv`) matches a regular expression. Because command strings can be rephrased, use `--deny-command` as a safeguard against accidental commands rather than a security boundary. Only the command that is launched is checked; standard input to a shell (`stdin`) and input to a running job (`input` of `job_write`) are not.
 
 ### Network destinations (--allow-host)
@@ -277,13 +287,13 @@ Table: How to write --allow-host
 
 A destination permitted only by a CIDR range is checked by name and, just before a direct connection, again at the IP address actually connected to. Even if a name resolves differently when it is checked and when it is connected to (DNS rebinding, for example), no connection is made to an address outside the range. A destination matched by a host name rule is not restricted by address unless `--deny-private` is set.
 
-A `net_request_http` that goes through a proxy from the environment, the client proxy, or the `proxy` argument checks the request host name against local resolution. The connection to an environment proxy or the client proxy is not checked, while a `proxy` argument URL is checked against `--allow-host`. `unix_socket`, `connect_to`, and `proxy` set to `none` connect directly. The address the proxy resolves and connects to is not checked.
+A `net_request_http` that goes through a proxy from the environment, the client proxy, or the `proxy` argument checks the request host name against name resolution on the target. The connection to an environment proxy or the client proxy is not checked, while a `proxy` argument URL is checked against `--allow-host`. `unix_socket`, `connect_to`, and `proxy` set to `none` connect directly. The address the proxy resolves and connects to is not checked.
 
-When a deny range is set (`--deny-private`) and that host name cannot be resolved locally (the lookup fails, or it returns no addresses), `--deny-unresolved` refuses the request with `cannot resolve <host> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`. When the flag is omitted, the request is sent and the tool call records `result.reason` `unresolved: denied ranges not checked`. A literal IP address is not treated this way. With no `--deny-private`, `--deny-unresolved` does nothing. Redirects are checked the same way, and when an unresolved destination is sent on, `result.reason` is that of the last such destination.
+When a deny range is set (`--deny-private`) and that host name cannot be resolved on the target (the lookup fails, or it returns no addresses), `--deny-unresolved` refuses the request with `cannot resolve <host> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`. When the flag is omitted, the request is sent and the tool call records `result.reason` `unresolved: denied ranges not checked`. A literal IP address is not treated this way. With no `--deny-private`, `--deny-unresolved` does nothing. Redirects are checked the same way. When requests to several unresolved destinations are sent on, `result.reason` is that of the last one.
 
 The direct-connection check also applies to the destinations of port forwarding on the target (`forward_open` and SOCKS5). A connection it refuses is reported as not allowed (`not_allowed`, SOCKS5 reply 0x02, `denied` in the audit log), the same as a destination refused by name.
 
-`--deny-private` (no value) is off by default. When set, it refuses connections to loopback, link-local (including the instance metadata service), private, and unspecified addresses. It applies to the network tools (`net_request_http`, including redirect targets, `net_exchange`, and `net_check`) and to local forwards and SOCKS5 that connect from the target. A permitted host name is still refused when any address it resolves to, or the address actually connected to, lies in one of the following ranges. The refusal wins over an allow rule. An IPv4-mapped IPv6 address (such as `::ffff:10.0.0.1`) is unmapped, and an IPv6 zone ID (such as `fe80::1%eth0`) is stripped, before the comparison.
+`--deny-private` (no value) is off by default. When set, it refuses connections to loopback, link-local (including the instance metadata service), private, and unspecified addresses (`0.0.0.0/8`, `::/128`). It applies to the network tools (`net_request_http`, including redirect targets, `net_exchange`, and `net_check`) and to local forwards and SOCKS5 that connect from the target. A permitted host name is still refused when any address it resolves to, or the address actually connected to, lies in one of the following ranges. The refusal wins over an allow rule. An IPv4-mapped IPv6 address (such as `::ffff:10.0.0.1`) is unmapped, and an IPv6 zone ID (such as `fe80::1%eth0`) is stripped, before the comparison.
 
 Table: Ranges refused by --deny-private
 
@@ -300,7 +310,7 @@ Table: Ranges refused by --deny-private
 | `0.0.0.0/8` |
 | `::/128` |
 
-Left unset, these addresses, static addresses on a closed network, and loopback stay reachable. Connections made by child processes of `exec_run` and the other command tools are not restricted by this option. When it is on, `sys_get_info` includes a top-level `deny_private` of true. The field is omitted when the option is off.
+Left unset, neither these ranges (loopback included) nor static addresses on a closed network are refused. Connections made by child processes of `exec_run` and the other command tools are not restricted by this option. When it is on, `sys_get_info` includes a top-level `deny_private` of true. The field is omitted when the option is off.
 
 ### Environment variables (--unset-env)
 
@@ -321,7 +331,7 @@ Table: What is masked
 | Known tokens | AWS access key IDs, GitHub and Slack tokens, `sk-...`, JWTs |
 
 `--redact-pattern` registers custom regular expressions (effective even without `--redact`).  
-`fs_read` with `content_encoding: base64` is refused when the bytes it would return match a masking pattern, whichever way the call arrived (directly, through `bridge`, or through `session`), because base64 cannot be masked. The `--max-output` limit applies the same way. Reading in ranges that split the pattern avoids this check.  
+`fs_read` with `content_encoding: base64` is refused when the bytes it would return match a masking pattern, whichever way the call arrived (directly, through `bridge`, or through `session`), because base64 cannot be masked. The `--max-output` limit applies the same way. For what this check does not prevent, see [Limits of the restrictions](#limits-of-the-restrictions).  
 Because writing redacted file output back via `fs_write` would overwrite secrets with literal `[REDACTED]`, the `policy` topic in `help_get` warns agents against doing so.
 
 ### Limits of the restrictions
@@ -330,7 +340,7 @@ Policy flags validate tool arguments only; they do not enforce OS-level sandboxi
 
 - When the `exec` group is enabled, spawned commands can access files and the network directly. To enforce strict boundaries, exclude `exec` via `--tools` or restrict runnable executables via `--allow-command`.
 - Changing `PATH` through the session environment or `exec_run`'s `env` argument can make a name allowed by `--allow-command` refer to a same-named program in another location. A session change applies to all later `exec_run` and `job_start` calls.
-- `--deny-command` checks only the command string that is launched. Commands written to a shell's standard input (`stdin`) or to `input` of `job_write` are not checked. Do not rely on `--deny-command` as a security boundary.
+- `--deny-command` checks only the command string that is launched, so do not rely on it as a security boundary ([Commands](#commands---allow-command---deny-command)).
 - Masking is a pattern match on the result strings. A base64 read by `fs_read` is refused when its content matches, but a read that splits the pattern with `offset` and `max_bytes`, or a command run through `exec_run` that transforms the content before printing it, is not prevented.
 - Where hard privilege isolation is required, run `backscratcher` under a dedicated low-privilege OS user (see the [Operations Guide](operations.md)).
 
@@ -344,13 +354,13 @@ Table: MCP server specification
 | Protocol versions | `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`, `2026-07-28` (negotiated per client request) |
 | Server name | `backscratcher` |
 | Capabilities | `tools`, `resources`, `prompts`, `completions`, `logging` (`prompts` only when at least one investigation procedure is registered) |
-| Progress notifications | When a request includes `progressToken`, the calls in the tables below send `notifications/progress`. A client can show a completion rate only when `total` is greater than 0 |
+| Progress notifications | Supported (see the progress notification tables below) |
 | Cancellation | Receiving `notifications/cancelled` aborts the active request and kills any spawned command together with its process tree |
 | User confirmation | Uses MCP elicitation for tools matching `--confirm` ([User confirmation](#user-confirmation---confirm)) |
 | Incoming message limit | 16 MiB per message |
 | SDK | [modelcontextprotocol/go-sdk](https://github.com/modelcontextprotocol/go-sdk) v1.9.1 |
 
-Only a call whose request includes `progressToken` sends `notifications/progress`. Most notifications are about once a second. A client can show a completion rate (`progress` / `total`) only when `total` is greater than 0. Target tools and `bridge` transfers are separate tables.
+Only a call whose request includes `progressToken` sends `notifications/progress`. The calls that send it are listed in the following two tables and in the paragraph between them. Most notifications are about once a second. A client can show a completion rate (`progress` / `total`) only when `total` is greater than 0. Target tools and `bridge` transfers are separate tables.
 
 Table: Progress notifications on the target
 
@@ -412,7 +422,9 @@ When `fs_read` (the `files` group) is exposed, the target registers the Resource
 
 - A read goes through the same processing as `fs_read`: the policy read check (`--allow-path`, `--allow-read-path`), the check that only regular files are read (before opening and again after), the output limit (`--max-output`), redaction (`--redact`, `--redact-pattern`) and the audit log.
 - When `--confirm` makes `fs_read` require confirmation, the read is refused (Resources have no confirmation round trip). Use the `fs_read` tool.
-- A file whose returned body (up to the output limit, after a UTF-8 byte order mark) is valid UTF-8 without NUL bytes is returned as `text`. A character cut at the end of the body is checked by reading up to 3 more bytes. A file with an invalid byte, or one whose last character is cut by the end of the file, is returned as a `blob`. The decision is made on the bytes read from a file that is opened once. The MIME type comes from a fixed table of extensions (`.json` is `application/json`, `.md` is `text/markdown`, and so on); a type that is not text and an extension not in the table give `text/plain`. Other files are returned as a `blob` (base64), with the MIME type from the table or `application/octet-stream`.
+- A file whose returned body (up to the output limit, after a UTF-8 byte order mark) is valid UTF-8 without NUL bytes is returned as `text`. Any other file, such as one with an invalid byte, is returned as a `blob` (base64). The decision is made on the bytes read from a file that is opened once.
+- A character cut at the end of the body is checked by reading up to 3 more bytes. A file whose last character is cut by the end of the file is returned as a `blob`.
+- The MIME type comes from a fixed table of extensions (`.json` is `application/json`, `.md` is `text/markdown`, and so on). For a file returned as `text`, a type that is not text and an extension not in the table give `text/plain`. For a `blob`, an extension not in the table gives `application/octet-stream`.
 - With redaction configured, a `blob` whose content matches a redaction pattern is refused, as `content_encoding: base64` of `fs_read` is.
 - When the output limit cuts the file, no line is added to the content; `truncated: true` is set in `_meta` of the result and of the content. Read on with `offset` of `fs_read`.
 - A path that does not exist returns the "resource not found" error (`-32002`). A directory, a file that is not regular, a relative path and a path the policy denies return an error with the reason.
@@ -467,9 +479,13 @@ Table: Default base path of the audit log
 Logs are written to daily files named `<base name>-YYYY-MM-DD<extension>` (for example `audit-2026-10-31.log`) based on the target's local date.
 
 - In addition to the current day's file, the 5 most recent daily files are retained. Older `<base name>-YYYY-MM-DD<extension>` files, and the numbered siblings of those days (`<base name>-YYYY-MM-DD.1<extension>` through `.5`), are deleted automatically at startup and on date rollover (an undated `audit.log` file is never deleted). A file that could not be removed is tried again on the next day's prune.
-- `--log-max-bytes` is the size limit of the current day's file. The default is `52428800` (50 MiB). `0` means no size limit. A negative value is rejected at startup (`log-max-bytes must not be negative`). When the limit is greater than 0 and appending the next record to a non-empty file of the day would pass it, that file rotates to numbered siblings of the same day. Generation `.5` is removed, `.4` is renamed to `.5`, and so on, until the current file becomes `.1` (for example `audit-2026-10-31.1.log`). If a rename fails (another process is rotating at the same time, or the file is open on Windows), the record is appended to the current file of the day.
-- When the directory is missing, backscratcher creates one that only the owner can use (mode `0700` on Unix, an owner-only DACL on Windows). An existing directory is only checked: its permissions are not changed and startup is not refused. When someone other than the owner can use it, standard error receives `warning: audit log directory is not private`. A log file created for the record is opened at mode `0600` and then restricted to the owner (an owner-only DACL on Windows). An existing file is appended without rewriting its ACL. Each record opens, appends, and closes the file, so lines do not interleave when several sessions write at once.
-- If the log file cannot be opened at startup, `backscratcher` refuses to start (pass `--no-log` when audit logging is not needed). A later write failure does not fail the tool call. Standard error receives `warning: audit log write failed: ...` at most once a minute.
+- `--log-max-bytes` is the size limit of the current day's file. The default is `52428800` (50 MiB). `0` means no size limit. A negative value is rejected at startup (`log-max-bytes must not be negative`).
+- When the limit is greater than 0 and appending the next record to a non-empty file of the day would pass it, that file rotates to numbered siblings of the same day. Generation `.5` is removed, the numbers of `.4` through `.1` each go up by one, and the current file then becomes `.1` (for example `audit-2026-10-31.1.log`). If a rename fails (another process is rotating at the same time, or the file is open on Windows), the record is appended to the current file of the day.
+- When the directory is missing, backscratcher creates one that only the owner can use (mode `0700` on Unix, an owner-only DACL on Windows). An existing directory is only checked: its permissions are not changed and startup is not refused. When someone other than the owner can use it, standard error receives `warning: audit log directory is not private`.
+- A log file created for the record is opened at mode `0600` and then restricted to the owner (an owner-only DACL on Windows). An existing file is appended without rewriting its ACL.
+- Each record opens, appends, and closes the file, so lines do not interleave when several sessions write at once.
+- If the log file cannot be opened at startup, `backscratcher` refuses to start (pass `--no-log` when audit logging is not needed).
+- A later write failure does not fail the tool call. Standard error receives `warning: audit log write failed: ...` at most once a minute.
 
 ### Format
 
@@ -489,9 +505,9 @@ Table: Audit log records
 | `server_stop` | At exit | `error` (`<nil>` on normal exit) |
 | `session_env_init` | When startup initialization or `env_init` finishes | `source` (`startup` / `env_init`), `shell`, `result` (`applied` / `failed`), `added`, `changed`, and `removed` (arrays of variable names) on success, or `reason` on failure; no values and no startup initialization command |
 | `session_env_clear` | When `env_clear` finishes | `cleared`, `variables` (the number of removed variables) |
-| `proxy_connect` | The connection result of one client proxy request (an HTTP request or `CONNECT`) | `kind` (`http` / `connect`), `host`, `port`, `result` (`allowed` / `denied` / `failed`), `reason` (the fixed strings of `proxy_status`, or `unresolved: denied ranges not checked` when an upstream-proxied name could not be resolved locally and the request was sent on without checking the deny ranges), `stream_reused` (HTTP requests only; `true` for a request sent on a held stream); no paths, queries, headers, bodies, or credentials |
+| `proxy_connect` | The connection result of one client proxy request (an HTTP request or `CONNECT`) | `kind` (`http` / `connect`), `host`, `port`, `result` (`allowed` / `denied` / `failed`), `reason` (the fixed strings of `proxy_status`, or `unresolved: denied ranges not checked` when an upstream-proxied name could not be resolved on the connecting machine and the request was sent on without checking the deny ranges), `stream_reused` (HTTP requests only; `true` for a request sent on a held stream); no paths, queries, headers, bodies, or credentials |
 | `proxy_auth_failed` | Client proxy authentication failures (the first at once, later ones every minute and when the connection ends) | `count` (the number of failures in the record); the requested destination is not recorded |
-| `remote_dns_limit` | remote-dns queries refused at the limit of queries served at once (64); the first at once, later ones once a minute and when the session ends | `count` (refusals aggregated); queried names are not recorded |
+| `remote_dns_limit` | remote-dns queries that the target refused at the limit of queries served at once (64) or at the channel stream limit; the first at once, later ones once a minute and when the session ends | `count` (refusals aggregated); queried names are not recorded |
 | `remote_dns_adapter_unavailable` | A Linux target continues without the adapter because it could not be prepared (once) | `reason`, `inactive` (`true` when `--remote-dns-listen` is not given either and nothing is relayed) |
 | `remote_dns_note` | The result of restoring `/etc/resolv.conf` for Linux `--remote-dns-configure`, or why it was not restored (changed by something else, clean-up after a forced exit) | `message` |
 | `remote_dns_lookup` | The result of one remote-dns lookup | `name`, `family` (`any` / `ipv4` / `ipv6`), `result` (`resolved` / `not_found` / `failed` / `denied`), `reason` (the same fixed strings as `dns_status`; `failed` with `lookup failed` when the lookup could not be relayed). Resolved addresses are not recorded |
@@ -502,7 +518,28 @@ Table: Audit log records
 
 `call_id` on `tool_call` starts at 1 and increases by 1 for each invocation in the process. A call that returns a confirmation request to the client is recorded with `tool` set to `<tool name> (confirmation requested)`, that `call_id`, and no `result`. The client's resend is a new invocation and receives a new `call_id`. Both share `session_id`. When confirmation finishes inside the same invocation, only the execution record is written.
 
-`result` is recorded only when the call returns no error and the output carries a short summary. `exec_run`, `exec_sudo`, and `env_init` record `exit_code`, and also `timed_out` or `cancelled` when that is set. The names of variables `env_init` changed stay on `session_env_init`. `net_request_http` records `status`, and also `reason` (`unresolved: denied ranges not checked`) when an unresolved destination name was sent through a proxy. `fs_write` records `bytes_written`, and `fs_edit` records `replacements`. The `tool_call` of `job_start` and of the administration tools (`proc_kill`, `svc_*`, `log_query`, `disk_list`, and the others) has no `result`.
+`result` is recorded only when the call returns no error and the output carries a short summary.
+
+Table: Fields recorded in result
+
+| Tool | Fields |
+|---|---|
+| `exec_run`, `exec_sudo`, `env_init` | `exit_code`, and also `timed_out` on a timeout or `cancelled` on cancellation |
+| `net_request_http` | `status`, and also `reason` (`unresolved: denied ranges not checked`) when an unresolved destination name was sent through a proxy |
+| `fs_write` | `bytes_written` |
+| `fs_edit` | `replacements` |
+| `fs_du` | `bytes`, `files`, `dirs` |
+| `fs_diff` | `identical`, `hunks` |
+| `data_query` | `format`, `count` |
+| `sqlite_query` | `count` |
+| `archive_list` | `format`, `entries` (number returned), `total_entries` |
+| `archive_read` | `lines_returned`, `decompressed_bytes` |
+| `log_read_file` | `files_scanned`, `matches` (count) |
+| `sched_list` | `jobs` (count), `warnings` (count) |
+| `container_list` | `containers` (count), `runtime` |
+| `container_logs` | `lines` (count) |
+
+The `tool_call` of a tool that is not in the table (`job_start`, `proc_kill`, `svc_*`, `log_query`, `disk_list`, and others) has no `result`. The names of variables `env_init` changed are recorded on `session_env_init`.
 
 ### Values not recorded
 
@@ -562,16 +599,16 @@ Table: Verified scope
 - Automatic encoding detection checks only BOMs, UTF-16 byte distribution, and UTF-8 validity; it does not distinguish between non-UTF-8 encodings such as Shift_JIS and EUC-JP. When reading or writing files in an encoding other than the target's default, specify `charset` explicitly.
 - A short non-UTF-8 byte sequence may occasionally happen to be valid UTF-8 and appear garbled; in that case, specify `output_charset` or `charset` explicitly.
 - `net_list_listeners`, `svc_list`, `svc_status`, `svc_control`, `log_query`, and `disk_list` are supported only on Linux and Windows (service and log tools on Linux require systemd).
-- Startup restriction flags (policy options) validate tool arguments rather than enforcing OS-level sandboxing (see [Limits of the restrictions](#limits-of-the-restrictions)).
-- A failed audit-log write does not fail the tool call. A record that was not written is not recovered. The warning on standard error is issued at most once a minute.
+- Startup restriction flags (policy options) do not enforce OS-level sandboxing ([Limits of the restrictions](#limits-of-the-restrictions)).
+- An audit log record that could not be written is not recovered ([Location](#location)).
 - A partial file of a transfer that ended by cancellation or disconnection (`<destination>.backscratcher-part`) stays on the target for `transfer_push` and on the local machine for `transfer_pull`. The next successful transfer of the same file replaces it with the final file. When you give up the transfer, delete it yourself ([transfer_push](client.md#transfer_push), [transfer_pull](client.md#transfer_pull)).
 - When the remote file changes after an interrupted `transfer_pull`, the next transfer fails once with a verification mismatch and removes the partial file. The transfer after it fetches the file from the start.
 - The session environment stores only environment variable differences. If `backscratcher` is forcibly terminated, the temporary capture directory may remain.
 - Passing `--args-b64` over SSH has been verified for routes with up to two intermediate hops. Routes with three or more are unverified.
 - `--args-b64` only encodes values; it does not hide them. Anyone can decode the Base64 value, and it may be visible in the process list, so do not put secrets in it.
 - An investigation procedure only returns text that describes the steps; it calls no tool. The agent calls the tools.
-- The file Resource Template performs only the default read of `fs_read` (from the start, up to the output limit). `offset`, `line_start`, `charset` and the like cannot be given. Text that is not UTF-8 (Shift_JIS and so on) is returned as a `blob`.
+- The file Resource Template performs only the default read of `fs_read` (from the start, up to the output limit). `offset`, `line_start`, `charset` and the like cannot be given. Text that is not UTF-8 (Shift_JIS and so on) is returned as a `blob` ([File Resource Template](#file-resource-template)).
 - Path completion returns the entries of one directory and does not expand `~` or environment variables.
-- Log notifications use the MCP Logging feature (deprecated in protocol `2026-07-28`, working during the deprecation period). Suppressed events are not reported, so check every event in the audit log.
+- Log notifications use the MCP Logging feature (deprecated in protocol `2026-07-28`, working during the deprecation period). Suppressed events are not reported, so check every event in the audit log ([Log notifications](#log-notifications)).
 - The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.
 - Supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 13 or later (local subcommands only; not supported as a target).

@@ -53,6 +53,8 @@ Even across jump hosts, SSH port forwarding (`-L`, `-R`, `-D`, `ProxyJump`, `-W`
 
 When the SSH connection itself from the local machine to the first host must pass through an authenticated HTTP proxy (for example, in environments where users connect using the proxy settings of Tera Term), set `backscratcher connect` as `ProxyCommand` in the Host block of `~/.ssh/config`. See [SSH route proxy](ssh-proxy.md) for the procedure.
 
+Starting `backscratcher` on the target over SSH has the following benefits.
+
 - A single SSH connection stays open for the entire MCP session, avoiding per-call reconnection overhead even over multi-hop routes.
 - `backscratcher` normalizes differences between Windows and Linux (shells, quoting, path separators), allowing the agent to invoke the same tools with identical arguments.
 - Output limits, timeouts, and audit logs are managed centrally on the target.
@@ -112,15 +114,7 @@ Table: Cleaned up on disconnect
 | HTTP proxy through the client | Closes the loopback listener on the target and relayed connections, and deletes the URL file that contains the credential |
 | Client-side name resolution (`remote-dns`) | Closes the UNIX domain socket on the target and removes the per-session temporary directory containing the adapter |
 
-A disconnect is detected from the end of standard input and also from `SIGINT`, `SIGTERM`, and `SIGHUP` (the hangup of a session with a terminal), all with the same cleanup. On Unix, `SIGPIPE` is ignored, so a write to standard output or standard error after `sshd` has gone does not end `backscratcher` without the cleanup. Jobs are all told to end first and then waited for together.
-
-On a normal disconnect or exit, the recorded process group is stopped. When `backscratcher` itself ends abruptly (`kill -9`, for example), the same processes are stopped, including background processes such as `server &`. On Linux, a small watcher process (`bs-group-watch`), started with the first command, stops them; on Windows, the Job Object does. The watcher ends when `backscratcher` has ended.  
-The following processes may remain. Check with `proc_list` and `net_list_listeners` ([How processes are ended in the Development Guide](development.md#how-processes-are-ended)).
-
-- On Linux, processes that leave their process group on their own, for example with `setsid` (they also remain on a normal disconnect).
-- On Linux after an abrupt end, root processes started through a `sudo` that needs a password.
-- On Linux, background processes when the watcher is killed with `kill -9` at the same time (`pkill -9 -f backscratcher`, for example).
-- Background processes after an abrupt end when the watcher or the Job Object is not available. `warning: commands may outlive backscratcher if it is killed` is then written to standard error.
+For how a disconnect is detected, how processes are ended, and which processes may remain, see [How processes end on disconnect](#how-processes-end-on-disconnect).
 
 After disconnection, only the deployed executable, the audit log, and files created or changed by tools remain on the target.
 
@@ -167,6 +161,28 @@ make dist
 
 ## Deploying to the target
 
+`scripts/deploy.sh` of the `.agents/skills/backscratcher-connect` skill automates deployment over SSH. To deploy without the scripts, follow [Sending over SSH only](#sending-over-ssh-only).  
+To deploy into a running container, see [Connecting into containers](container.md).
+
+### Deploying with the scripts
+
+In the skill directory (`.agents/skills/backscratcher-connect`), run `detect.sh` to find the type of the target, and pass the type on its first line (such as `linux-amd64`) to `deploy.sh`. `deploy.sh` sends the executable in the skill's `bin/`.
+
+```bash
+scripts/detect.sh hop1,target
+scripts/deploy.sh hop1,target linux-amd64
+```
+
+`deploy.sh` automates candidate selection in the order of [Where to place the binary](#where-to-place-the-binary), permission checks, SHA-256 verification, and startup testing. No element of the route (such as `hop1,target`) may start with `-`, so that none is taken as an `ssh` option. On glibc Linux targets, it also places the adapter for [remote DNS](remote-dns.md) in the same directory.
+
+On success, `deploy.sh` runs three remote commands on a Linux target (skipping the transfer when the same binary is already there). Together with `detect.sh` and `probe.sh`, a first deployment takes five connections and an up-to-date target four.
+
+1. **Prepare**: Checks the user ID, parent directory checks and free space for each candidate, SHA-256 hashes of existing files, and whether glibc's dynamic loader exists.
+2. **Transfer**: Sends only the files that need updating in a single standard input stream, writes each to `.new`, verifies its SHA-256 hash, and moves it into place.
+3. **Verify**: Runs `--version` and checks that the adapter preloads cleanly.
+
+### Where to place the binary
+
 To avoid modifying system directories on the target, place the binary in a user-owned path in the following order of preference.
 
 Table: Where to place the binary
@@ -176,27 +192,36 @@ Table: Where to place the binary
 | Linux | `/tmp/backscratcher-<uid>/backscratcher` | `.local/bin/backscratcher` (relative to home) |
 | Windows | `%TEMP%/backscratcher/backscratcher.exe` | `%LOCALAPPDATA%/Programs/backscratcher/backscratcher.exe` |
 
-- `<uid>` is the target user's UID (`id -u`). Examples below use `/tmp/backscratcher-1000/backscratcher` on Linux and, where `%TEMP%` is `C:/Users/alice/AppData/Local/Temp`, `C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe` on Windows.
-- If `/tmp` is mounted `noexec` or Windows execution policies (such as AppLocker) block binaries in `%TEMP%`, use the home directory path instead.
-- Create `/tmp/backscratcher-<uid>` owned by your user with mode `700` so other local users cannot replace the binary.
-- With `--persistent` (`deploy.sh`, `status.sh`, `uninstall.sh`), only the second location is used and the first is not tried. Use it for a target that you use repeatedly or after a reboot. With `REMOTE_PATH`, `REMOTE_PATH` is used and `--persistent` has no effect.
-- When `%TEMP%` or `%LOCALAPPDATA%` on a Windows target contains a space (for example a space in the user name), the scripts convert it to its 8.3 short name (for example `C:/Users/TESTUS~1/AppData/Local/Temp`) in the same PowerShell call. The deployed path that is printed and the path used for MCP registration are the short-name form. A location without a short name (8.3 names are disabled on the volume) is skipped with a message on standard error. If both are skipped, the script ends and asks for a path without spaces as `REMOTE_PATH`.
+`<uid>` is the target user's UID (`id -u`). Examples below use `/tmp/backscratcher-1000/backscratcher` on Linux and, where `%TEMP%` is `C:/Users/alice/AppData/Local/Temp`, `C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe` on Windows.
+
+#### Choosing the location
+
+- If `/tmp` is mounted `noexec` or Windows execution policies (such as AppLocker) block binaries in `%TEMP%`, use the home directory path instead (`deploy.sh` tries the second location on its own when the binary does not run in the first).
 - Files in `/tmp` and `%TEMP%` may be removed on reboot or by periodic cleanup; redeploy to the same path if removed (agent registration remains unchanged).
-- On Linux, if `/tmp/backscratcher-<uid>` is deleted, another user could create a directory with the same name and plant a fake binary. On multi-user machines with untrusted users, use `.local/bin/backscratcher`.
+- With `--persistent` (`deploy.sh`, `status.sh`, `uninstall.sh`), only the second location is used and the first is not tried. Use it for a target that you use repeatedly or after a reboot. To use a location other than the two defaults, give its path as `REMOTE_PATH` (the third argument of `deploy.sh`). With `REMOTE_PATH`, `--persistent` has no effect.
 - System directories such as `/opt` are intended for administrator-managed setups with a dedicated service user ([Operations Guide](operations.md)).
-- Command lines are re-parsed at each SSH hop and by the target's shell, so use only letters, digits and `.`, `_`, `/`, `:`, `~`, `+`, `@`, `-` (and `\` on Windows targets) in the installation path, and do not start it with `-`. `deploy.sh` skips any other path.
-- `deploy.sh` does not deploy when the parent directory is a symbolic link, is owned by someone other than your user and `root`, or is writable by others. A group-writable directory is used only when its group is your primary group and has your user name (the user private group of RHEL-family systems). On Oracle Linux 8, `/etc/profile` sets `umask 002` for users with a private group, so a `~/.local/bin` created by the user has mode `775`.
-- On Linux, `.local/bin/backscratcher` works as a relative path because `sshd` starts commands in the user's home directory (do not use `~`, which is expanded by the local shell).
+- Command lines are re-parsed at each SSH hop and by the target's shell, so use only letters, digits and `.`, `_`, `/`, `:`, `~`, `+`, `@`, `-` (and `\` on Windows targets) in the installation path, and do not start it with `-`.
 
-`scripts/deploy.sh` in `.agents/skills/backscratcher-connect` automates candidate selection, permission checks, SHA-256 verification, and startup testing. No element of the route (such as `hop1,target`) may start with `-`, so that none is taken as an `ssh` option. On glibc Linux targets, it also places the adapter for [remote DNS](remote-dns.md) in the same directory.
+#### Notes for Linux targets
 
-On success, `deploy.sh` runs three remote commands on a Linux target (skipping the transfer when the same binary is already there). Together with `detect.sh` and `probe.sh`, a first deployment takes five connections and an up-to-date target four.
+- When you deploy manually, create `/tmp/backscratcher-<uid>` owned by your user with mode `700` so other local users cannot replace the binary (`deploy.sh` does this on its own).
+- If `/tmp/backscratcher-<uid>` is deleted, another user could create a directory with the same name and plant a fake binary. On multi-user machines with untrusted users, use `.local/bin/backscratcher`.
+- `.local/bin/backscratcher` works as a relative path because `sshd` starts commands in the user's home directory (do not use `~`, which is expanded by the local shell).
 
-1. **Prepare**: Checks the user ID, parent directory checks and free space for each candidate, SHA-256 hashes of existing files, and whether glibc's dynamic loader exists.
-2. **Transfer**: Sends only the files that need updating in a single standard input stream, writes each to `.new`, verifies its SHA-256 hash, and moves it into place.
-3. **Verify**: Runs `--version` and checks that the adapter preloads cleanly.
+#### Notes for Windows targets
 
-To deploy into a running container, see [Connecting into containers](container.md).
+- When `%TEMP%` or `%LOCALAPPDATA%` contains a space (for example a space in the user name), the scripts convert it to its 8.3 short name (for example `C:/Users/TESTUS~1/AppData/Local/Temp`) in the same PowerShell call. The deployed path that is printed and the path used for MCP registration are the short-name form.
+- A location without a short name (8.3 names are disabled on the volume) is skipped with a message on standard error. If both are skipped, the script ends and asks for a path without spaces as `REMOTE_PATH`.
+
+#### When deploy.sh does not deploy
+
+`deploy.sh` does not deploy to a path that contains characters other than those listed in [Choosing the location](#choosing-the-location) or that starts with `-`. On a Linux target, it also does not deploy when the parent directory is in one of these states.
+
+- It is a symbolic link.
+- It is owned by someone other than your user and `root`.
+- It is writable by others.
+
+A group-writable directory is used only when its group is your primary group and has your user name (the user private group of RHEL-family systems). On Oracle Linux 8, `/etc/profile` sets `umask 002` for users with a private group, so a `~/.local/bin` created by the user has mode `775`.
 
 ### Sending over SSH only
 
@@ -238,20 +263,19 @@ ssh target "$recv" < dist/backscratcher-windows-amd64.exe
 sha256sum dist/backscratcher-windows-amd64.exe
 ```
 
-Windows PowerShell 5.1 on the target writes standard input to the file as is and prints its SHA-256 at the end. Replace `$p` with the destination path. The command goes into the variable `recv` through a here-document so that the local shell does not interpret its `'` and `$`. If no hash is printed, check that `DefaultShell` in `sshd_config` is `cmd`.
+Windows PowerShell 5.1 on the target writes standard input to the file as is and prints its SHA-256 at the end. Replace `$p` with the destination path. The command goes into the variable `recv` through a here-document so that the local shell does not interpret its `'` and `$`. If no hash is printed, check that the default shell of `sshd` (`DefaultShell` in the registry key `HKLM\SOFTWARE\OpenSSH`) is `cmd`.
 
 OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (opened with `FILE_FLAG_OVERLAPPED`) as standard input. Reading that pipe synchronously (such as a plain `CopyTo` from `[Console]::OpenStandardInput()` or other .NET Framework programs) stalls after about 128 KiB. The procedure above reopens the handle as an asynchronous `FileStream` so it does not stall, falling back to the ordinary read when given a synchronous handle.
 
-`deploy.sh` and `detect.sh` build each command for a Windows target as a PowerShell script, encode it in UTF-16LE Base64, and send it as a single line, `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`. Because the line contains no quotes, `%`, or `$`, it has the same meaning whether `DefaultShell` in `sshd_config` is `cmd` or PowerShell. On Windows targets, `detect.sh` prints the default shell on the second line (`shell=cmd` or `shell=powershell`, where the latter represents both Windows PowerShell and PowerShell 7 (`pwsh`)).
+`deploy.sh` and `detect.sh` build each command for a Windows target as a PowerShell script, encode it in UTF-16LE Base64, and send it as a single line, `powershell -NoProfile -NonInteractive -EncodedCommand <BASE64>`. Because the line contains no quotes, `%`, or `$`, it has the same meaning whether the default shell of `sshd` (`DefaultShell`) is `cmd` or PowerShell. On Windows targets, `detect.sh` prints the default shell on the second line (`shell=cmd` or `shell=powershell`, where the latter represents both Windows PowerShell and PowerShell 7 (`pwsh`)).
 
-`probe.sh` passes options made only of letters, digits, and `_@%+=:,./-` as they are. Each option with other characters (spaces, quotes, `$`, `\`, and so on) and each empty option is replaced in place by `--args-b64 STRING`, with consecutive ones sharing one `--args-b64` ([Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64)). For example, `--tools all --init-command 'call a b'` becomes `--tools all --init-command --args-b64 <one element "call a b">`, arriving as the same value regardless of the target and jump-host login shells.
+### Updating
 
-- `STRING` is produced by `args encode` of the local `backscratcher` (the executable named by `BACKSCRATCHER_BRIDGE`, or `backscratcher` on `PATH`).
-- If an option requires replacement and no local `backscratcher` is found, `probe.sh` prints an error starting with `NG:` and exits with status 1. When no option requires replacement, the local `backscratcher` is not used.
-- If `BACKSCRATCHER_PROBE_QUOTE` is set to a non-empty value, `probe.sh` prints an error explaining that it is not needed because values are passed with `--args-b64`, and exits with status 2.
-- With `BACKSCRATCHER_PROBE_INFO=1`, `probe.sh` also calls `sys_get_info` after `tools/list` and prints the response on the line after `sys_get_info:`, letting you confirm that option values arrived as intended.
+To switch to a newer version, run `deploy.sh` again. Replacement with `deploy.sh` and removal with `uninstall.sh` use SSH commands and work with the default read-only target.
 
-Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`content_encoding: base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. This procedure uses MCP tools, so it works only when the target is started with `--allow-write`. Replacement with `deploy.sh` and removal with `uninstall.sh` use SSH commands and work with the default read-only target. On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
+Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`content_encoding: base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. This procedure uses MCP tools, so it works only when the target is started with `--allow-write`.
+
+On Windows, a running `backscratcher.exe` cannot be overwritten in place. When you update with `deploy.sh`, close the agent connection before you run it. When you update with MCP tools, upload to a temporary name and rename it before the next session.
 
 ### Removing
 
@@ -267,7 +291,7 @@ scripts/uninstall.sh --purge hop1,target /opt/backscratcher/backscratcher
 - An audit log that `--log-file` wrote elsewhere is not removed.
 - The executable at `REMOTE_PATH` is removed only if its name starts with `backscratcher` or `--version` prints `backscratcher <version>`. Anything else is reported as `kept` and left in place.
 - Removed items are printed as `removed:` lines and failures as `failed:` lines; any failure makes the exit status 1. When nothing is found, it prints `nothing to remove` and exits with 0.
-- A running `backscratcher.exe` on Windows cannot be removed (`failed:`). Close the connection and run the script again.
+- A running `backscratcher.exe` on Windows cannot be removed (`failed:`). Close the connection and run `uninstall.sh` again.
 - Unregister the server in the agent itself (`claude mcp remove <name>` in Claude Code).
 
 ### Checking the target
@@ -281,9 +305,20 @@ ssh -T target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe 
 
 Printing `backscratcher <version>` confirms deployment.
 
-As a script, `scripts/status.sh [--persistent] ROUTE [REMOTE_PATH]` (`--persistent` checks only the second default location) lists the versions of the local bridge (`BACKSCRATCHER_BRIDGE`, else `backscratcher` on `PATH`), the skill's `bin/VERSION`, and the version reported by the target executable via `--version`, ending with `status: consistent` or `status: differs: <what>`. It also flags a target whose SHA-256 differs from the binary in `bin/` even when versions match. The exit status is 1 when nothing is installed or the binary cannot run, and it changes nothing on the target.
+`scripts/status.sh [--persistent] ROUTE [REMOTE_PATH]` lists the version of the local bridge, the skill's `bin/VERSION`, and the version reported by the target executable via `--version`, ending with `status: consistent` or `status: differs: <what>`. It also flags a target whose SHA-256 differs from the binary in `bin/` even when versions match. The exit status is 1 when nothing is installed or the binary cannot run, and it changes nothing on the target.
+
+The local bridge is the executable named by `BACKSCRATCHER_BRIDGE`, or `backscratcher` on `PATH` when that variable is not set. `--persistent` checks only the second default location.
 
 The last line of `deploy.sh` likewise prints the version reported by the target executable rather than `bin/VERSION`; if the two differ, it writes a `version differs` line to standard error.
+
+#### Passing options with probe.sh
+
+`probe.sh` passes options made only of letters, digits, and `_@%+=:,./-` as they are. Each option with other characters (spaces, quotes, `$`, `\`, and so on) and each empty option is replaced in place by `--args-b64 STRING`, with consecutive ones sharing one `--args-b64` ([Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64)). For example, `--tools all --init-command 'call a b'` becomes `--tools all --init-command --args-b64 <one element "call a b">`, arriving as the same value regardless of the target and jump-host login shells.
+
+- `STRING` is produced by `args encode` of the local `backscratcher` (the executable named by `BACKSCRATCHER_BRIDGE`, or `backscratcher` on `PATH`).
+- If an option requires replacement and no local `backscratcher` is found, `probe.sh` prints an error starting with `NG:` and exits with status 1. When no option requires replacement, the local `backscratcher` is not used.
+- If `BACKSCRATCHER_PROBE_QUOTE` is set to a non-empty value, `probe.sh` prints an error explaining that it is not needed because values are passed with `--args-b64`, and exits with status 2.
+- With `BACKSCRATCHER_PROBE_INFO=1`, `probe.sh` also calls `sys_get_info` after `tools/list` and prints the response on the line after `sys_get_info:`, letting you confirm that option values arrived as intended.
 
 ## Checking the SSH route
 
@@ -332,7 +367,9 @@ ssh -G target | Select-String '^(hostname|user|port|proxyjump|proxycommand|ident
 If the `hostname`, `user`, `port`, `proxyjump`, `proxycommand`, `identityfile` or `userknownhostsfile` lines differ, align them in one of these ways.
 
 - Make the Git for Windows `HOME` the user profile (set the environment variable `HOME` to `%USERPROFILE%`).
-- Keep the Host settings and known_hosts the same in both files. For an option that only one version knows, put `IgnoreUnknown <option>` at the top of the file (before the first `Host`) so that the other version skips it. OpenSSH checks the options of `Host` sections that do not match the destination too, so an `IgnoreUnknown` inside a `Host` section leaves other connections (including the next hop of a ProxyJump) failing with `Bad configuration option`.
+- Keep the Host settings and known_hosts the same in both files.
+
+For an option that only one version knows, put `IgnoreUnknown <option>` at the top of the file (before the first `Host`) so that the other version skips it. OpenSSH checks the options of `Host` sections that do not match the destination too, so an `IgnoreUnknown` inside a `Host` section leaves other connections (including the next hop of a ProxyJump) failing with `Bad configuration option`.
 
 ### Authentication on jump hosts
 
@@ -466,7 +503,7 @@ Any MCP client supporting `stdio` servers can register `backscratcher bridge -- 
 
 ### Without an agent
 
-Send a single `initialize` request and verify that a JSON-RPC response is returned. With `--finish-on-eof`, backscratcher writes the response before it exits at the end of standard input (without it, the end of standard input counts as an SSH disconnect: backscratcher exits with status 1 without answering).
+Send a single `initialize` request and verify that a JSON-RPC response is returned. With `--finish-on-eof`, backscratcher writes the response before it exits at the end of standard input. Without it, the end of standard input counts as an SSH disconnect: backscratcher exits with status 1 without answering.
 
 ```bash
 printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"check","version":"0"}}}' \
@@ -494,9 +531,10 @@ Agents select tools automatically using the initialize `instructions`, tool desc
 `backscratcher` provides built-in guidance over MCP:
 
 - Initialize `instructions`: target host name, OS, default shell, encodings, output limit, tool selection guidelines, and active policy restrictions.
-- If a build tool is missing, check `session_env` in `sys_get_info`; when it is initialized (including by startup initialization), do not propose the same setup again. If `state` is `failed`, show the reason to the user. If setup is needed, ask the user which script to use before proposing `env_init`. Do not guess the script path.
 - Tool and argument `description` fields: each tool's role, when to prefer it, and how to paginate reads.
 - `help_get` tool and resources: step-by-step usage, argument examples, and Windows notes by topic (`files`, `edit`, `search`, `jobs`, `network`, `admin`, `transfer`, `policy`, etc.), also exposed as `backscratcher://help/<topic>` resources.
+
+This guidance also covers what to do when a build tool is missing. The agent checks `session_env` in `sys_get_info`; when it is initialized (including by startup initialization), the agent does not propose the same setup again. If `state` is `failed`, the agent shows the reason to the user. If setup is needed, the agent asks the user which script to use before proposing `env_init`. It does not guess the script path.
 
 If an agent picks suboptimal tools, prompt it to "read backscratcher's help before working" (in Claude Code, you can also reference resources with `@`).
 
@@ -522,7 +560,11 @@ For large files, `fs_read` with `line_start` and `max_lines` reads only the requ
 
 While `backscratcher` describes the target OS and its own tools automatically, organizing the connection route along with target-specific context and assets in your local workspace (where the agent runs) streamlines setup, eliminates exploratory round-trips, and makes investigation much more effective:
 
-- **SSH route, network topology, and authentication methods**: Because you need to tell the agent how to reach the target when deploying or registering `backscratcher` (including via the `backscratcher-connect` skill) or when hopping further into internal hosts or containers, organize the route details in advance: jump hosts and hop order, container runtime and container names (`podman` / `docker` / `kubectl`), authentication methods at each hop (`~/.ssh/config` host aliases, key file paths, whether `sudo` is required—without writing passwords or secret values themselves), and target network constraints (whether outbound internet/DNS is available or client proxy and port forwarding are needed).
+- **SSH route, network topology, and authentication methods**: Because you need to tell the agent how to reach the target when deploying or registering `backscratcher` (including via the `backscratcher-connect` skill) or when hopping further into internal hosts or containers, organize the following details in advance. Do not write passwords or other secret values.
+    - Jump hosts and hop order
+    - Container runtime and container names (`podman` / `docker` / `kubectl`)
+    - Authentication methods at each hop (`~/.ssh/config` host aliases, key file paths, whether `sudo` is required)
+    - Target network constraints (whether outbound internet/DNS is available or client proxy and port forwarding are needed)
 - **File system layout**: Documenting application install directories, configuration and log paths, and systemd unit or Windows service names in local agent instructions (`AGENTS.md`, `CLAUDE.md`, etc.) lets the agent read the right paths immediately without scanning directories (especially helpful when [`--allow-path` or `--allow-read-path`](operations.md#restriction-options) restricts accessible directories).
 - **Target diagnostic commands and scripts**: Listing the paths and arguments of target-specific diagnostic commands, operational wrappers, or admin CLIs allows the agent to run established procedures directly—and pairs naturally with `--allow-command` policies that permit only approved diagnostic scripts. You can also keep diagnostic scripts on the client and upload them to a temporary directory on the target via `transfer_push`.
 - **Source code for investigation**: Even when the target only has compiled binaries deployed, keeping the corresponding source tree on the client lets the agent correlate logs, metrics, and stack traces from the target directly against the local source code.
@@ -571,11 +613,11 @@ job_read    {"id": "job-1", "offset": 4096, "wait_sec": 20}  -> {"output": "..."
 job_read    {"id": "job-1", "offset": 8192, "wait_sec": 20}  -> {"output": "...", "next_offset": 9000, "more": false, "status": {"running": false, "exit_code": 0}}
 ```
 
-A finished job can still return `more: true`. Keep passing `next_offset` as `offset` until `status.running` is `false` and `more` is `false`.  
+A finished job can still return `more: true`. The agent keeps passing `next_offset` as `offset` until `status.running` is `false` and `more` is `false`.  
 When `dropped` is not 0, output older than the buffer was dropped. It cannot be read again.
 
-For interactive programs over pipes, set `stdin_open: true` on `job_start` and send input via `job_write`.  
-For programs requiring a terminal (`sudo`, `ssh`, or REPLs such as `python` and `psql`), set `pty: true`, wait for prompts with `until` in `job_read`, and send input with `job_write`.
+For interactive programs over pipes, the agent sets `stdin_open: true` on `job_start` and sends input via `job_write`.  
+For programs requiring a terminal (`sudo`, `ssh`, or REPLs such as `python` and `psql`), it sets `pty: true`, waits for prompts with `until` in `job_read`, and sends input with `job_write`.
 
 ```text
 job_start  {"command": "psql -h db.internal app", "pty": true}       -> {"id": "job-2", "pty": true, ...}
@@ -590,11 +632,27 @@ job_read   {"id": "job-2", "wait_sec": 20, "idle_ms": 500}            -> {"outpu
 
 All running jobs terminate when the SSH session disconnects ([Runs only while connected](#runs-only-while-connected)). Check that jobs complete while you are connected.
 
+### How processes end on disconnect
+
+A disconnect is detected from the end of standard input and also from `SIGINT`, `SIGTERM`, and `SIGHUP` (the hangup of a session with a terminal), all with the same cleanup. On Unix, `SIGPIPE` is ignored, so a write to standard output or standard error after `sshd` has gone does not end `backscratcher` without the cleanup. Jobs are all told to end first and then waited for together.
+
+On Linux, `backscratcher` records the process groups of the commands it starts and stops them on a normal disconnect or exit. On Windows, the Job Object stops the commands it started and their descendants when `backscratcher` exits.
+
+When `backscratcher` itself ends abruptly (`kill -9`, for example), the same processes are stopped, including background processes such as `server &`. On Linux, a small watcher process (`bs-group-watch`), started with the first command, stops them; on Windows, the Job Object does. The watcher ends when `backscratcher` has ended.
+
+The following processes may remain. Check with `proc_list` and `net_list_listeners` ([How processes are ended in the Development Guide](development.md#how-processes-are-ended)).
+
+- On Linux, processes that leave their process group on their own, for example with `setsid` (they also remain on a normal disconnect).
+- On Linux after an abrupt end, root processes started through a `sudo` that needs a password.
+- On Linux, root processes left after a `sudo` inside a job has ended (they also remain on a normal disconnect).
+- On Linux, background processes when the watcher is killed with `kill -9` at the same time (`pkill -9 -f backscratcher`, for example).
+- Background processes after an abrupt end on Linux when the watcher is not available, and after any end (including a normal disconnect) on Windows when the Job Object is not available. `warning: commands may outlive backscratcher if it is killed` is then written to standard error.
+
 ### Transferring files
 
 When registered with `bridge`, prompts such as "transfer local `dist/` to `/srv/app/dist` on the target" or "download `/var/log/app` into the local `logs/` directory" use `transfer_push` and `transfer_pull`.
 
-- File data bypasses the agent context, streaming in 256 KiB chunks into a temporary file verified by SHA-256 before renaming.
+- File data bypasses the agent context. It streams between `bridge` and `backscratcher` on the target in 256 KiB chunks into a temporary file, and the receiving side verifies its SHA-256 before renaming it to the final name.
 - Free space on the target is checked before the transfer starts; if it is insufficient, nothing is written. When placing large files by other means, check the free space first with `available_bytes` of `fs_stat`.
 - Identical files at the destination are skipped automatically, allowing repeated runs to act as a differential sync.
 - Existing files with different content are skipped unless `overwrite: true` is set. `exclude` filters out patterns such as `.git` or `node_modules`, and transferred files keep their modification times and Linux executable bits.
@@ -632,13 +690,13 @@ Even on Shift_JIS or EUC-JP targets, `backscratcher` converts text to and from U
 
 #### MSVC Build Tools environment
 
-If `cl`, `link`, `nmake`, or `msbuild` is missing and the build requires MSVC Build Tools, ask the user which setup script to use before proposing `env_init`. For a typical installation, locate the installation with `vswhere.exe`, then run `VC\Auxiliary\Build\vcvars64.bat` with `shell: "cmd"` and `call`. Administrators can also have every connection import it automatically with the target startup options `--init-shell cmd --init-command "call ..."` ([Startup initialization](session-env.md#startup-initialization)).
+If `cl`, `link`, `nmake`, or `msbuild` is missing and the build requires MSVC Build Tools, the agent asks the user which setup script to use before proposing `env_init`. For a typical installation, locate the installation with `vswhere.exe`, then run `VC\Auxiliary\Build\vcvars64.bat` with `shell: "cmd"` and `call`. Administrators can also have every connection import it automatically with the target startup options `--init-shell cmd --init-command "call ..."` ([Startup initialization](session-env.md#startup-initialization)).
 
 ```json
 {"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","timeout_sec":120}
 ```
 
-The environment applies to `exec_run` and `job_start` in the same connection. The working directory does not carry over, so pass `cwd` to each build call. See [Session environment](session-env.md) for details.
+The environment applies to `exec_run` and `job_start` in the same connection. The working directory does not carry over, so the agent passes `cwd` to each build call. See [Session environment](session-env.md) for details.
 
 #### Non-administrator connecting users
 
@@ -648,7 +706,7 @@ Table: What works for non-administrator connecting users
 
 | Subject | Result for a non-administrator connecting user |
 |---|---|
-| Deployment (`deploy.sh`, the user guide procedure), `probe.sh` | Succeeds |
+| Deployment (`deploy.sh`, the procedure in [Sending over SSH only](#sending-over-ssh-only)), `probe.sh` | Succeeds |
 | `exec_run`, `job_start` (including ConPTY), file operations, `transfer_push` and `transfer_pull` | Succeeds |
 | `job_stop`, `proc_kill`, termination on timeout | Succeeds (including descendants) |
 | `proc_list`, `net_list_listeners`, `disk_list`, `reg_read`, `reg_write` and `reg_delete` on HKCU | Succeeds |
@@ -672,7 +730,7 @@ flowchart LR
 
 Figure: Connection layout to WSL through Windows sshd
 
-Preparation (run the WSL steps as root; from the Windows target, use `wsl -d <distribution> -u root -- ...`):
+Prepare WSL as follows. Run the commands inside WSL as root. From the Windows target, you can run them with `wsl -d <distribution> -u root -- ...`.
 
 1. Install `openssh-server` in WSL. If the target cannot reach the internet, start `backscratcher` inside WSL with `--permit-proxy`, allow only the package sources on `bridge` (for Ubuntu, `archive.ubuntu.com:80` and `security.ubuntu.com:80`), and run `apt-get install openssh-server`.
 2. Set the listening port and authentication methods, and enable systemd.
@@ -788,13 +846,11 @@ Table: Verified scope
 
 - The Windows PowerShell standard-input upload procedure targets standard input over SSH; feeding standard input from a local file on the target is out of scope.
 - On a Windows target whose sshd default shell is Windows PowerShell 5.1, when a startup option value is written directly in a registration that does not use `--args-b64`, a `"` inside the value reaches `backscratcher` only when written as `\"`. Values passed with `--args-b64` ([Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64)), `probe.sh` (which passes values with `--args-b64`), and cmd, PowerShell 7 and Git for Windows bash need no such change.
-- On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload under a temporary name and replace it before the next session.
-- `--persistent` uses only the second default location. To use another location, give `REMOTE_PATH`.
-- A Windows path with a space in `%TEMP%` or `%LOCALAPPDATA%` can be converted to a short name only when 8.3 names are enabled on the volume. Otherwise, give a path without spaces as `REMOTE_PATH`. The deployed path that is printed and the path for MCP registration are the short-name form.
+- On Windows, a running `backscratcher.exe` cannot be overwritten in place ([Updating](#updating)).
+- A Windows path with a space in `%TEMP%` or `%LOCALAPPDATA%` can be converted to a short name only when 8.3 names are enabled on the volume ([Notes for Windows targets](#notes-for-windows-targets)).
 - The three remote commands of `deploy.sh` apply to a successful run on a Linux target. A failure path (a first candidate that fails and a second one that is tried, a transfer that breaks) takes more commands for the cleanup or the next candidate. The commands for a Windows target and those of `status.sh` and `uninstall.sh` are not reduced.
 - On a target without `head -c`, the binary and the adapter are sent file by file, which adds one remote command.
 - Non-administrator connecting users on Windows cannot run privileged operations such as `svc_control`, `log_query`, or `--remote-dns-configure`.
-- On the route through `wsl.exe`, the intermediate Windows `cmd` interprets shell metacharacters inside single quotes, so `backscratcher-connect` skill scripts cannot be used.
+- On the route through `wsl.exe`, `backscratcher-connect` skill scripts cannot be used ([Connecting to Linux in WSL](#connecting-to-linux-in-wsl)).
 - When the shell of a jump host is cmd or PowerShell, the next hop name and the command that `remote.sh` passes to it must consist only of letters, digits, `_@%+=:,./-`, and spaces. Text with other characters is passed in single quotes, which only a POSIX shell on the jump host reads correctly. Option values of `probe.sh` are passed with `--args-b64` and are not subject to this rule. On a cmd jump host, a part of the form `%NAME%` is replaced with the value of that environment variable. On a PowerShell jump host, a word that contains `,` (which may be read as an array) and a word that starts with `@` (splatting) may not be passed literally (not checked).
 - `BACKSCRATCHER_SSH_OPTS` reaches the shell of each jump host as it is. Write it with characters that no jump host shell changes (use `/` as the separator of a Windows path).
-- Any extra output written to standard output by non-interactive shell startup files on the target corrupts the MCP JSON-RPC stream, and `-T` must be passed to every `ssh` hop.

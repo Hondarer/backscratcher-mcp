@@ -73,15 +73,28 @@ The adapter carries a version marker (the symbol `backscratcher_dns_adapter_v2`)
 
 `--remote-dns-allow-host` and `--remote-dns-deny-host` on `bridge` restrict the names resolved on the connecting machine and returned to the target. Both require `--remote-dns` and accept a host-name glob or a CIDR with an optional port (`HOST[:PORT]`, `CIDR[:PORT]`), comma-separated or repeatable. Because the destination is a name lookup, a `unix:` rule is refused at startup.
 
-When both lists are empty (the default), every name and address is returned, including loopback, private addresses, static addresses on a closed network, and their names. Deny wins over allow.
+When both lists are empty (the default), every name and address is returned, including loopback, private addresses, static addresses on a closed network, and their names.
+
+When rules are given, each name is handled as in the following table. Deny wins over allow.
+
+Table: State of the rules and the addresses returned
+
+| State of the rules | Addresses returned |
+|---|---|
+| The name matches a deny host-name rule | Refused before resolution |
+| There are no allow rules, or the name matches an allow host-name rule | Those left after removing addresses in deny CIDRs |
+| The name matches no allow host-name rule, and the allow rules contain a CIDR | Those in an allow CIDR and outside every deny CIDR |
+| The name matches no allow host-name rule, and the allow rules contain no CIDR | Refused before resolution |
+
+When resolution gave at least one address and all of them were removed, the lookup is refused.
 
 - Host names are compared without regard to case or a trailing `.`.
 - A rule with no port matches every lookup; a rule with a port matches only when that port glob matches `53` (`:53` matches lookups; `:80` does not).
-- A name matched by a deny host-name rule is refused before resolution. When allow rules contain no CIDR, a name matching no allow host-name rule is also refused before resolution.
-- A name with no allow rules, or matching an allow host-name rule, is returned after removing addresses in deny CIDRs. A name matching no allow host-name rule, when allow rules contain a CIDR, keeps only addresses in that CIDR and outside every deny CIDR. Remaining addresses are returned if any remain; when at least one usable address was removed leaving none, the lookup is refused.
 - An IPv4-mapped IPv6 address (such as `::ffff:10.0.0.1`) is unmapped before comparison.
-- Refused lookups are answered to the adapter and `--remote-dns-listen` with `ERR NONAME`. The Linux adapter returns that as `EAI_NONAME` (with `--remote-dns-fallback`, the adapter cannot distinguish this from an unknown name and re-resolves via the target's `getaddrinfo`). The DNS server of `--remote-dns-listen` does not fall back: `ERR NONAME` for one address family is NODATA, and when no family has an address (an `any` lookup is also `ERR NONAME`), the answer is NXDOMAIN.
-- `dns_status` records refusals with `result` `denied` and `reason` `denied by host rules` and records no addresses. The target's `remote_dns_lookup` records `ERR NONAME` as `not_found` and `name not found`.
+- Refused lookups are answered to the adapter and `--remote-dns-listen` with `ERR NONAME`.
+- The Linux adapter returns `ERR NONAME` as `EAI_NONAME`. With `--remote-dns-fallback`, the adapter cannot distinguish a refusal from an unknown name, so it also re-resolves refused names via the target's `getaddrinfo`.
+- The DNS server of `--remote-dns-listen` does not fall back. `ERR NONAME` for one address family is NODATA. When no family has an address (an `any` lookup is also `ERR NONAME`), the answer is NXDOMAIN.
+- For how refused lookups are recorded, see [dns_status (bridge)](#dns_status-bridge).
 - Numeric IPs, `localhost`, and `AI_NUMERICHOST` stay with the target's libc, so these rules do not apply to them.
 - Giving either option without `--remote-dns` stops startup with `--remote-dns-allow-host and --remote-dns-deny-host require --remote-dns`.
 
@@ -99,7 +112,7 @@ backscratcher bridge --remote-dns -- \
 - Timeouts on the connecting machine and relay failures do not fall back; they fail with `EAI_AGAIN`.
 - Names resolved by the connecting machine use its answer even if the target's `/etc/hosts` has another address.
 - Passing this option without `--remote-dns`, or on a target other than Linux (such as Windows), stops startup with an error.
-- `dns_status` and the target's `remote_dns_lookup` audit events record the relayed lookup. An unknown name resolved by fallback appears as `not_found` in both; a name refused by host rules is `denied` in `dns_status`.
+- `dns_status` and the target's `remote_dns_lookup` audit events record the result of the relayed lookup, not of the fallback ([dns_status (bridge)](#dns_status-bridge)).
 
 ## Linux targets where the adapter does not work
 
@@ -108,7 +121,8 @@ A Linux target that cannot prepare the adapter (no `cc` or glibc headers, a musl
 - When `--remote-dns-listen` is not given either, nothing is relayed. Standard error, `dns_status` `notice`, and `sys_get_info` `remote_dns_inactive` (`true`) report that remote-dns is inactive, and no remote-dns environment variables (`LD_PRELOAD`, `BACKSCRATCHER_DNS_*`, `GODEBUG`) are set for `exec_run` / `job_start`.
 - When `--remote-dns-listen` is given, only the DNS server relays lookups.
 - The option `--remote-dns-require` (no value, requires `--remote-dns`) stops startup with an error when the adapter cannot be prepared. Use it where the adapter is mandatory (without using the DNS server or `/etc/resolv.conf`).
-- The `bridge` check of `--remote-dns` (`bridge must enable --remote-dns`) is unchanged. No adapter for musl is built.
+- Even when the adapter cannot be prepared, the connection fails with `target requires remote DNS; start the bridge with --remote-dns` if `bridge` does not have `--remote-dns`.
+- No adapter for musl is built.
 
 ### DNS server (--remote-dns-listen)
 
@@ -130,11 +144,18 @@ On a Linux target, `--remote-dns-configure` requires that the effective user is 
 - **Why it is rewritten, not replaced**: Because `/etc/resolv.conf` in containers is a bind mount that cannot be replaced by rename, the content of the same file is rewritten. When `/etc/resolv.conf` is a symbolic link, the target file is rewritten.
 - **Saving the original**: Before rewriting, the original content, process ID, and SHA-256 digest of the written content are saved in `/run/backscratcher/resolv-<process ID>.json` (or `backscratcher-remote-dns/` in the temporary directory when `/run/backscratcher` cannot be created), using only a private directory owned by the user and not writable by others.
 - **Restoring**: On disconnect, the original content is restored only if the file digest still matches what backscratcher wrote. If something else (DHCP client, `resolvconf`, and so on) changed it, the file is left as is and the event is recorded on standard error and in the operation log (`remote_dns_note`).
-- **Changes left by a forced exit**: Changes whose saved process is no longer running are restored at the next start with `--remote-dns-configure` and by `backscratcher remote-dns cleanup` (run as root). Because Linux has no watcher process, a forced exit leaves the file rewritten until the next start or `remote-dns cleanup`, and lookups fail meanwhile since nothing answers `nameserver 127.0.0.1`. Changes owned by another running `backscratcher` are left in place and reported as `state file <saved file> is in use by backscratcher (pid N); left in place`.
+- **Changes left by a forced exit**: Changes whose process ID in the saved file belongs to a process that has ended are restored at the next start with `--remote-dns-configure` and by `backscratcher remote-dns cleanup` (run as root). Because Linux has no watcher process, a forced exit leaves the file rewritten until the next start or `remote-dns cleanup`, and lookups fail meanwhile since nothing answers `nameserver 127.0.0.1`.
+- **Changes of another running `backscratcher`**: Left in place. `backscratcher remote-dns cleanup` reports them as `state file <saved file> is in use by backscratcher (pid N); left in place`.
 - **Checking**: Applied changes are listed in `remote_dns_configured` of `sys_get_info`.
 
 > [!IMPORTANT]
-> While the file is rewritten, name resolution of the whole target (every user and service) goes through the client. Before passing `--remote-dns-configure`, show the user what changes (the rewrite of `/etc/resolv.conf`; that it remains until the next start or `remote-dns cleanup` if the target `backscratcher` is killed; that the names target programs look up are sent to the client network) and obtain their approval. Agents must not add this option without approval.
+> While the file is rewritten, name resolution of the whole target (every user and service) goes through the client. Before passing `--remote-dns-configure`, tell the user the following and obtain their approval.
+>
+> - `/etc/resolv.conf` is rewritten
+> - If the target `backscratcher` is killed, the rewrite remains until the next start or `remote-dns cleanup`
+> - The names target programs look up are sent to the client network
+>
+> Agents must not add this option without approval.
 
 ### Results by resolution path on Linux
 
@@ -204,12 +225,17 @@ Table: How a session ends and what happens to the settings
 | Target `backscratcher` killed | The watcher process (below) cleans up right after exit. If the watcher could not be started, `backscratcher remote-dns cleanup`, the next start with `--remote-dns-configure`, or a restart cleans up; until then they remain, and lookups fail immediately since nothing answers the leftover rule |
 | Restart, power loss | All gone, because they are volatile |
 
-At startup, cleanup covers rules commented `backscratcher-remote-dns` (including the manual procedure's rule) or carrying the ID of a process that no longer runs, an empty volatile `DnsPolicyConfig` key, and loopback default routes with metric 9999. If another running session owns a rule, startup stops with an error. `sys_get_info` reports applied settings as `remote_dns_configured`.
+At startup, cleanup covers rules whose comment is `backscratcher-remote-dns` alone (added by the manual procedure), rules whose comment carries the process ID of a `backscratcher` that has ended, an empty volatile `DnsPolicyConfig` key, and loopback default routes with metric 9999. If another running session owns a rule, startup stops with an error. `sys_get_info` reports applied settings as `remote_dns_configured`.
 
 > [!IMPORTANT]
-> Even though they are volatile, the settings affect name resolution for the whole machine while they exist, including every user and service on the target. Before passing `--remote-dns-configure`, show the user what changes (the NRPT rule, and the loopback default route when needed) and obtain their approval. Where the watcher process cannot be started, also tell them that a killed `backscratcher` leaves the settings until `backscratcher remote-dns cleanup`, the next start, or a restart. The same applies to the manual procedure. Agents must not add this option or run the manual commands without that approval.
+> Even though they are volatile, the settings affect name resolution for the whole machine while they exist, including every user and service on the target. Before passing `--remote-dns-configure`, tell the user the following and obtain their approval. The same applies to the manual procedure.
+>
+> - An NRPT rule is added, and a loopback default route when needed
+> - Where the watcher process cannot be started, a killed `backscratcher` leaves the settings until `backscratcher remote-dns cleanup`, the next start, or a restart
+>
+> Agents must not add this option or run the manual commands without that approval.
 
-The connecting user must be an administrator in an elevated session; Windows OpenSSH grants administrators an elevated token with public key authentication. Without elevation, startup stops with an error.
+To use `--remote-dns-configure`, the connecting user must be an administrator in an elevated session. Windows OpenSSH grants administrators an elevated token with public key authentication. Without elevation, startup stops with an error.
 
 Because a persistent key cannot be created under a volatile key, an administrator cannot add persistent rules with `Add-DnsClientNrptRule` while backscratcher keeps a volatile `DnsPolicyConfig` key it created.
 
@@ -217,7 +243,7 @@ Because a persistent key cannot be created under a volatile key, an administrato
 
 - **Watcher process**: After adding the settings, `backscratcher` starts its own executable as a watcher process. The watcher waits for `backscratcher` to exit and removes that session's NRPT rule if it still exists. If the session added the loopback default route, it also removes the route unless another running `backscratcher` owns a rule, removes an empty volatile `DnsPolicyConfig` key, and flushes the resolver cache. If a normal exit already removed the settings, it does nothing. The watcher does not inherit the SSH session's standard input and output, and records nothing in the audit log.
 - **When the watcher cannot be started**: `backscratcher` runs in a Job Object so its child processes end with it, and starts the watcher outside it. When an outer Job Object (such as one sshd creates) does not permit that, `backscratcher` continues without a watcher and writes `remote DNS: the cleanup watcher could not leave the job object (<reason>); if backscratcher is killed, run "backscratcher remote-dns cleanup" as an administrator or restart Windows` to standard error. The settings are still applied.
-- **Manual cleanup**: Run the following in an elevated administrator PowerShell. It removes rules of `backscratcher` processes that no longer run, an empty volatile `DnsPolicyConfig` key, and (when no running `backscratcher` owns a rule) the loopback default route with metric 9999, printing one line per change. Rules of a running `backscratcher` are left in place with `rule <subkey> is in use by backscratcher (pid N); left in place`; when nothing needs cleanup, it prints `nothing to clean up`. Without elevation, and on systems other than Windows, it exits with status 1.
+- **Manual cleanup**: Run the following in an elevated administrator PowerShell. It removes rules of `backscratcher` processes that no longer run, an empty volatile `DnsPolicyConfig` key, and (when no running `backscratcher` owns a rule) the loopback default route with metric 9999, printing one line per change. Rules of a running `backscratcher` are left in place with `rule <subkey> is in use by backscratcher (pid N); left in place`; when nothing needs cleanup, it prints `nothing to clean up`. Without elevation, it exits with status 1.
 
 ```powershell
 backscratcher.exe remote-dns cleanup
@@ -280,13 +306,14 @@ Table: Resolution paths on Windows
 | `Resolve-DnsName` | Fails | Succeeds (no default route needed) |
 | Programs querying DNS servers themselves (Node.js `dns.resolve4`) | Succeeds when no DNS server is set on the network adapter (127.0.0.1 is their default) | Succeeds |
 
-- **Default route**: Without an IPv4 default route, Windows `getaddrinfo` returns `The requested name is valid, but no data of the requested type was found` (WSANO_DATA) even after receiving an answer. A target with a default gateway needs no added route; the NRPT rule alone is enough. Without a gateway, any next hop works: the loopback interface, the local network (on-link), or a host that does not forward packets. While the route exists, direct outbound connections time out after about 21 seconds instead of failing immediately with "network unreachable", and none of these routes reaches outside.
+- **Default route**: Without an IPv4 default route, Windows `getaddrinfo` returns `The requested name is valid, but no data of the requested type was found` (WSANO_DATA) even after receiving an answer. A target with a default gateway needs no added route; the NRPT rule alone is enough. Without a gateway, any next hop works: the loopback interface, the local network (on-link), or a host that does not forward packets.
+- **While the added route exists**: Direct outbound connections time out after about 21 seconds instead of failing immediately with "network unreachable". None of these routes reaches outside, whatever the next hop.
 - **Answers**: A and AAAA are answered, with a CNAME when the canonical name differs from the query name (TTL is 30 seconds). Other types (HTTPS, SVCB, PTR, MX, and so on) get an empty answer (NODATA). NXDOMAIN is returned only for names without addresses in any family, so the OS does not cache an IPv6-only name as missing.
 - **Listening**: Only loopback addresses are accepted. If another session uses the same address, startup stops with a bind error. The server listens only while connected, closes on disconnect, and is reported in `sys_get_info` as `remote_dns_listen`.
 - **Access control**: Unlike the private Linux socket, every user and service on the target can query it. The NRPT rule also applies to the whole machine.
 - **Lookups by OS services**: While the NRPT rule exists, name lookups by OS services such as Windows Defender, Windows Update, and telemetry are relayed to the client too (for example `wdcp.microsoft.com`, `ctldl.windowsupdate.com`, and `self.events.data.microsoft.com`). Only name resolution is relayed and connections follow the target's network; when asking for approval, tell the user that the client network will see queries from the target OS.
 - **`nslookup`**: Does not use the NRPT rule and queries the network adapter's DNS server directly (without one, it queries `fec0:0:0:ffff::1` and fails). To check, specify the server (`nslookup <name> 127.0.0.1`) or use `Resolve-DnsName`.
-- **Names without a dot**: By default the Windows DNS client does not send single-label names without a dot to DNS, so a single-label name known only to the client does not resolve through OS name resolution (`ping`, etc.) or plain `Resolve-DnsName` even with the NRPT rule. `Resolve-DnsName -DnsOnly <name>` and `Resolve-DnsName <name>.` (with a trailing dot) are relayed and resolve (`ping` does not resolve even with a trailing dot). Names with a dot are relayed through OS name resolution too.
+- **Names without a dot**: Single-label names without a dot are not relayed through OS name resolution (`ping`, etc.) or plain `Resolve-DnsName`, even with the NRPT rule, because by default the Windows DNS client does not send them to DNS. A single-label name known only to the client resolves with `Resolve-DnsName -DnsOnly <name>` or `Resolve-DnsName <name>.` (with a trailing dot). `ping` does not resolve it even with a trailing dot. Names with a dot are relayed through OS name resolution too.
 - **A rule left after disconnect**: With nothing answering, lookups fail immediately without waiting. Remove it with step 3 of the manual procedure, start again with `--remote-dns-configure`, or restart.
 - **Environment variables**: `exec_run` and `job_start` environments are unchanged. Because the relay is configured OS-wide, descendants such as code-server's extension host use the same path.
 
@@ -300,7 +327,7 @@ backscratcher bridge --remote-dns --proxy \
   ssh -T target /path/to/backscratcher --mcp --remote-dns --permit-proxy
 ```
 
-Start code-server with `job_start` in this session. Existing processes keep their environment. No Python service, second MCP session, or remote port forward is required.
+To use code-server, start it with `job_start` in this session. Existing processes keep their environment. No Python service, second MCP session, or remote port forward is required.
 
 DNS queries are not filtered by HTTP proxy allow or deny rules; name scope is filtered separately with `--remote-dns-allow-host` and `--remote-dns-deny-host` (when both are empty, arbitrary client-side resolution is permitted). HTTP/HTTPS destinations remain restricted by proxy rules, so resolving a name does not bypass a `403` denial.
 
@@ -357,7 +384,18 @@ Check name resolution, environment inheritance, and HTTP proxy destination rules
 This tool is published only when `bridge` has `--remote-dns`. It returns the results of the lookups that arrived from the target, up to the latest 100.
 
 - **Inputs**: Like `forward_status`, `after_seq` and `max_events` (1–100, default `20`).
-- **Outputs**: `state` (`ready` or `disconnected`), `notice` (why the target runs without the adapter, or that remote-dns is not active; omitted otherwise), `allow_hosts` (`--remote-dns-allow-host` rules; omitted when every name is allowed), `deny_hosts` (`--remote-dns-deny-host` rules; omitted when unset), `active_connections` (open channel streams, including HTTP proxy and port forwarding), `next_seq`, `truncated`, and `events`.
+- **Outputs**: `next_seq`, `truncated`, and the fields in the following table.
+
+Table: dns_status output
+
+| Field | Content |
+| --- | --- |
+| `state` | `ready` or `disconnected` |
+| `notice` | Why the target runs without the adapter, or that remote-dns is not active; omitted otherwise |
+| `allow_hosts` | `--remote-dns-allow-host` rules; omitted when every name is allowed |
+| `deny_hosts` | `--remote-dns-deny-host` rules; omitted when unset |
+| `active_connections` | Open channel streams, including HTTP proxy and port forwarding |
+| `events` | Lookup events (below) |
 
 Each lookup produces one event with `seq`, `time`, `name`, `family` (`any`, `ipv4`, `ipv6`; omitted when a malformed request gave none), `result`, `reason`, `addresses` (count of resolved addresses, only for `resolved`), and `duration_ms`. The resolved addresses themselves are not recorded.
 
@@ -369,12 +407,24 @@ Table: dns_status result and reason
 | `not_found` | `name not found` | The name does not exist |
 | `failed` | `lookup timeout` | The 3-second limit passed |
 | `failed` | `lookup failed` | Any other failure |
-| `denied` | `connection limit reached` | The channel stream limit (64) refused the lookup |
+| `denied` | `connection limit reached` | `bridge` refused the lookup at the channel stream limit (64) |
 | `denied` | `denied by host rules` | Refused by `--remote-dns-allow-host` or `--remote-dns-deny-host`. No addresses are recorded. The reply to the caller is `ERR NONAME` |
 | `denied` | `invalid request` | A malformed lookup |
 
-- `dns_status` records results handled on the `bridge` side. A name resolved by the target's `--remote-dns-fallback` also appears as `not_found` when the connecting machine does not know it (a name refused by host rules is `denied`).
-- The target's audit log records every lookup the target received as `remote_dns_lookup` (including those that never reached `bridge` because of the channel stream limit), with fields `name`, `family`, `result`, and `reason`. Because the target sees only the relayed reply, `ERR NONAME` (missing name or host-rule refusal) is recorded as `not_found` and `name not found`, and timeouts or relay failures as `failed` and `lookup failed` (on `bridge`, `dns_status` records host-rule refusals as `denied` / `denied by host rules`, and timeouts as `failed` / `lookup timeout`).
+- `dns_status` records results handled on the `bridge` side. A name resolved by the target's `--remote-dns-fallback` also appears as `not_found` when the connecting machine does not know it.
+- The target's audit log records every lookup the target tried to relay as `remote_dns_lookup`, including those that never reached `bridge` because of the channel stream limit. The fields are `name`, `family`, `result`, and `reason`.
+- Because the target sees only the relayed reply, `result` and `reason` of the two records can differ for the same lookup, as in the following table.
+
+Table: How dns_status and remote_dns_lookup record the same event
+
+| Event | Recorded in `dns_status` | Recorded in `remote_dns_lookup` |
+| --- | --- | --- |
+| The connecting machine does not know the name (the reply is `ERR NONAME`) | `not_found`, `name not found` | `not_found`, `name not found` |
+| Refusal by host rules (the reply is `ERR NONAME`) | `denied`, `denied by host rules` | `not_found`, `name not found` |
+| Timeout | `failed`, `lookup timeout` | `failed`, `lookup failed` |
+| Relay failure in which the lookup does not reach `bridge` | Not recorded | `failed`, `lookup failed` |
+| Refusal by `bridge` at the channel stream limit | `denied`, `connection limit reached` | `denied`, `connection limit reached` |
+| Refusal by the target at the channel stream limit | Not recorded | `denied`, `connection limit reached` |
 
 Table: Diagnostic checks
 
@@ -384,7 +434,13 @@ Table: Diagnostic checks
 | HTTP `403`, `CONNECT tunnel failed, response 403` | A proxy destination denial, not a DNS failure. Check the reason with `proxy_status` |
 | Ambiguous messages such as `a transport-level failure (DNS, connection, or TLS handshake)` | Do not conclude DNS failure from the message alone; check the actual denial reason with `proxy_status` |
 | Whether a process loaded the adapter | Check the PID's environment and whether `/proc/<pid>/maps` contains `libbackscratcher_dns` |
-| Queries passing through the hook | Setting `BACKSCRATCHER_DNS_TRACE=1` at startup logs host names and address families to standard error. Queries falling back to the target's resolver log an extra line: `backscratcher-dns: fallback getaddrinfo <host> family=<n>`. In code-server patched-copy mode, `copilot-runtime` entries appear in code-server output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` (two lines per query including the agent-host copy). Entries carry no time, so correlate them by comparing output before and after an action |
+| Queries passing through the hook | Setting `BACKSCRATCHER_DNS_TRACE=1` at startup logs host names and address families to standard error (below) |
+
+Read the output of `BACKSCRATCHER_DNS_TRACE=1` as follows.
+
+- Queries falling back to the target's resolver log an extra line: `backscratcher-dns: fallback getaddrinfo <host> family=<n>`.
+- In code-server patched-copy mode, `copilot-runtime` entries appear in code-server output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>`. Including the agent-host copy, there are two lines per query.
+- Entries carry no time, so correlate them by comparing output before and after an action.
 
 Use the same allowed URL (for example `https://api.github.com/zen`) to separate HTTP `403` from resolution failures.
 
@@ -443,7 +499,7 @@ Table: Verified scope on Windows targets
 | Persistence of settings (after reboot, `Add-DnsClientNrptRule` remains while volatile key, volatile `DnsPolicyConfig`, and ActiveStore route disappear; DNS Client follows volatile rules immediately) | Verified | Same |
 | `--remote-dns-configure` (adding volatile rule and loopback default route, resolution across clients, removal on exit or client kill, cleanup at next start and reboot after target kill, cleanup of manual persistent rule, skipping route when one exists) | Verified | Same |
 | Manual procedure (adding and removing volatile rule, route, and created `DnsPolicyConfig` key) | Verified | Same |
-| Cleanup logic (removing dead-process rules, keeping live-process rules, ignoring other comments, removing empty volatile key, watcher removing only own session's rule), Job Object-detached child detecting parent exit, `remote-dns cleanup` arguments and non-Windows error | Verified | Automated tests (`internal/remotedns`, `internal/proc`, `cmd/backscratcher`). CI (GitHub Actions `windows-latest`; registry tests use test key under `HKCU`, real NRPT rule/route/cache flush replaced) |
+| Cleanup logic (removing dead-process rules, keeping live-process rules, ignoring other comments, removing empty volatile key, watcher removing only own session's rule), Job Object-detached child detecting parent exit, `remote-dns cleanup` arguments and the error on systems other than Windows and Linux | Verified | Automated tests (`internal/remotedns`, `internal/proc`, `cmd/backscratcher`). CI (GitHub Actions `windows-latest`; registry tests use test key under `HKCU`, real NRPT rule/route/cache flush replaced); the error on systems other than Windows and Linux on `macos-latest` and `macos-26-intel` |
 | Cleanup by watcher after forced exit and `remote-dns cleanup` with real NRPT rule and loopback default route; watcher leaving sshd's Job Object | Unverified | None |
 | Non-administrator connecting user (Users, Power Users): DNS server listens and `Resolve-DnsName`/`dns.resolve4` succeed; `--remote-dns-configure` and manual procedure refused without changing OS settings | Verified | Same (connecting user not in Administrators) |
 | Processes started from code-server integrated terminal (Node.js `dns.lookup` and .NET resolve through client with `--remote-dns-configure`) | Verified | Same (code-server 4.144.0, operated from a browser) |
@@ -457,16 +513,21 @@ Table: Verified scope on Windows targets
 ## Limitations
 
 - See [Windows targets](#windows-targets) for conditions and limits specific to Windows targets.
-- The adapter relays only `getaddrinfo` of Linux/glibc targets (the bridge supports backscratcher's supported operating systems). musl (such as Alpine), static binaries, setuid execution ignoring `LD_PRELOAD`, custom DNS implementations, Go programs built with `CGO_ENABLED=0`, Node.js `dns.resolve*`, `gethostbyname`, and reverse lookups are out of scope of the adapter, and no adapter for musl is built. All of these except reverse lookups can be relayed by the DNS server and `--remote-dns-configure` (root) ([Results by resolution path on Linux](#results-by-resolution-path-on-linux)). The DNS server relays only A and AAAA, so reverse lookups cannot be relayed.
+- The adapter relays only `getaddrinfo` of Linux/glibc targets (the bridge supports backscratcher's supported operating systems). musl (such as Alpine), static binaries, setuid execution ignoring `LD_PRELOAD`, custom DNS implementations, Go programs built with `CGO_ENABLED=0`, Node.js `dns.resolve*`, `gethostbyname`, and reverse lookups are out of scope of the adapter, and no adapter for musl is built.
+- Of the paths out of scope of the adapter, all except reverse lookups can be relayed by the DNS server and `--remote-dns-configure` (root) ([Results by resolution path on Linux](#results-by-resolution-path-on-linux)). The DNS server relays only A and AAAA, so reverse lookups cannot be relayed.
 - `--remote-dns-configure` (Linux) rewrites only the content of `/etc/resolv.conf` and does not modify `/etc/hosts`, `/etc/nsswitch.conf`, or `nscd`/`systemd-resolved` caches. Where a DHCP client, NetworkManager, `resolvconf`, or similar rewrites `/etc/resolv.conf`, the rewrite can be overwritten and is then not restored on exit.
 - `--remote-dns-configure` (Linux) does not create a missing `/etc/resolv.conf`; without it, startup stops with an error. Original lines other than `search`, `domain`, and `options` (such as `sortlist`) are not used while the file is rewritten.
-- On Linux, a change left by a forced exit remains until the next start or `remote-dns cleanup`; there is no watcher process. If the process ID has been reused by another process, the change is cleaned up unless the start time shows the same process.
+- With `--remote-dns-configure` (Linux), a forced exit leaves the change in place ([Rewriting `/etc/resolv.conf`](#rewriting-etcresolvconf---remote-dns-configure)). If the process ID has been reused by another process, the change is cleaned up unless the start time shows the same process.
 - Name resolution by browser Web extensions is out of scope because they do not run as processes on the target.
-- Name resolution that does not go through `getaddrinfo` (a program querying a DNS server directly) is out of scope for remote-dns. Whether Copilot SDK internal processing other than `web_fetch` and extension-host extension lookups fall into this category has not been checked.
-- `--remote-dns-allow-host` and `--remote-dns-deny-host` are empty by default and do not refuse loopback, private addresses, or closed-network names. The rules apply only to relayed lookups.
-- Numeric IPs, `localhost`, and `AI_NUMERICHOST` use target libc. Without `--remote-dns-fallback`, other target-specific hosts entries and names existing only in target internal DNS cannot be resolved.
-- Even with `--remote-dns-fallback`, the connecting machine's answer is used when its network has the same name. The target's resolver is asked only when the connecting machine answers `ERR NONAME` (names refused by host rules also get that answer, so they are resolved on the target). Timeouts and relay failures do not fall back.
+- Name resolution that does not go through `getaddrinfo` (a program querying a DNS server directly) is out of scope for the adapter. Whether Copilot SDK internal processing other than `web_fetch` and extension-host extension lookups fall into this category has not been checked.
+- By default no name or address is refused. The rules of `--remote-dns-allow-host` and `--remote-dns-deny-host` apply only to relayed lookups ([Allowing and refusing names to resolve](#allowing-and-refusing-names-to-resolve)).
+- Without `--remote-dns-fallback`, target-specific hosts entries and names existing only in target internal DNS cannot be resolved.
+- Even with `--remote-dns-fallback`, the connecting machine's answer is used when its network has the same name. For when the target's resolver is asked, see [Fallback to the target's resolver](#fallback-to-the-targets-resolver).
 - `--remote-dns-fallback` applies only to the adapter on Linux targets, not to Windows targets or DNS server queries on `--remote-dns-listen`.
 - The client uses Go's standard resolver, not every OS libc/NSS behavior. It supports IPv4/IPv6, canonical names, and service names, but is not a complete libc replacement.
-- The target serves up to 64 queries at once (adapter socket and DNS server combined). Excess queries are dropped (UDP) or have their connection closed (TCP and adapter socket). Refusals are recorded in the target audit log as `remote_dns_limit` (with `count`; the first at once, later ones once a minute and when the session ends). Out of 64 channel streams per session, 8 slots are reserved exclusively for `remote-dns`, keeping at least 8 concurrent slots even when all 56 non-DNS slots are saturated (and up to 64 total using idle shared slots). A query refused when all 64 streams are in use is logged on `bridge` standard error and appears in `dns_status` as a `denied` event with `connection limit reached`.
-- Each query is limited to about 3 seconds. Timeouts and unavailable relays fail closed rather than falling back to target DNS, with or without `--remote-dns-fallback`. There is no cache. The socket is available to the same user.
+- The target serves up to 64 queries at once (adapter socket and DNS server combined). Excess queries are dropped (UDP) or have their connection closed (TCP and adapter socket). Refusals are recorded in the target audit log as `remote_dns_limit` (with `count`; the first at once, later ones once a minute and when the session ends).
+- The channel has 64 streams per session, shared with the other features. Of these, 8 slots are reserved exclusively for `remote-dns`, keeping at least 8 concurrent slots even when all 56 non-DNS slots are saturated (and up to 64 total using idle shared slots).
+- When all 64 streams are in use, the target or `bridge` refuses the query. A refusal by `bridge` is logged on its standard error and appears in `dns_status` as a `denied` event with `connection limit reached`. A refusal by the target is recorded only in the target audit log ([dns_status (bridge)](#dns_status-bridge)).
+- Each query is limited to about 3 seconds. Timeouts and unavailable relays fail, with or without `--remote-dns-fallback`.
+- There is no cache.
+- The adapter socket is available to the same user.

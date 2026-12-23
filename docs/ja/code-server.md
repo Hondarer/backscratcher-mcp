@@ -3,14 +3,14 @@
 > [!NOTE]
 > この文書が正本です。英訳は [../en/code-server.md](../en/code-server.md) にあります。内容が一致しない場合は日本語版が優先されます。
 
-インターネットに接続できない閉鎖環境の接続先へ、`backscratcher` を通じて [code-server](https://github.com/coder/code-server) (ブラウザーで動作する VS Code) を導入・起動し、[ポート転送](port-forward.md) 経由で手元のブラウザーから開く手順を説明します。初回導入時には、既定の設定と拡張機能もあわせて適用します。
+インターネットに接続できない閉鎖環境の接続先へ、`backscratcher` を通じて [code-server](https://github.com/coder/code-server) (ブラウザーで動作する VS Code) を導入・起動し、[ポート転送](port-forward.md) 経由で接続元のブラウザーから開く手順を説明します。初回導入時には、既定の設定と拡張機能もあわせて適用します。
 
 一連の手順は `backscratcher-code-server` スキル (`.agents/skills/backscratcher-code-server/`) にまとめられており、エージェントが MCP ツールを使って自動実行します。  
 この文書では、事前の準備、導入される内容、および運用上の注意点を説明します。
 
 CLI 型 AI コーディング エージェントを接続先へ配置してターミナルから利用する構成と検証状況は、[隔離環境への CLI 型 AI コーディング エージェントの導入](coding-agents.md) を参照してください。
 
-手元のデスクトップ版 VS Code (Remote - SSH 拡張機能) と手元の GitHub サインインをそのまま使いたい場合 (Linux 接続先で `/usr/sbin/sshd` が利用可能な場合) は、[VS Code Remote - SSH での接続先の利用](vscode-remote-ssh.md) を参照してください。  
+デスクトップ版 VS Code (Remote - SSH 拡張機能) と、その GitHub サインインをそのまま使いたい場合 (Linux 接続先で `/usr/sbin/sshd` が利用可能な場合) は、[VS Code Remote - SSH での接続先の利用](vscode-remote-ssh.md) を参照してください。  
 ブラウザーだけで完結させたい場合、Windows 接続先や `sshd` のないコンテナーを使う場合、MCP 切断時の自動停止や [`remote-dns`](remote-dns.md) が必要な場合は、本書の code-server を使用します。
 
 ## 概要
@@ -18,22 +18,22 @@ CLI 型 AI コーディング エージェントを接続先へ配置してタ�
 ```mermaid
 sequenceDiagram
     participant U as 利用者 (ブラウザー)
-    participant A as エージェント (クライアント)
+    participant A as エージェント (接続元)
     participant T as 接続先 (backscratcher)
     A->>A: download (配布アーカイブと既定拡張機能の取得・SHA-256 照合)
     A->>T: transfer_push (スクリプト、既定設定、アーカイブ、拡張機能)
     A->>T: exec_run: install (初回は既定設定と拡張機能も導入)
-    A->>A: transfer_pull (設定ファイルをクライアントへ取得)
+    A->>A: transfer_pull (設定ファイルを接続元へ取得)
     A->>T: job_start: start (127.0.0.1:8000〜8079 の空きポートで起動)
     A->>T: forward_open (ローカル転送)
     A->>U: URL と設定ファイルのパスを案内
-    U->>T: http://127.0.0.1:<クライアントのポート>/ (ローカル転送経由)
+    U->>T: http://127.0.0.1:<接続元のポート>/ (ローカル転送経由)
 ```
 
 Figure: code-server の導入と起動の流れ
 
-- 接続先はインターネットへ接続しません。配布アーカイブと拡張機能はクライアント側で取得し、SHA-256 ハッシュを照合したうえで接続先へ転送します。接続先でも展開・導入前に同じ SHA-256 ハッシュを再照合します。
-- code-server は接続先の `127.0.0.1` のポート 8000〜8079 のうち、最初に空いているポートのみで待ち受け、ローカル転送を介してクライアントから接続します ([待ち受けポート](#待ち受けポート))。クライアント側の待ち受けポートは自動で割り当てられます。
+- 接続先はインターネットへ接続しません。配布アーカイブと拡張機能は接続元で取得し、SHA-256 ハッシュを照合したうえで接続先へ転送します。接続先でも展開・導入前に同じ SHA-256 ハッシュを再照合します。
+- code-server は接続先の `127.0.0.1` のポート 8000〜8079 のうち、最初に空いているポートのみで待ち受け、ローカル転送を介して接続元から接続します ([待ち受けポート](#待ち受けポート))。接続元の待ち受けポートは自動で割り当てられます。
 - code-server とポート転送は、MCP セッションの終了とともに停止します ([接続中だけ動作する](user-guide.md#接続中だけ動作する))。
 
 ## 対象環境
@@ -42,9 +42,9 @@ Figure: code-server の導入と起動の流れ
 Windows arm64 は対象外です (code-server の公式リリースに配布バイナリが存在しないため)。  
 対象とする code-server のバージョンは 4.144.0 (VS Code 1.144.0 相当) です。
 
-- **Linux の接続先**: `bash`、`tar`、`gzip`、`sha256sum`、`od` が必要です (`python3` や `curl` は不要です)。code-server 同梱の Node.js は glibc を必要とするため、Alpine Linux など musl ベースの環境では動作しません。`install` スクリプトは、glibc が存在しない場合や `HOME` に書き込めない場合、アーカイブを展開する前にエラーで停止します。
+- **Linux の接続先**: `bash`、`tar`、`gzip`、`sha256sum`、`od`、`uname`、`tr`、`df`、`tail`、`cut` が必要です (`python3` や `curl` は不要です)。code-server 同梱の Node.js は glibc を必要とするため、Alpine Linux など musl ベースの環境では動作しません。`install` スクリプトは、glibc が存在しない場合や `HOME` に書き込めない場合、アーカイブを展開する前にエラーで停止します。
 - **Windows の接続先**: Windows PowerShell 5.1 または PowerShell 7 と、OS 標準の `tar.exe` を使用します。
-- **クライアント**: Linux、macOS、Windows に対応します。Linux と macOS のクライアントでは取得処理に `curl` と `python3` を使用します。
+- **接続元**: Linux、macOS、Windows に対応します。Linux と macOS の接続元では取得処理に `curl` と `python3` を使用します。
 - **コンテナー**: `podman exec -i` 等で接続した稼働中の Linux コンテナー内にも導入できます。コンテナー固有の条件は [コンテナーへの接続](container.md) を参照してください。
 
 ## 事前の準備 (登録コマンド)
@@ -75,9 +75,18 @@ backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
 
 - ポート 8000〜8079 がすべて使用中の場合は、`no free port in 8000-8079 on 127.0.0.1` を出力して終了します。
 - 環境変数 `CODE_SERVER_PORT` を指定すると、そのポートのみを使用します (使用中の場合はエラーで終了します)。
-- Windows の接続先では、開くフォルダーを URL で指定します。`start.ps1` が出力する `workspace URL path: /?folder=%2FC%3A%2FUsers%2Falice` の形のパスを、クライアントの URL (`http://127.0.0.1:<クライアントのポート>`) に続けて開きます。code-server の Windows 版は、起動時に渡したフォルダーを `?folder=C:\Users\alice` の形にして転送するため、ブラウザーがフォルダーを開けません (`filesystem プロバイダーを解決できません`)。そのため `start.ps1` はフォルダーを code-server に渡さず、ルートの URL は空のウィンドウを開きます。UNC パスのフォルダーには対応しません。
 - 空き確認から待ち受け開始までの間に別プロセスが同じポートを取得した場合、code-server は `EADDRINUSE` で終了し、エージェントが `start` を再実行します。
 - `bridge` の許可規則が `127.0.0.1:8000` のみになっており、ポート 8000 が使用中だった場合は、別ポートで起動した code-server への転送が拒否されます。その場合、エージェントは code-server を停止し、許可規則を `'127.0.0.1:80[0-7]?'` に変更して再接続するよう案内します。
+
+### Windows の接続先でフォルダーを開く
+
+Windows の接続先では、開くフォルダーを URL で指定します。  
+`start.ps1` が出力する `workspace URL path: /?folder=%2FC%3A%2FUsers%2Falice` の形のパスを、接続元の URL (`http://127.0.0.1:<接続元のポート>`) に続けて開いてください。
+
+code-server の Windows 版は、起動時に渡したフォルダーを `?folder=C:\Users\alice` の形にして転送するため、ブラウザーがフォルダーを開けません (`filesystem プロバイダーを解決できません`)。  
+そのため `start.ps1` はフォルダーを code-server に渡さず、ルートの URL は空のウィンドウを開きます。
+
+UNC パスのフォルダーには対応しません。
 
 ## 同じ接続先ユーザーへの複数の MCP 接続
 
@@ -115,10 +124,10 @@ code-server はパスワード認証を有効にして起動します。
 パスワードは初回導入時に接続先でランダム生成 (48 桁の 16 進文字列) され、設定ファイル `config.yaml` に保存されます。
 
 - パスワードはツール結果に出力されないため、エージェントとの会話履歴には残りません。
-- エージェントは `transfer_pull` で設定ファイルをクライアントの `~/.config/backscratcher-code-server/<接続先名>/config.yaml` (Windows クライアントでは `%USERPROFILE%\.config\backscratcher-code-server\<接続先名>\config.yaml`) へコピーし、そのファイル パスのみを利用者へ案内します。ファイル内の `password:` 行に記載された値がログイン パスワードです。
+- エージェントは `transfer_pull` で設定ファイルを接続元の `~/.config/backscratcher-code-server/<接続先名>/config.yaml` (Windows の接続元では `%USERPROFILE%\.config\backscratcher-code-server\<接続先名>\config.yaml`) へコピーし、そのファイル パスのみを利用者へ案内します。ファイル内の `password:` 行に記載された値がログイン パスワードです。
 - `<接続先名>` は、利用者が接続先を呼ぶ名前です。エージェントに登録した MCP サーバーの名前 (例: `backscratcher-target`)、`backscratcher session` で使う場合 ([MCP を登録できないエージェントからの CLI での利用](cli-without-mcp.md)) はセッションの名前 (例: `default`) を使います。その名前で接続先を区別できない場合 (複数の接続先に同じ名前を使っている場合など) は、エージェントが利用者と短い名前を決めます。
 - 接続先の設定ファイルは、所有者のみが読み取れる権限で作成されます。
-- ブラウザーのログイン セッションはクライアント側のポート番号ごとに保持されます。転送を開き直してポート番号が変わった場合は、再度ログインしてください。
+- ブラウザーのログイン セッションは接続元のポート番号ごとに保持されます。転送を開き直してポート番号が変わった場合は、再度ログインしてください。
 
 ## 既定の設定と拡張機能
 
@@ -140,7 +149,7 @@ Table: 同梱されている設定
 | 設定項目 | 前提条件 |
 | --- | --- |
 | カラー テーマ `Visual Studio Dark - C++` | 拡張機能 `ms-vscode.cpptools-themes` (既定の拡張機能に含まれる) |
-| フォント `UDEV Gothic HSRFJPDOCEM` (15px) | クライアントのブラウザー環境で該当フォントが利用可能であること |
+| フォント `UDEV Gothic HSRFJPDOCEM` (15px) | 接続元のブラウザー環境で該当フォントが利用可能であること |
 | PlantUML JAR のパス (`plantuml.jar`、`markdown-preview-enhanced.plantumlJarPath`) | 接続先に該当 JAR ファイルが配置されていること |
 | ワークスペース信頼確認の無効化、Git 自動フェッチ、空白文字の表示、差分での行末空白比較 | なし |
 
@@ -149,7 +158,7 @@ Table: 同梱されている設定
 既定の表示言語は英語です。  
 日本語などで使う場合は、`install` に `--locale <言語>` (Windows では `-Locale <言語>`) を指定します (例: `install.sh --locale ja`)。  
 指定した言語は `User/argv.json` の `locale` に書き込まれ、初回の起動からその言語で表示されます。  
-翻訳は導入済みの Language Pack から接続先で生成するため、接続先とクライアントのどちらにもネットワーク接続は必要ありません。
+翻訳は導入済みの Language Pack から接続先で生成するため、接続先と接続元のどちらにもネットワーク接続は必要ありません。
 
 Table: 表示言語の指定
 
@@ -167,7 +176,7 @@ Table: 表示言語の指定
 ### 拡張機能の取得
 
 `extensions.txt` には 1 行に 1 件ずつ `publisher.name` または `publisher.name@version` を記述します (`#` 以降はコメント)。  
-クライアント側の `download` スクリプトが、接続先のアーキテクチャーごとに Open VSX から拡張機能を取得します。
+接続元の `download` スクリプトが、接続先のアーキテクチャーごとに Open VSX から拡張機能を取得します。
 
 1. 接続先プラットフォーム (`linux-x64`、`linux-arm64`、`win32-x64`) 向けのパッケージを探し、なければ全プラットフォーム共通 (`universal`) のパッケージを選択します。
 2. プレリリース版を除外し、`@version` 指定があればそのバージョンを、なければ VS Code 1.144.0 に対応する最新バージョンを選択します。
@@ -191,9 +200,11 @@ Table: 表示言語の指定
 閉鎖環境の code-server は、そのままでは拡張機能マーケットプレース (Open VSX) へ接続できません。  
 追加の拡張機能を導入する場合は、次のいずれかの方法を使用します。
 
-- **`.vsix` ファイルの転送**: クライアント側に用意した `.vsix` ファイルをエージェントが接続先へ転送し、`install --extension <ファイル>` で導入します。
+- **`.vsix` ファイルの転送**: 接続元に用意した `.vsix` ファイルをエージェントが接続先へ転送し、`install --extension <ファイル>` で導入します。
 - **[クライアント経由 HTTP プロキシ](client-proxy.md) の利用**: 接続先の `--permit-proxy` と `bridge` の `--proxy` を有効にし、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` を指定します (カンマ区切りで 1 つの `--proxy-allow-host` にまとめることもできます)。code-server は `HTTPS_PROXY` 経由でマーケットプレースに接続するため、`install --extension <ID>` でもブラウザー上の拡張機能ビューからでも導入できます。
-- **接続先自身への通信**: `HTTPS_PROXY` または `HTTP_PROXY` が設定されている場合、`start` は `NO_PROXY` に `127.0.0.1`、`localhost`、`::1` を加えて code-server を起動します。ターミナルと拡張機能から接続先の自身 (`127.0.0.1`、`localhost`) への要求はプロキシを通りません。
+
+`HTTPS_PROXY` または `HTTP_PROXY` が設定されている場合、`start` は `NO_PROXY` に `127.0.0.1`、`localhost`、`::1` を加えて code-server を起動します。  
+このため、ターミナルと拡張機能から接続先自身 (`127.0.0.1`、`localhost`) への要求はプロキシを通りません。
 
 ブラウザーの拡張機能ビューを使用する場合、操作によって通信元が異なります。
 
@@ -201,17 +212,24 @@ Table: 拡張機能ビューの通信経路
 
 | 操作 | 通信元 | 必要な接続経路 |
 | --- | --- | --- |
-| 検索、詳細の表示 | クライアントのブラウザー | ブラウザーから `open-vsx.org` および `openvsx.eclipsecontent.org` へ直接接続できること (`bridge` のプロキシは経由しません) |
+| 検索、詳細の表示 | 接続元のブラウザー | ブラウザーから `open-vsx.org` および `openvsx.eclipsecontent.org` へ直接接続できること (`bridge` のプロキシは経由しません) |
 | インストール | 接続先の code-server | 上記 2 件の `--proxy-allow-host` による接続先中継プロキシ |
 
 - 特定の発行元の拡張機能を初めてインストールする際は、発行元を信頼するかどうかの確認ダイアログが表示されます。
 - `bridge` の `proxy_status` に拒否された宛先として `mobile.events.data.microsoft.com` (テレメトリ通信) が記録されることがありますが、拡張機能の検索・インストールには影響しません。
 
+## 拡張ホストとエージェント ホストでの接続元の名前解決
+
+Linux の接続先の拡張ホストとエージェント ホストでも接続元の名前解決を使う場合は、[remote-dns の専用コピー モード](remote-dns.md#code-server-の拡張エージェント-ホストへの適用) を参照してください。このモードは、明示的に選択した場合だけ使われます。
+
+このモードでは、`start.sh` が、対応する配布物の専用コピー (`code-server-<バージョン>-remote-dns-v1`) を作り、専用コピーにだけパッチを適用します。パッチは、拡張ホストなどの子プロセスを起動する直前に、セッションの DNS アダプターを設定し直す処理を加えます。  
+通常の起動では、元の配布物を使用します。
+
 ## 停止とアンインストール
 
 - **停止**: エージェントが `forward_close` と `job_stop` を実行します (MCP セッションの終了時にも自動停止します)。
 - **アンインストール**: `job_stop` の後に `uninstall` スクリプトを実行します。既定では code-server 本体のみを削除し、設定ファイル、ユーザー データ、拡張機能、転送済みキットは残します。`--purge` (Windows では `-Purge`) を指定すると、これらもすべて削除します。Linux では、`start.sh` が作ることがあるセッション用のソケット (`$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`、または `/tmp/backscratcher-code-server-<uid>/` のフォルダー) も削除します。
-- **クライアント側のファイル**: `uninstall` は、クライアントのファイルを削除しません。パスワードを含む `~/.config/backscratcher-code-server/<接続先名>/config.yaml` と、`download` が取得した `packages/` のアーカイブと拡張機能は、不要になった時点でユーザーが削除します (エージェントは、削除の前にユーザーに確認します)。
+- **接続元のファイル**: `uninstall` は、接続元のファイルを削除しません。パスワードを含む `~/.config/backscratcher-code-server/<接続先名>/config.yaml` と、`download` が取得した `packages/` のアーカイブと拡張機能は、不要になった時点で利用者が削除してください (エージェントは、削除の前に利用者に確認します)。
 
 接続先でのファイル配置先は次のとおりです。  
 [code-server-launcher](https://github.com/Hondarer/code-server-launcher) とは別名 (`backscratcher-code-server`) のディレクトリを使用するため、同一接続先に launcher 版の code-server が導入されていても互いに影響しません。
@@ -254,13 +272,18 @@ Table: 接続先のディスク使用量 (概算値)
 
 ## 版の更新
 
-`version.env` の版を上げると、接続先には古い導入 (約 700 MiB)、`-remote-dns-v1` の複製、古い配布アーカイブが新しい版の隣に残り、`install` はさらに 768 MiB の空きを要求します。  
+`version.env` の版を上げると、接続先には新しい版の隣に次のものが残り、`install` はさらに 768 MiB の空きを要求します。
+
+- 古い版の本体 (約 700 MiB)
+- 古い版の本体の複製 (`-remote-dns-v1`)。[接続元の名前解決](#拡張ホストとエージェント-ホストでの接続元の名前解決) のために `start.sh` が作った場合に残ります。
+- 古い版の配布アーカイブ。転送した後に、その版の `install` が成功していない場合に残ります。
+
 更新の手順は次のとおりです。
 
 1. 新しい版で、`download`、キットの転送、`install` を実行します (code-server が動作中の場合は `job_stop` で停止してから実行します)。
 2. 新しい版を起動し、フォワード越しのログイン画面と、使用する拡張機能の動作を確かめます。
-3. 動作を確かめてから、`install.sh --prune` (Windows では `install.ps1 -Prune`) を実行します。導入した版 (と、その版の `-remote-dns-v1` の複製) 以外の `code-server-*` の導入と、ほかの版の配布アーカイブを削除します。設定、ユーザー データ、拡張機能は残ります。`--prune` は、code-server の動作中は実行を拒否します。元の版へ戻す可能性がある間は、`--prune` を付けずに `install` を実行します。
-4. クライアントの `packages/` から、古い版のアーカイブを削除します。
+3. 動作を確かめてから、`install.sh --prune` (Windows では `install.ps1 -Prune`) を実行します。導入した版 (と、その版の `-remote-dns-v1` の複製) 以外の `code-server-*` の本体と、ほかの版の配布アーカイブを削除します。設定、ユーザー データ、拡張機能は残ります。`--prune` は、code-server の動作中は実行を拒否します。元の版へ戻す可能性がある間は、`--prune` を付けずに `install` を実行します。
+4. 接続元の `packages/` から、古い版のアーカイブを削除します。
 
 ## 転送サイズと所要時間の目安
 
@@ -284,8 +307,14 @@ Table: 転送サイズと所要時間 (測定値)
 
 ## セキュリティ上の注意
 
-- code-server の内蔵ターミナルやファイル操作は `backscratcher` を経由しないため、`backscratcher` のポリシー制限 (`--allow-command`、`--allow-path`、`--deny-command` など)、伏せ字 (`--redact`)、確認 (`--confirm`) のいずれも働かず、`backscratcher` の操作ログにも記録されません (接続先の操作ログに記録されるのはポート転送の接続 `forward_connect` のみです)。接続先に制限 (`sys_get_info` の `restrictions`。伏せ字と確認を含む) が設定されている場合、エージェントは項目の種類によらずこの点を説明し、利用者の明示的な承認を得てから処理を進めます。接続先の管理者は `--permit-forward-local` の許可有無によってこの経路を制御できます。
-- クライアント側の待ち受けポートには接続認証がないため、クライアント マシン上の他ユーザーからも接続可能です。code-server のパスワード認証は無効化しないでください。
+- code-server の内蔵ターミナルやファイル操作は `backscratcher` を経由しません。そのため、`backscratcher` の次の制限と記録は、いずれも適用されません。
+    - ポリシー制限 (`--allow-command`、`--allow-path`、`--deny-command` など)
+    - 伏せ字 (`--redact`)
+    - 確認 (`--confirm`)
+    - 操作ログへの記録 (接続先の操作ログに記録されるのは、ポート転送の接続 `forward_connect` のみです)
+- 接続先に制限 (`sys_get_info` の `restrictions`。伏せ字と確認を含む) が設定されている場合、エージェントは項目の種類によらず、制限と記録が適用されないことを説明し、利用者の明示的な承認を得てから処理を進めます。
+- 接続先の管理者は `--permit-forward-local` の許可有無によって、code-server へのポート転送の経路を制御できます。
+- 接続元の待ち受けポートには接続認証がないため、接続元のマシン上の他ユーザーからも接続可能です。code-server のパスワード認証は無効化しないでください。
 - code-server は接続先の `127.0.0.1` のみで待ち受けるため、接続先の外部ネットワークからは直接アクセスできません。
 
 ## 保守
@@ -293,9 +322,6 @@ Table: 転送サイズと所要時間 (測定値)
 スキルのスクリプト群は [code-server-launcher](https://github.com/Hondarer/code-server-launcher) の `download`、`install`、`start`、`uninstall` をベースに `backscratcher` 向けの拡張を加えたものです。  
 既定の設定と拡張機能リストは `code-server-container` の既定値と共通です。  
 バージョンの更新手順は [開発ガイド](development.md#code-server-導入スキルの保守) を参照してください。
-
-拡張ホスト・エージェント ホストでも接続元の名前解決を使う場合は、[remote-dns の明示選択モード](remote-dns.md) を参照してください。  
-対応する配布物の専用コピーへ限定パッチを適用し、通常起動には元の配布物を使用します。
 
 ## 検証済みの範囲
 
@@ -305,7 +331,7 @@ Table: 検証済みの範囲
 | --- | --- | --- |
 | Linux x86_64 接続先での導入・起動・ポート転送・ブラウザー操作 | 検証済 | Linux x86_64 実機および Podman コンテナー (Oracle Linux 9・10.2、`debian:stable-slim`)、code-server 4.144.0 |
 | スキルのスクリプトの自動テスト (`tests/extensions.test.sh`、`tests/install-prune.test.sh`) | 検証済 | CI の Oracle Linux 8、9、10 のコンテナー (amd64 の `ubuntu-latest`、arm64 の `ubuntu-24.04-arm`) |
-| Linux arm64 (aarch64) 配布物の取得・照合・選択 | 検証済 | クライアント側での取得・照合・選択 |
+| Linux arm64 (aarch64) 配布物の取得・照合・選択 | 検証済 | 接続元での取得・照合・選択 |
 | Linux arm64 (aarch64) 接続先での実機動作 (表示言語を含む) | 未検証 | なし |
 | Windows amd64 接続先での導入・起動・ポート転送・ブラウザー操作 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン、Windows PowerShell 5.1、code-server 4.144.0 |
 | 同じ接続先ユーザーへの複数の MCP 接続 (ポート 8000・8001 での同時起動、片方の `job_stop` 後の継続応答、終了後に `node.exe` が残らないこと) | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の仮想マシン |
@@ -314,7 +340,7 @@ Table: 検証済みの範囲
 | 表示言語 (Windows: `install.ps1 -Locale` による登録・書き込み・`-Locale fr` エラー停止、ブラウザーの日本語表示、`workspace URL path`、統合ターミナルの PowerShell 5.1 日本語入出力、日英切り替え) | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン (インターネットへの経路なし)、Windows PowerShell 5.1、code-server 4.144.0、ホストの Chrome からローカル転送経由で操作 (管理者・Users・Power Users の 3 通り。日英切り替えは管理者で確認) |
 | 管理者でない接続ユーザー (Users、Power Users) の Windows 接続先での `install.ps1 -Locale` (`ja`・`fr`)、`start.ps1` と `/login`、実行中の `uninstall.ps1` 拒否、`job_stop` | 検証済 | 同上 (接続ユーザーを Administrators から外した状態) |
 | クライアント経由 HTTP プロキシでの追加拡張機能導入 (`install --extension <ID>` およびブラウザーの拡張機能ビュー) | 検証済 | Linux x86_64 環境、code-server 4.144.0 |
-| Windows Server 接続先、macOS クライアント | 未検証 | なし |
+| Windows Server 接続先、macOS の接続元 | 未検証 | なし |
 
 ## 制限
 
