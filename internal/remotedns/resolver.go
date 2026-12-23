@@ -108,7 +108,8 @@ func RegisterGatewayRules(opt *channel.Options, allow, deny policy.HostRules) *G
 func (g *Gateway) register(opt *channel.Options) {
 	opt.Enable(channel.RemoteDNS)
 	opt.OnAttach(g.peer.Attach)
-	// A lookup refused at the stream limit, on either side, is logged and recorded.
+	// A lookup refused at the stream limit of the bridge is logged and recorded. The target does not
+	// report the lookups it refuses at its own limit; they are only in its audit log.
 	opt.OnReport(g.report)
 	opt.Handle(channel.KindDNS, g.handle)
 }
