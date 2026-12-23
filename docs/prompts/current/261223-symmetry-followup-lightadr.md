@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-23 21:06:29 JST
+最終更新日時: 2026-12-23 21:29:28 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261223-symmetry-followup-overview.md`、`261223-symmetry-followup-discussion.md` (削除あり)
@@ -123,7 +123,7 @@ Table: LADR-003 の経緯
 
 ### 決定
 
-表記、キャプション、文章規範のすべてを従う規則として、`AGENTS.md` に書きます。食い違うときは、この repo の規則を優先します。既存の文書が文章規範に沿っているかどうかは、残課題 ([BL-001](261223-symmetry-followup-backlog.md#bl-001-既存の文書と文章規範の照合)) とし、調査だけを第 2 ゲートの承認の前に行います。
+表記、キャプション、文章規範のすべてを従う規則として、`AGENTS.md` に書きます。食い違うときは、この repo の規則を優先します。既存の文書を規範と照合した調査 (`BL-001`) は、最初の最終仕様の承認の前に行いました。結果は [261223-symmetry-followup-validation.md](261223-symmetry-followup-validation.md) にあります。見つかった文章の指摘の扱いは [LADR-009](#ladr-009-文章の指摘の扱い) で決めます。
 
 ### 経緯
 
