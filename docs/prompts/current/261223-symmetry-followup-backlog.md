@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-23 21:29:28 JST
+最終更新日時: 2026-12-23 21:49:11 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261223-symmetry-followup-overview.md`、`261223-symmetry-followup-design.md`、`261223-symmetry-followup-discussion.md`、`261223-symmetry-followup-lightadr.md` (削除あり)
@@ -17,7 +17,7 @@
 作成日: 2026-12-23  
 整理状態: 整理済み
 
-`BL-001`〜`BL-003` はこの案件で解決したため、一覧から除きました。
+`BL-001`〜`BL-003` と `BL-008` は、この案件で解決したため一覧にありません。
 
 ## 残課題一覧
 

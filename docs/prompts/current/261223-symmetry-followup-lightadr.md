@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-23 21:29:28 JST
+最終更新日時: 2026-12-23 21:49:11 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261223-symmetry-followup-overview.md`、`261223-symmetry-followup-discussion.md` (削除あり)
@@ -290,3 +290,30 @@ Table: LADR-010 の経緯
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-23 21:04 | [Q-007](261223-symmetry-followup-discussion.md#q-007-エージェントを動かすマシンの呼び方) | C: 「接続元」にそろえる | なし | 新規に決定 |
+
+## LADR-011 Windows でのパスワード入力の中断の扱い
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-23
+
+### 背景と課題
+
+検証で使った PC では、`internal/term` の `TestPromptPasswordInterruptedOnConPTY` が変更前の `main` でも失敗していました。原因を調べずに案件を終えるか、この案件で調べて直すかを決める必要がありました。
+
+### 得られた事実
+
+- 原因はテストではなく `internal/term/prompt_windows.go` にあります。入力の読み取りの終了を受け取るとすぐに戻るため、0.5〜1.1 ミリ秒後に届く Ctrl+C のイベントでプロセスが強制終了されます。
+- 修正前のコードでは、テストは 15 回すべて失敗しました。イベントを最長 1 秒待つ変更では、200 回すべて成功しました (Windows 11)。
+- 実際の `backscratcher ssh-pass set` を疑似コンソールで中断すると、修正前は 80 回中 16 回が強制終了されました。修正後は 80 回すべてが終了コード 5 で終わりました。
+
+### 決定
+
+原因を調べ、この案件で直します (`BL-008`)。
+
+### 経緯
+
+Table: LADR-011 の経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-23 21:36 | 対話での指示 | TestPromptPasswordInterruptedOnConPTY の原因を調査して直すべき | なし | 新規に決定 |
