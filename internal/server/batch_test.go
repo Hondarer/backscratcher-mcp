@@ -227,6 +227,11 @@ func TestBatchCallTriage(t *testing.T) {
 			t.Errorf("disk_list should fail on %s: %+v", runtime.GOOS, out.Results[1])
 		}
 	}
+	// The severity names of log_query differ between Windows and Linux. A Linux target may have no
+	// journalctl, so only Windows, which always has the event log, must return entries here.
+	if runtime.GOOS == "windows" && out.Results[4].Result == nil {
+		t.Errorf("log_query should work on windows: %+v", out.Results[4])
+	}
 }
 
 func ctxTimeout(t *testing.T, d time.Duration) (ctx context.Context, cancel context.CancelFunc) {

@@ -80,7 +80,7 @@
 
 - Failures, or unknown, disabled, non-read-only, `--confirm`, or nested `batch_call` entries, return an `error` without stopping the other calls. Every call is checked, redacted, and audited individually.
 - Four calls run concurrently, dividing the output limit evenly (at least 4 KiB each). Each tool truncates its own result; re-call that tool alone with `offset` to read more.
-- `preset: "triage"` (without `calls`) runs `sys_get_info` (`sample_ms: 1000`), `disk_list`, `proc_list` (`sort: cpu_percent`, `sample_ms: 1000`, `max_processes: 15`), `net_list_listeners`, and `log_query` (`since: 1h`, `priority: err`, `max_entries: 50`). Tools unsupported on the OS return an `error`.
+- `preset: "triage"` (without `calls`) runs `sys_get_info` (`sample_ms: 1000`), `disk_list`, `proc_list` (`sort: cpu_percent`, `sample_ms: 1000`, `max_processes: 15`), `net_list_listeners`, and `log_query` (`since: 1h`, `priority: err` (`error` on Windows), `max_entries: 50`). Tools unsupported on the OS return an `error`.
 
 ```json
 {"preset": "triage"}
