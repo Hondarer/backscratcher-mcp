@@ -8,7 +8,7 @@
 
 ## 目次
 
-- [手元との転送 (bridge)](#手元との転送-bridge)
+- [接続元との転送 (bridge)](#接続元との転送-bridge)
 - [SSH 経路プロキシ (connect)](#ssh-経路プロキシ-connect)
 - [シェルからの利用 (session、call、tools)](#シェルからの利用-sessioncalltools)
 - [接続先のプロファイル (profile)](#接続先のプロファイル-profile)
@@ -16,7 +16,7 @@
 - [検証済みの範囲](#検証済みの範囲)
 - [制限](#制限)
 
-## 手元との転送 (bridge)
+## 接続元との転送 (bridge)
 
 `backscratcher bridge` はクライアント側で動作する中継サブコマンドです。エージェントに対して MCP サーバーとして振る舞い、子プロセスとして起動した接続先の `backscratcher` と中継しつつ、ローカル・接続先間のファイル転送ツールを追加します。
 
@@ -77,7 +77,7 @@ Table: bridge のオプション
 | `--forward-local-deny-private` | なし | ローカル転送と SOCKS5 の宛先のうち、ループバック、リンク ローカル、プライベート、未指定のアドレスを拒否する。接続先が解決したアドレスも含め、接続先の発信時に強制する |
 | `--reconnect` | なし | 接続の確立の後に接続先との接続が切れたとき (`COMMAND` の終了、チャネルの切断、キープ アライブの時間切れ)、`COMMAND` を起動し直して状態を戻す ([再接続](#再接続---reconnect))。指定しない場合は、切断で終了コード 4 で終わる |
 | `--reconnect-timeout` | 時間 (既定 `5m`) | 最初の切断からこの時間が過ぎても再接続できなければ、終了コード 4 で終わる。正の値のみ。`--reconnect` が必要 |
-| `--log-file` | パス | [手元の監査ログ](#手元の監査ログ) の基準パス。既定は Linux `~/.local/state/backscratcher/bridge-audit.log` (`XDG_STATE_HOME` があればその下)、macOS `~/Library/Logs/backscratcher/bridge-audit.log`、Windows `%LOCALAPPDATA%\backscratcher\bridge-audit.log` |
+| `--log-file` | パス | [接続元の監査ログ](#接続元の監査ログ) の基準パス。既定は Linux `~/.local/state/backscratcher/bridge-audit.log` (`XDG_STATE_HOME` があればその下)、macOS `~/Library/Logs/backscratcher/bridge-audit.log`、Windows `%LOCALAPPDATA%\backscratcher\bridge-audit.log` |
 | `--log-max-bytes` | バイト数 (既定 `52428800`) | 手元の監査ログの 1 日分のファイルが切り替わる大きさ。`0` は上限なし。意味は接続先の `--log-max-bytes` と同じ |
 | `--no-log` | なし | 手元の監査ログを記録しない |
 
@@ -206,7 +206,7 @@ Table: transfer_push と transfer_pull の出力
 
 接続先が返すファイル、ディレクトリ、リンクの配置先は手元で検査します。絶対パスや `..` で転送先の外に出るパスは `error` とし、作成しません。配置先ごとに `--transfer-allow-path` の書き込み許可も検査し、既存のリンクをたどって許可範囲の外に出る場合も `error` とします。ファイルを置き換える場合と、リンクを作る、または置き換える場合の検査は、配置先の項目そのもの (リンクを置くディレクトリの解決したパスと名前) で行い、置き換えるリンクのリンク先は見ません。許可の外に置かれたリンクは、許可の内を指していても変えられず、許可の内に置かれ許可の外を指すリンクは、リンクだけを置き換えます。
 
-### 手元の監査ログ
+### 接続元の監査ログ
 
 `bridge` と `session` (前面と `--detach`) は、手元で処理する操作を JSON Lines で記録します。既定で記録します (`--no-log` で止めます)。形式、日ごとの切り替え、直近 5 日の保持、`--log-max-bytes` による大きさの上限は、接続先の操作ログと同じです ([操作ログの管理](operations.md#操作ログの管理))。ファイルは所有者だけが読める権限で作ります。既定の保存先を開けない場合は、標準エラーに警告を出して記録せずに続けます。`--log-file` で指定した保存先を開けない場合は、起動に失敗します。
 

@@ -47,7 +47,7 @@ backscratcher --version
 
 `--mcp` 指定時のみ、MCP サーバーとして標準入出力で待ち受けます。各サブコマンドの役割は次のとおりです。
 
-- **`bridge`**: ローカル側で接続先の `backscratcher` を中継するサブコマンドです ([手元との転送 (bridge)](client.md#手元との転送-bridge))。`bridge` と `session start` は、手元で処理する操作を [手元の監査ログ](client.md#手元の監査ログ) (`--log-file`、`--log-max-bytes`、`--no-log`) に記録し、`--reconnect` と `--reconnect-timeout` で切断後に接続を戻せます ([再接続](client.md#再接続---reconnect))。
+- **`bridge`**: ローカル側で接続先の `backscratcher` を中継するサブコマンドです ([接続元との転送 (bridge)](client.md#接続元との転送-bridge))。`bridge` と `session start` は、手元で処理する操作を [接続元の監査ログ](client.md#接続元の監査ログ) (`--log-file`、`--log-max-bytes`、`--no-log`) に記録し、`--reconnect` と `--reconnect-timeout` で切断後に接続を戻せます ([再接続](client.md#再接続---reconnect))。
 - **`connect`**: SSH 接続を SSH 経路プロキシ (HTTP の `CONNECT`) 経由で中継する、`ssh` の `ProxyCommand` 用サブコマンドです ([SSH 経路プロキシ (connect)](client.md#ssh-経路プロキシ-connect))。
 - **`ssh-pass`、`ssh`、`scp`**: `ssh-pass` はパスワード認証の SSH サーバー向けにパスワードを保存します。`bridge` (が起動する `ssh`) と `backscratcher ssh` は保存したパスワードを `SSH_ASKPASS` で `ssh` へ渡します。`backscratcher ssh`・`backscratcher scp` は `ssh`・`scp` のラッパーで、実行ファイルを `ssh`・`scp` の名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。
 - **`session`、`call`、`tools`**: MCP サーバーを登録できないエージェントが、シェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](client.md#シェルからの利用-sessioncalltools))。`call` は `--pretty` (字下げした JSON) と `--field KEY` (最上位のキーの値だけ) で出力の形を変えられ、`--session NAME` を複数回指定すると複数のセッションで読み取りのツールだけを呼び出し、セッション名をキーとする 1 つの JSON オブジェクトで返します (終了コード 0: すべて成功、1: どれかが失敗、2: 読み取りでないツールまたはツールのないセッション、4: セッションがない。詳細は [複数のセッションでの呼び出し](cli-without-mcp.md#複数のセッションでの呼び出し))。`session start --verbose` は保持したツールの一覧の使用をセッションのログに記録します。

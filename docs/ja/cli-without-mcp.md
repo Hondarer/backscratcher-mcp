@@ -93,7 +93,7 @@ Table: セッションの起動の形
 その間の `session status` の `state` は `reconnecting` で、`call` は `target disconnected; reconnecting` を含むエラーで終了します。  
 戻る状態と戻らない状態 (ジョブ) は [再接続](client.md#再接続---reconnect) を参照してください。
 
-セッションは、手元で処理する操作を [手元の監査ログ](client.md#手元の監査ログ) (`--log-file`、`--no-log`) に記録します。
+セッションは、手元で処理する操作を [接続元の監査ログ](client.md#接続元の監査ログ) (`--log-file`、`--no-log`) に記録します。
 
 エージェントのシェルがコマンドの終了時にそのコマンドが起動したプロセスをすべて終了させる場合は、エージェントが `--detach` で開始したセッションもそのコマンドとともに終了します。  
 Codex の sandbox (`workspace-write`) がこの動作です。  

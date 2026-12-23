@@ -299,7 +299,7 @@ Table: サポートされる構成
 | MCP を使えないエージェント | `backscratcher session start [--detach] -- ssh -T target backscratcher --mcp` を起動し、シェルから `backscratcher tools` と `backscratcher call` で利用 | [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) |
 | 認証付き HTTP プロキシ経由の SSH 接続 | `~/.ssh/config` の Host ブロックに `ProxyCommand backscratcher connect -H user@proxy:port --password-file FILE %h %p` を指定 (Tera Term のプロキシ設定に相当) | [SSH 経路プロキシ](docs/ja/ssh-proxy.md) |
 | 稼働中のコンテナーへの接続 | `[ssh -T host] podman\|docker\|kubectl exec -i <container> backscratcher --mcp` | [コンテナーへの接続](docs/ja/container.md) |
-| ファイル直接転送・TCP ポート転送 | `backscratcher bridge` (`transfer_push`、`transfer_pull`、`--forward-local`、`--forward-remote`、`--forward-socks`、`forward_open`) | [クライアント サブコマンド リファレンス](docs/ja/client.md#手元との転送-bridge)、[ポート転送](docs/ja/port-forward.md) |
+| ファイル直接転送・TCP ポート転送 | `backscratcher bridge` (`transfer_push`、`transfer_pull`、`--forward-local`、`--forward-remote`、`--forward-socks`、`forward_open`) | [クライアント サブコマンド リファレンス](docs/ja/client.md#接続元との転送-bridge)、[ポート転送](docs/ja/port-forward.md) |
 | 閉鎖環境からの HTTP/HTTPS 通信・名前解決 | ループバック HTTP プロキシ (`--proxy`、`--permit-proxy`、`proxy_rules_update`) と接続元を使う名前解決 (`--remote-dns`。Linux/glibc の `getaddrinfo` 中継、Windows ではループバックの DNS サーバー) | [クライアント経由 HTTP プロキシ](docs/ja/client-proxy.md)、[接続元を使う名前解決](docs/ja/remote-dns.md) |
 | 閉鎖環境でのブラウザー版 VS Code | `code-server` (`127.0.0.1:8000-8079`) をオフライン導入し、ローカル転送経由で利用 (Linux glibc / Windows 接続先) | [code-server の導入](docs/ja/code-server.md) |
 | 閉鎖環境でのデスクトップ版 VS Code | VS Code Server と利用者権限の `sshd` (`127.0.0.1:2222`) をオフライン配置し、ローカル転送経由で接続 (Linux glibc 接続先) | [VS Code Remote - SSH での利用](docs/ja/vscode-remote-ssh.md) |
@@ -408,7 +408,7 @@ Table: 同梱スキル
 
 手順 2〜3 は `.agents/skills/backscratcher-connect` スキルに任せられます。`make dist` を実行すると、スキルの `bin/` に実行ファイルが複製されます。GitHub Release では、タグ名の先頭の `v` を残したアーカイブ (`backscratcher-mcp-<tag>-bin.zip`、`.tar.gz`) と `SHA256SUMS` を公開しており、`dist/` と `.agents/skills/backscratcher-connect/bin/` の両方に実行ファイルと名前解決アダプターを同梱しています。ダウンロードしたアーカイブは `sha256sum -c SHA256SUMS --ignore-missing` と `gh attestation verify <アーカイブ> --repo Hondarer/backscratcher-mcp` で検証できます ([ダウンロードしたアーカイブの検証](docs/ja/development.md#ダウンロードしたアーカイブの検証))。
 
-エージェントを効果的に活用するには、SSH 接続経路、接続先のファイル システム構成、調査用コマンド、および関連ソース コードを手元のワークスペースに整理しておくことを推奨します ([手元に用意しておくと効果的な情報と資材](docs/ja/user-guide.md#手元に用意しておくと効果的な情報と資材))。
+エージェントを効果的に活用するには、SSH 接続経路、接続先のファイル システム構成、調査用コマンド、および関連ソース コードを手元のワークスペースに整理しておくことを推奨します ([接続元に用意しておくと効果的な情報と資材](docs/ja/user-guide.md#接続元に用意しておくと効果的な情報と資材))。
 
 ### ドキュメント
 

@@ -120,7 +120,7 @@ Table: 制限のオプションの例
 - `--deny-private` (接続先)、`--proxy-deny-private` (`bridge` のプロキシ)、`--forward-local-deny-private` (`bridge` のローカル転送と SOCKS5) は、いずれも既定では無効です。指定しない限り、ループバック (`127.0.0.1`、`::1`)、リンク ローカル、プライベート アドレス、閉鎖網の固定 IP への接続は拒否しません。指定すると、[ネットワークの宛先](reference.md#ネットワークの宛先---allow-host) の 10 個の CIDR への接続を拒否し、許可したホスト名の解決先も含みます。拒否は許可より優先します。`exec_run` などで起動した子プロセスの接続は、`--deny-private` では制限しません。
 - プロキシ経由で宛先名を手元で解決できないときも拒否する場合は、接続先では `--deny-private` と `--deny-unresolved` を併用し、`bridge` のプロキシでは `--proxy-deny-unresolved` を指定します。拒否範囲がなければ、どちらのオプションも何もしません。未指定のときは通し、監査の記録に `unresolved: denied ranges not checked` を残します。
 - 指定したオプションを利用者やエージェントが解除できないよう、[起動するコマンドの固定](#起動するコマンドの固定) に従って接続先の `authorized_keys` 等で固定します。
-- `--allow-path` や `--allow-command` で範囲を絞る場合は、接続先のディレクトリ構成、用意されている調査用コマンド、および照合用のソース コードを手元のワークスペースにも用意しておくと、エージェントが制限内で迷わず調査できます ([手元に用意しておくと効果的な情報と資材](user-guide.md#手元に用意しておくと効果的な情報と資材))。
+- `--allow-path` や `--allow-command` で範囲を絞る場合は、接続先のディレクトリ構成、用意されている調査用コマンド、および照合用のソース コードを手元のワークスペースにも用意しておくと、エージェントが制限内で迷わず調査できます ([接続元に用意しておくと効果的な情報と資材](user-guide.md#接続元に用意しておくと効果的な情報と資材))。
 
 ## 許可コマンドと環境変数
 
@@ -308,7 +308,7 @@ jq -c 'select(.msg | IN("transfer_push", "transfer_mkdir", "transfer_symlink", "
 すべてのレコードに `session_id` と `pid` が記録され、`tool_call` には `call_id` も含まれます。エラーなく終了した `result` には、`exec_run`・`exec_sudo`・`env_init` なら `exit_code`、`net_request_http` なら `status`、`fs_write` なら `bytes_written`、`fs_edit` なら `replacements` が記録されます。  
 書き込み内容 (`fs_write` の `content`、`reg_write` の `data`) は長さと SHA-256 ハッシュのみ、置換文字列 (`fs_edit` の `old_string`、`new_string`) と標準入力 (`stdin`、`job_write` の `input`) は文字数のみを記録します。`net_request_http` の URL は、ユーザー情報と、資格情報らしいクエリの値を伏せます。詳細は [リファレンスの操作ログ](reference.md#操作ログ) を参照してください。
 
-### 手元の監査ログ
+### 接続元の監査ログ
 
 `bridge` と `session` は、手元で処理する操作 (接続の開始・終了・切断・再接続、`transfer_push` と `transfer_pull`、ポート転送の開始と終了、`proxy_rules_update`、remote-dns の開始と終了、確認の答え) を、手元の監査ログに記録します。接続先の操作ログと役割を分けています。接続先に中継するだけのツールの呼び出しは、手元には記録せず、接続先の操作ログに残ります。
 
@@ -320,7 +320,7 @@ Table: 手元の監査ログの既定の基準パス
 | macOS | `~/Library/Logs/backscratcher/bridge-audit.log` |
 | Windows | `%LOCALAPPDATA%\backscratcher\bridge-audit.log` |
 
-`--log-file` で保存先を変え、`--log-max-bytes` で大きさの上限を変え、`--no-log` で記録を止めます。日ごとの切り替え、5 日の保持、連番、権限、書き込みの失敗の扱いは、接続先の操作ログと同じです。秘密の値は、接続先の `--redact` と同じ規則で伏せます。記録の項目と操作の一覧は [手元の監査ログ](client.md#手元の監査ログ) を参照してください。
+`--log-file` で保存先を変え、`--log-max-bytes` で大きさの上限を変え、`--no-log` で記録を止めます。日ごとの切り替え、5 日の保持、連番、権限、書き込みの失敗の扱いは、接続先の操作ログと同じです。秘密の値は、接続先の `--redact` と同じ規則で伏せます。記録の項目と操作の一覧は [接続元の監査ログ](client.md#接続元の監査ログ) を参照してください。
 
 ## 更新
 
