@@ -169,7 +169,10 @@ Use only when the user requests this integration. See [remote-dns](../../../docs
 
 ### After a version update
 
-When `version.env` changes to a new code-server version, each target keeps the old installation (about 700 MiB), its `-remote-dns-v1` copy, and the old archive next to the new one, and `install` asks for another 768 MiB.
+When `version.env` changes to a new code-server version, each target keeps the old installation (about 700 MiB) next to the new one, and `install` asks for another 768 MiB. Two more items can remain:
+
+- The `-remote-dns-v1` copy of the old installation, if `start.sh` created one.
+- The old release archive, if it was sent but `install` of that version did not succeed (a successful `install` deletes it).
 
 1. Run steps 2 to 4 for the new version (`download`, send the kit, `install`). Stop the running code-server with `job_stop` before `install`.
 2. Start the new version (step 6) and check that it works: the login page responds through the forward, and the extensions you rely on load.

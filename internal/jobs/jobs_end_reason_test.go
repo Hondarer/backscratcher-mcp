@@ -3,13 +3,14 @@ package jobs
 import (
 	"encoding/json"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
-// TestEndReason checks the four ways a job ends, for a pipe job and a pty job.
+// TestEndReason checks the four ways a job ends, and a signal followed by the timeout, for a pipe job and a pty job.
 // The named signal is terminate (SIGTERM). Windows has no process-group signal other than kill.
 func TestEndReason(t *testing.T) {
 	for _, pty := range []bool{false, true} {
@@ -21,6 +22,7 @@ func TestEndReason(t *testing.T) {
 			t.Run("timeout", func(t *testing.T) { testEndTimeout(t, pty) })
 			t.Run("stop", func(t *testing.T) { testEndStop(t, pty) })
 			t.Run("signal", func(t *testing.T) { testEndSignal(t, pty) })
+			t.Run("signal then timeout", func(t *testing.T) { testEndSignalThenTimeout(t, pty) })
 			t.Run("exit", func(t *testing.T) { testEndExit(t, pty) })
 		})
 	}
@@ -70,6 +72,32 @@ func testEndSignal(t *testing.T, pty bool) {
 	// job_stop on a job that has already ended does not replace the signal.
 	j.Stop(5 * time.Second)
 	assertEnd(t, j.Status(), false, false, "terminate")
+}
+
+// testEndSignalThenTimeout checks that a signal sent before the timeout stays next to timed_out.
+func testEndSignalThenTimeout(t *testing.T, pty bool) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("process-group signals other than kill are not supported on Windows")
+	}
+	m := testManager(t)
+	// The job ignores the signal, so only the timeout ends it.
+	spec := proc.Spec{Argv: []string{"sh", "-c", "trap '' TERM; echo ready; sleep 60"}}
+	j := startEndJob(t, m, spec, pty, 3*time.Second)
+	for out := ""; !strings.Contains(out, "ready"); out, _, _ = j.Read(0, 1<<10) {
+		select {
+		case <-j.Done():
+			t.Fatalf("job ended before it was ready: %+v", j.Status())
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if err := j.Signal("terminate"); err != nil {
+		t.Fatal(err)
+	}
+	assertEnd(t, waitJob(t, j), false, true, "terminate")
+	// job_stop after the timeout changes neither field.
+	j.Stop(5 * time.Second)
+	assertEnd(t, j.Status(), false, true, "terminate")
 }
 
 func testEndExit(t *testing.T, pty bool) {

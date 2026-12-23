@@ -70,7 +70,7 @@ func registerExec(r *Registry, d *Deps) {
 		Title: "Stop job",
 		Description: "Stop or signal a background job: kill (default) terminates the process tree and records signal kill; Linux also supports process-group signals (interrupt, terminate, hangup, ...); " +
 			"in pty jobs interrupt sends Ctrl-C. Waits up to wait_sec and returns job status. " +
-			"A job that has already ended keeps its signal, and a job stopped by timeout_sec keeps timed_out without a signal.",
+			"A job that has already ended keeps its signal. After timeout_sec has stopped a job, job_stop leaves timed_out and signal unchanged.",
 		Annotations: destructive(),
 	}, d.jobStop)
 	add(r, groupExec, &mcp.Tool{

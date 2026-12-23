@@ -34,7 +34,7 @@ Runs a command to completion and returns `exit_code`, `stdout`, `stderr`, and `d
 | Set up or clear environment variables shared by later commands | `env_init`, `env_clear` |
 | Reading or modifying files | `fs_*` tools instead of `cat`, `sed -i`, or `echo >` |
 
-When a job finishes, check `timed_out: true` (stopped by `timeout_sec`; `signal` is absent even after a later `job_stop`), `signal` (last signal sent while running, including default `kill`), or `exit_code` (exited on its own). See topic `jobs`.
+When a job finishes, check `timed_out: true` (stopped by `timeout_sec`; `signal` is present only if `job_stop` sent one before the timeout), `signal` (last signal sent while running, including default `kill`), or `exit_code` (exited on its own). See topic `jobs`.
 
 ## env_init and env_clear
 

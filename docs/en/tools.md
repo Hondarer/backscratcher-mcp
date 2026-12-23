@@ -1869,7 +1869,7 @@ With TLS 1.3, when the server requests a client certificate, the tool waits for 
 If a read ends with an error other than a normal close, timeout, or TLS alert, such as a reset or an aborted connection, the tool returns the data read so far in `received` and the OS error message in `read_error` (`closed_by_peer` is omitted).  
 The message varies by OS (for example, `read: connection reset by peer` on Linux and `wsarecv: An existing connection was forcibly closed by the remote host.` on Windows).
 
-If a TLS 1.3 server requested a client certificate and this read error occurs with zero bytes received (including any data read while waiting before sending), the tool returns an error indicating a possible certificate rejection.  
+If a TLS 1.3 server requested a client certificate and this read error occurs with zero bytes received (including any data read while waiting before sending), the tool returns an error indicating a possible certificate rejection. If it occurs during the wait before sending, the data in `send` is not sent.  
 Example: `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer`
 
 Table: Output of net_exchange
@@ -1921,7 +1921,8 @@ Only with TLS 1.3 and a server that requests a client certificate does the check
 - **Wait duration**: twice the TCP connection time of the target (`connect_ms`), at least 100 ms, at most 1 s, and within the remaining `timeout_ms`
 - **Alert received**: `error` holds the reason (for example `remote error: tls: certificate required`); `tls` information is kept
 - **Closed without data**: `error` is `connection closed by the server after the TLS handshake`; `tls` information is kept
-- **Success**: the check succeeds (`error` is not set) when data arrives within the wait, or when neither data nor an alert arrives
+- **Reset or another read error**: `error` holds a message about a possible certificate rejection followed by the OS error message (for example `connection reset by the server after the TLS handshake (the server may have rejected the client certificate): read: connection reset by peer`); `tls` information is kept
+- **Success**: the check succeeds (`error` is not set) when data arrives within the wait, or when the wait passes and nothing happens
 
 `tls_chain` without TLS is an error. `net_check` offers `h2` and `http/1.1` in ALPN.
 
