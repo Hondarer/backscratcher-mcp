@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-23 22:18:21 JST
+最終更新日時: 2026-12-23 22:24:39 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261223-symmetry-followup-backlog.md`
@@ -15,29 +15,29 @@
 
 検討 ID: 未設定
 
-検討用 Markdown の版: 1
+検討用 Markdown の版: 2
 
-状態: 検討中 (`Q-001` と `Q-002` の回答待ち)
+状態: 最終仕様の承認待ち (第 2 ゲート)
 
 ## 作業 WBS と進捗管理
 
 凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる末端項目の末尾に `← **CURRENT**` を付けます。
 
-- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+- ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (`BL-004`〜`BL-007` の現状の確認と再現)
     - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261223-symmetry-leftovers-discussion.md#q-001-待つ間の接続のリセットを-net_check-でどう報告するか)、[Q-002](261223-symmetry-leftovers-discussion.md#q-002-送信する-net_exchange-の待つ間のリセットをどう報告するか)) の作成
-    - 🔁️ 1.3. ユーザー回答の受付と記録 ← **CURRENT**
-    - ⏸️ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
-- ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
-    - ⏸️ 2.1. 全論点の未解決事項・質問の解消確認
-    - ⏸️ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
-- ⏸️ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
-    - ⏸️ 3.1. 最終仕様 (`261223-symmetry-leftovers-design.md`) の作成
-    - ⏸️ 3.2. 受入条件と整合性の確認
-    - ⏸️ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
+    - ✅ 1.3. ユーザー回答の受付と記録
+    - ✅ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
+- ✅ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
+    - ✅ 2.1. 全論点の未解決事項・質問の解消確認
+    - ✅ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
+- 🔁️ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
+    - ✅ 3.1. 最終仕様 (`261223-symmetry-leftovers-design.md`) の作成
+    - ✅ 3.2. 受入条件と整合性の確認
+    - 🔁️ 3.3. 最終仕様の承認の受付 (第 2 ゲート) ← **CURRENT**
 - ⏸️ 4. 承認された最終仕様に従った作業の実施
-    - ⏸️ 4.1. `BL-004` (`internal/tools/help/jobs.md`、`internal/tools/help/commands.md`、`internal/tools/exec.go`)
-    - ⏸️ 4.2. `BL-005` (`internal/tools/net_tls.go`、テスト、`docs/ja/tools.md`、`docs/en/tools.md`)
+    - ⏸️ 4.1. `BL-004` (`internal/tools/help/jobs.md`、`internal/tools/help/commands.md`、`internal/tools/exec.go`、テスト)
+    - ⏸️ 4.2. `BL-005` (`internal/tools/net_tls.go`、テスト、`internal/tools/net_exchange.go`、`internal/tools/help/network.md`、`docs/ja/tools.md`、`docs/en/tools.md`)
     - ⏸️ 4.3. `BL-006` (`internal/remotedns/resolver.go`)
     - ⏸️ 4.4. `BL-007` (`.agents/skills/backscratcher-code-server/SKILL.md`)
     - ⏸️ 4.5. テストと機械的検証
@@ -72,11 +72,11 @@ Table: 観点別の確認
 | 観点 | 状態 | 根拠・関連 Q |
 | --- | --- | --- |
 | 目的・利用者 | 確認済み | 対策元の残課題一覧の「本来あるべき姿」 |
-| 範囲・境界 | 未解決 | [Q-002](261223-symmetry-leftovers-discussion.md#q-002-送信する-net_exchange-の待つ間のリセットをどう報告するか) |
+| 範囲・境界 | 確認済み | [Q-002](261223-symmetry-leftovers-discussion.md#q-002-送信する-net_exchange-の待つ間のリセットをどう報告するか) |
 | 入力・根拠 | 確認済み | 「現状の確認」の表 |
-| 整合性・依存関係 | 未解決 | [Q-001](261223-symmetry-leftovers-discussion.md#q-001-待つ間の接続のリセットを-net_check-でどう報告するか) |
-| 実現性・例外 | 未解決 | [Q-001](261223-symmetry-leftovers-discussion.md#q-001-待つ間の接続のリセットを-net_check-でどう報告するか)、[Q-002](261223-symmetry-leftovers-discussion.md#q-002-送信する-net_exchange-の待つ間のリセットをどう報告するか) |
-| 受入条件・検証 | 未解決 | 回答の後に最終仕様で定める |
+| 整合性・依存関係 | 確認済み | [Q-001](261223-symmetry-leftovers-discussion.md#q-001-待つ間の接続のリセットを-net_check-でどう報告するか) |
+| 実現性・例外 | 確認済み | [Q-001](261223-symmetry-leftovers-discussion.md#q-001-待つ間の接続のリセットを-net_check-でどう報告するか)、[Q-002](261223-symmetry-leftovers-discussion.md#q-002-送信する-net_exchange-の待つ間のリセットをどう報告するか) |
+| 受入条件・検証 | 確認済み | [最終仕様](261223-symmetry-leftovers-design.md#受入条件) |
 
 ## 質問一覧
 
@@ -84,20 +84,20 @@ Table: 質問一覧
 
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
-| [Q-001](261223-symmetry-leftovers-discussion.md#q-001-待つ間の接続のリセットを-net_check-でどう報告するか) | 待つ間の接続のリセットを net_check でどう報告するか | 未回答 | `BL-005` | 未反映 |
-| [Q-002](261223-symmetry-leftovers-discussion.md#q-002-送信する-net_exchange-の待つ間のリセットをどう報告するか) | 送信する net_exchange の待つ間のリセットをどう報告するか | 未回答 | `BL-005`、Q-001 | 未反映 |
+| [Q-001](261223-symmetry-leftovers-discussion.md#q-001-待つ間の接続のリセットを-net_check-でどう報告するか) | 待つ間の接続のリセットを net_check でどう報告するか | 解決済み | `BL-005` | [LADR-002](261223-symmetry-leftovers-lightadr.md#ladr-002-net_check-での待つ間のリセットの報告) |
+| [Q-002](261223-symmetry-leftovers-discussion.md#q-002-送信する-net_exchange-の待つ間のリセットをどう報告するか) | 送信する net_exchange の待つ間のリセットをどう報告するか | 解決済み | `BL-005`、Q-001 | [LADR-003](261223-symmetry-leftovers-lightadr.md#ladr-003-送信する-net_exchange-の待つ間のリセットの報告) |
 
 ## 対象成果物と合意版
 
-最終仕様の設計書: `261223-symmetry-leftovers-design.md` (未作成)
+最終仕様の設計書: [261223-symmetry-leftovers-design.md](261223-symmetry-leftovers-design.md)
 
-検討用 Markdown の合意版 (第 1 ゲート): 未確定
+検討用 Markdown の合意版 (第 1 ゲート): 2
 
 最終仕様の合意版 (第 2 ゲート): 未承認
 
-更新予定の成果物: 未確定
+更新予定の成果物: 作業 WBS の 4.1〜4.4 に挙げたファイル
 
-受入条件: 未確定
+受入条件: [最終仕様](261223-symmetry-leftovers-design.md#受入条件) の 7 項目
 
 ## 経緯
 
@@ -106,6 +106,8 @@ Table: 経緯
 | 日時 (JST) | 出来事 | 内容・参照先 |
 | --- | --- | --- |
 | 2026-12-23 22:18 | 案件の開始 | ユーザーの指示「現在の残件の対処を始めて」により、残課題 4 件の対処を開始。現状を確認し、質問 2 件を作成 |
+| 2026-12-23 22:24 | 回答の受領と第 1 ゲートの通過 | Q-001 と Q-002 はどちらも A。未解決の事項がないことを確認 |
+| 2026-12-23 22:24 | 最終仕様の作成 | 第 2 ゲートの承認を依頼 |
 
 ## 反映と検証の記録
 
