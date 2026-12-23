@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-23 22:42:29 JST
+最終更新日時: 2026-12-23 22:47:50 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261223-symmetry-followup-backlog.md`
@@ -36,11 +36,11 @@
     - ✅ 3.2. 受入条件と整合性の確認
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施
-    - 🔁️ 4.1. `BL-004` (`internal/tools/help/jobs.md`、`internal/tools/help/commands.md`、`internal/tools/exec.go`、テスト) ← **CURRENT**
-    - ⏸️ 4.2. `BL-005` (`internal/tools/net_tls.go`、テスト、`internal/tools/net_exchange.go`、`internal/tools/help/network.md`、`docs/ja/tools.md`、`docs/en/tools.md`)
-    - ⏸️ 4.3. `BL-006` (`internal/remotedns/resolver.go`)
-    - ⏸️ 4.4. `BL-007` (`.agents/skills/backscratcher-code-server/SKILL.md`)
-    - ⏸️ 4.5. テストと機械的検証
+    - ✅ 4.1. `BL-004` (`internal/tools/help/jobs.md`、`internal/tools/help/commands.md`、`internal/tools/exec.go`、テスト)
+    - ✅ 4.2. `BL-005` (`internal/tools/net_tls.go`、テスト、`internal/tools/net_exchange.go`、`internal/tools/help/network.md`、`docs/ja/tools.md`、`docs/en/tools.md`)
+    - ✅ 4.3. `BL-006` (`internal/remotedns/resolver.go`)
+    - ✅ 4.4. `BL-007` (`.agents/skills/backscratcher-code-server/SKILL.md`)
+    - 🔁️ 4.5. テストと機械的検証 ← **CURRENT**
     - ⏸️ 4.6. 受入条件への適合確認、簡易 ADR の最終確認、残課題一覧の整理
 - ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
     - ⏸️ 5.1. 成果物・検証結果・残課題の提示
