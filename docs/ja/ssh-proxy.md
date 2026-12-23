@@ -256,7 +256,7 @@ Table: 検証済みの範囲
 | `backscratcher connect` の手順、資格情報の優先順位、エラー、8 ビット透過、half-close、タイムアウト、パスワード ファイルの権限 (Linux。本人専用の確認を含む) | 検証済 | 自動テスト (試験用の `CONNECT` プロキシ) を Linux (WSL2、amd64) で実行 |
 | 同じ自動テストの Windows での実行 (パスワード ファイルのアクセス許可の判定を除く) | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64)、go1.27.4 |
 | 同じ自動テストの macOS での実行 (パスワード ファイルの権限の判定を除く) | 検証済 | CI (GitHub Actions の `macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS)) |
-| パスワード ファイルの権限の判定 (本人専用の確認) の Windows と macOS での実行 | 未検証 | Windows 向けのクロス コンパイルと静的検査のみ。自動テストは更新済みで未実行 |
+| パスワード ファイルの権限の判定 (本人専用の確認) の Windows と macOS での実行 | 検証済 | 自動テスト (`internal/routeproxy`)。CI (GitHub Actions の `windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
 | Squid 経由の接続とエラー表示 (407、403、503、接続不可) | 検証済 | Podman のコンテナー。Squid 6.10 (Basic 認証)、sshd は Oracle Linux 10.2 の OpenSSH 9.9p1、クライアントは Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1。クライアントから sshd への経路は Squid のみ |
 | `backscratcher-connect` のスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、入れ子の多段と `ProxyJump` | 検証済 | 同上 |
 | `bridge` 経由の MCP の操作 (`exec_run`、20 MB の `transfer_push`・`transfer_pull`) | 検証済 | 同上 |

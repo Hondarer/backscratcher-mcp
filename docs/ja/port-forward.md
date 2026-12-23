@@ -121,7 +121,7 @@ Table: 要求と許可の対応
 - 接続先で許可されていない機能を `bridge` が要求した場合は、不足しているオプション名を示して起動エラーになります。
 - 接続先で許可オプションを指定していても、`bridge` 側が要求しない機能は無効のまま正常に起動します。そのため、管理者は `authorized_keys` の `command=` に許可オプションをあらかじめ設定しておけます。
 - `bridge` が中継機能を何も要求しない場合は、通常の MCP セッションとして動作します。
-- 両端の `backscratcher` のバージョンが異なる場合も起動エラーになります。両端を同じバージョンにそろえてください。
+- 両端のチャネルのプロトコルの版が異なる場合も起動エラーになります。`backscratcher` のバージョンだけが異なる場合は、警告を出力して続行します。両端を同じバージョンにそろえてください。
 
 ## ツール (bridge)
 
@@ -178,7 +178,7 @@ Table: forward_status の reason
 | `reason` | 意味 |
 | --- | --- |
 | `connection established` | 接続が確立した (`allowed`) |
-| `destination not allowed` | `bridge` の許可・拒否規則 (`side` が `bridge`)、接続先の `--allow-host`、または接続先が強制する `deny_cidrs` (`side` が `target`) に一致しない |
+| `destination not allowed` | `bridge` の許可規則に一致しないか、拒否規則に一致する (`side` が `bridge`)。または、接続先の `--allow-host` に一致しないか、接続先が強制する `deny_cidrs` に一致する (`side` が `target`) |
 | `connection limit reached` | 同時接続数の上限に達した |
 | `forward closed` | 確立前に転送が閉じられた (`denied`)。または `forward_close` か転送の終了で確立した接続が終了した (`closed`) |
 | `unsupported SOCKS request` | 未対応の SOCKS 要求を受信した |

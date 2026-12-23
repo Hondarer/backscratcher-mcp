@@ -121,7 +121,7 @@ Table: Requests and permissions
 - Requesting a feature on `bridge` without the corresponding target permission fails startup and names the missing target flag in the error message.
 - Enabling a permission flag on the target when `bridge` does not request that feature leaves the feature inactive and starts normally. Administrators can therefore include permission flags in `authorized_keys` `command=` entries ahead of time.
 - When `bridge` requests no relay features, the session runs as standard MCP.
-- Mismatched `backscratcher` versions on the two ends also fail startup; deploy the same version on both ends.
+- Different versions of the channel protocol on the two ends also fail startup. When only the `backscratcher` versions differ, a warning is printed and the relay continues. Deploy the same version on both ends.
 
 ## Tools (bridge)
 

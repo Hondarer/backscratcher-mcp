@@ -20,7 +20,7 @@ This guide covers binary deployment, agent registration, and caveats specific to
 
 - Only Linux containers (Podman, Docker, Kubernetes Pods) are supported (Windows containers are not supported).
 - Because `backscratcher` is statically linked, it runs on both glibc-based and musl-based images (such as Alpine Linux).
-- The deployment and verification scripts (`.agents/skills/backscratcher-connect/scripts/`) require `sh` along with `uname`, `id`, `dirname`, `ls`, `sha256sum`, `mkdir`, `chmod`, `mv`, `cat`, and `rm` inside the container. For minimal images without a shell, see [Containers without a shell](#containers-without-a-shell).
+- The deployment and verification scripts (`.agents/skills/backscratcher-connect/scripts/`) require `sh` along with `uname`, `id`, `dirname`, `ls`, `sha256sum`, `mkdir`, `chmod`, `mv`, `cat`, `rm`, `cut`, `sed`, `df`, `tail`, and `tr` inside the container. For minimal images without a shell, see [Containers without a shell](#containers-without-a-shell).
 
 ## Specifying the route
 

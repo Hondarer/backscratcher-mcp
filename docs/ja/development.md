@@ -70,7 +70,7 @@ Table: モジュールごとのシンボルの大きさ (上位 8 件。配布�
 
 配布のバイナリは、今の 1 種類 (全機能入り) を保ちます。軽量版の配布や、実行ファイルの圧縮は行いません。
 
-- 最大の外部モジュールは `modernc.org/sqlite` (`sqlite_query` ツール) で、シンボルの大きさの約 15% です。次の `golang.org/x/text` (文字コードの変換)、`gojq` (`json_query`)、`klauspost/compress` (`compress` ツール) を合わせても約 11% です。標準ライブラリと本プロジェクトのコードが大半を占め、1 つの機能を外しても、削減は最大で 2 MB 程度です。
+- 最大の外部モジュールは `modernc.org/sqlite` (`sqlite_query` ツール) で、シンボルの大きさの約 15% です。次の `golang.org/x/text` (文字コードの変換)、`gojq` (`data_query` ツール)、`klauspost/compress` (チャネルの圧縮と、圧縮ファイルの展開) を合わせても約 11% です。標準ライブラリと本プロジェクトのコードが約半分を占め、1 つの機能を外しても、削減は最大で 2 MB 程度です。
 - 機能を外すと、その機能のツールが接続先で使えなくなります。接続先ごとに版の組み合わせ (全機能入りと軽量版) が増え、bridge と接続先の版を揃える運用 ([更新](operations.md#更新)) が複雑になり、`backscratcher-connect` が配布する `bin/` のバイナリも種類が増えます。
 - 更新で転送するのはバイナリ 1 つで、同じバイナリが接続先にあれば `deploy.sh` が転送を省くため、大きさが操作の負担になる場面は限られます。
 
@@ -115,7 +115,7 @@ internal/bridge/       backscratcher bridge (ローカル中継 (Relay: 1 つの
 internal/session/      backscratcher session (中継の常駐、Unix ドメイン ソケットでの待ち受け、切り離し、端末での確認、状態・停止・一覧)
 internal/cli/          backscratcher call、backscratcher tools (入力スキーマによる引数の変換、結果の出力)
 internal/cmdline/      コマンドラインの規約 (終了コード、サブコマンドの表とヘルプ、オプションの解析)
-internal/doclinks/     文書のリンクの検査 (テストだけ。backscratcher は使わない)
+internal/doclinks/     文書のリンクとコード ブロックのフェンスの検査 (テストだけ。backscratcher は使わない)
 internal/skilllib/     スキルが持つ共有シェル補助処理の複製が正本と一致する検査 (テストだけ。backscratcher は使わない)
 internal/ownerdir/     本人だけが使えるディレクトリとファイルの作成、権限の制限、確認 (セッションのソケット、プロキシの URL ファイル、ssh-pass の保存先、パスワード ファイル)
 internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、接続のイベントと接続番号、開いている接続の数え方、失敗の分類と理由、同時接続数の上限、状態ツールの履歴と出力型)
@@ -142,6 +142,12 @@ internal/config/       起動オプションの設定値と既定値 (実行時�
 internal/askpass/      exec_sudo のパスワードを sudo -A へ渡す askpass ヘルパー
 internal/wire/         bridge と接続先ツールが共有する名前と転送データ型
 internal/bytesize/     バイト数の表示用整形 (接続先ツールと bridge で共有)
+internal/transfer/     bridge と接続先の間のファイル転送 (チャネルのストリームでの送受信、照合、再開)
+internal/profile/      接続のプロファイルの読み取りと、コマンド ラインの引数への展開
+internal/argsb64/      接続先の起動オプションと --args-b64 の値の変換
+internal/fswalk/       ディレクトリの走査 (起点がディレクトリへのリンクの場合はたどる)
+internal/diskfree/     ファイル システムの空き容量の取得
+internal/procfs/       Linux の /proc からのプロセス情報の読み取り
 internal/testutil/     パッケージ横断のテスト用ヘルパー
 internal/version/      バージョン情報
 .agents/skills/backscratcher-connect/
@@ -192,7 +198,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 - **コード コメントの英語統一**: Go コード、シェル スクリプト、Makefile、ワークフローのコメントと、スキル (`SKILL.md`) は英語で記述します (テスト データ内の日本語文字列はそのまま維持します)。
 - **文書の正本は日本語**: `docs/ja/` の日本語版を正本とし、`docs/en/` に英訳を配置します。文書を変更する際は正本の日本語版を変更し、同じ変更で英語版へ反映します。内容が一致しない場合は日本語版が優先されます。`README.md` と `docs/README.md` には英語、日本語の順で両言語を記述します。
 - **文書は最終仕様として記述**: 文書には、ユース ケース、手順、検証済みの範囲、制限を記述します。作業の経緯 (日付、誰が何を確認したか、調査の過程、ログの抜粋) は `docs/prompts/past/` に残します。詳細は [AGENTS.md](../../AGENTS.md#documentation-policy) を参照してください。
-- **表と図のキャプション**: 表には、表の直前に空行を挟んで `Table: <表の内容>` の 1 行を付けます。Mermaid の図には、コード ブロックの直後に空行を挟んで `Figure: <図の内容>` の 1 行を付けます。
+- **キャプション**: 表には、表の直前に空行を挟んで `Table: <表の内容>` の 1 行を付けます。Mermaid の図には、コード ブロックの直後に空行を挟んで `Figure: <図の内容>` の 1 行を付けます。コード ブロックにキャプションが必要な場合は、直後に空行を挟んで `CodeBlock: <コード ブロックの内容>` の 1 行を付け、その中のファイルのパスはインライン コードにします。フェンスには言語名だけを書きます (`{.json caption="..."}` のような属性は、GitHub の画面に表示されません)。
 - **見出しの番号**: 文書の見出しには番号を付けません。例外として、`SKILL.md` の手順の見出しは、本文から「step 5.2」のように番号で参照するため、番号を付けます。
 
 ### 検証済みの範囲と制限のひな形
@@ -320,7 +326,7 @@ Table: CI のジョブ
 | `test (macos-26-intel)` | `go vet`、`go test` (amd64 の macOS でのローカル側の `bridge` 動作の検証) |
 | `sudo` (`ubuntu-latest`、`ubuntu-24.04`) | パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`、`pty` のジョブから起動した `sudo`、接続の終了時のコマンドの扱い)。`use_pty` を無効と有効にした 2 回を実行する。`ubuntu-latest` は sudo-rs、`ubuntu-24.04` は従来の sudo |
 | `skills` (`ubuntu-latest` と `ubuntu-24.04-arm` の 2 つのランナー。静的な検査は `ubuntu-latest` だけ。コンテナーのテストは、各ランナーのアーキテクチャーのイメージで動かし、ログにアーキテクチャーを出す) | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、Python のスクリプトの検査 (`make check-python`。版を固定した ruff を仮想環境に入れる)、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8、9、10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト、Docker Engine での `docker cp` と `docker exec -i` 経由の `exec_run` と `fs_read` (`docker-engine.test.sh`)、Alpine (musl) の接続先での remote-dns (`remote-dns-musl.test.sh`)、`ubuntu-latest` だけで、kind のクラスターの Pod への `kubectl cp` と `kubectl exec -i` 経由の `sys_get_info`、`exec_run`、`fs_read` (`kubectl.test.sh`)、sshd を動かす Oracle Linux 10 と Debian 13 のコンテナーへの SSH 経由の配置とオプション値の確認 (直接接続は bash、zsh、dash。入れ子は bash → zsh、dash → dash)、Oracle Linux 10 の bash への直接接続でのセッション (`ssh-e2e.test.sh`) |
-| `skills-windows` | 版を固定した PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
+| `skills-windows` | 版を固定した PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7)、設定ファイルの作成と ACL のテスト (`config-acl.test.ps1`)、`NO_PROXY` の設定のテスト (`no-proxy.test.ps1`) |
 | `ssh-windows` | ランナーの OpenSSH のサーバーを有効にして起動し (入っていない場合は `Add-WindowsCapability` で入れる)、版をログに出す。テスト用の鍵を登録し (管理者の利用者は `administrators_authorized_keys` と、その ACL)、Git for Windows の bash から `127.0.0.1` への SSH 経由の配置とセッションを、sshd の既定のシェル (未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) ごとに確かめる。同じ sshd を 2 回通る入れ子の経路で、そのシェルが中継の場合の `probe.sh` も確かめる (`ssh-windows.test.sh`)。続いて、空白を含む名前のローカルの利用者を作り、その利用者への SSH 接続で配置を確かめる (`ssh-windows-space.test.sh`。利用者や短い名前を用意できない場合は警告を出して飛ばす) |
 | `dns-lib (amd64)`、`dns-lib (arm64)` | AlmaLinux 8 (glibc 2.28) のコンテナーで `make dns-lib` を実行し、そのコンテナーとランナー (新しい glibc) の両方で動作をテストする (`.github/workflows/dns-lib.yml`) |
 | `build` | `test`、`sudo`、`skills`、`skills-windows`、`ssh-windows`、`dns-lib` の成功の後に、`dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
@@ -352,6 +358,10 @@ Table: CI のジョブ
 
 失敗は `パス:行: [文言](リンク先): 理由` の形で出ます。リンクを正しい先に直してください。正本の文書から `docs/prompts/` へのリンクは、パスをインライン コードにするか、`docs/prompts/` 以外へのリンクに変えます。`docs/prompts/past/` の記録は、`AGENTS.md` の例外の手順で直します。記録を `docs/prompts/current/` から `docs/prompts/past/` へ移すと、ほかの記録からのリンクが切れるため、移す PR で付け替えます。
 
+同じテストは、正本の文書のコード ブロックのフェンスも検査します。フェンスの後に書けるのは、言語名 1 つだけです (何も書かなくてもかまいません)。言語名は英数字で始まり、英数字と `+`、`#`、`_`、`.`、`-` だけでできた語とします。ブロック引用の中のフェンスは検査しません。
+
+失敗は `パス:行: code fence with more than a language name: <書かれた文字列>` の形で出ます。フェンスを言語名だけにし、キャプションはコード ブロックの後の `CodeBlock:` の行に移してください。
+
 ## リリース
 
 GitHub で Release を公開したとき、および既存のタグを別のコミットへ移したとき、`.github/workflows/release.yml` が対象タグ (例: `v20261202.0.0`) をバージョンとしてビルドし、次のファイルを Release に添付します。Release のノートを編集しても再ビルドはしないため、公開済みのアーカイブは置き換わりません。タグを移した場合は、同名のファイルを上書きし、以前の名前のアーカイブは削除します。
@@ -373,9 +383,9 @@ Table: アーカイブに加えるもの
 | `dist/` | 6 種類の実行ファイル (`make dist` の生成物) と、名前解決アダプター `libbackscratcher_dns-linux-{amd64,arm64}.so` |
 | `.agents/skills/backscratcher-connect/bin/` | 同一の実行ファイル・アダプター一式と `VERSION` (展開後すぐにスキルを使用可能) |
 
-アダプターは、リリースのワークフローでも CI と同じ `dns-lib.yml` で各アーキテクチャーの実機上でビルド・テストします。
+アダプターは、リリースのワークフローでも CI と同じ `dns-lib.yml` で、各アーキテクチャーのランナーを使ってビルド・テストします。
 
-ワークフローは 2 つのジョブに分かれています。`build` ジョブは `contents: read` だけの権限でテストとビルドを行い、`SHA256SUMS` を作ります。`upload` ジョブは、`contents: write`、`id-token: write`、`attestations: write` の権限で、`build` ジョブの成果物を受け取り、`actions/attest-build-provenance` でアーカイブの来歴の証明を作り、Release に添付します。`upload` ジョブはリポジトリのコードを取得も実行もしません。ワークフローのアクションは、コミットの SHA で固定し、行末に版をコメントで書きます。
+ワークフローは 3 つのジョブに分かれています。`dns-lib` ジョブはアダプターを作ります。`build` ジョブは `contents: read` だけの権限でテストとビルドを行い、`SHA256SUMS` を作ります。`upload` ジョブは、`contents: write`、`id-token: write`、`attestations: write` の権限で、`build` ジョブの成果物を受け取り、`actions/attest-build-provenance` でアーカイブの来歴の証明を作り、Release に添付します。`upload` ジョブはリポジトリのコードを取得も実行もしません。ワークフローのアクションは、コミットの SHA で固定し、行末に版をコメントで書きます。
 
 ### ダウンロードしたアーカイブの検証
 
@@ -417,6 +427,9 @@ Table: 直接の依存
 | `github.com/itchyny/gojq` | `data_query` の jq の式の評価 (Pure Go、MIT) |
 | `go.yaml.in/yaml/v3` | `data_query` の YAML の読み取り (Pure Go、MIT と Apache-2.0) |
 | `modernc.org/sqlite` | `sqlite_query` の SQLite の読み取り (Pure Go で `CGO_ENABLED=0` のまま、BSD-3-Clause) |
+| `github.com/google/jsonschema-go` | ツールの入力スキーマの生成と、`call` での引数の検査 (MIT) |
+| `github.com/klauspost/compress` | Zstandard の圧縮と展開 (チャネルの圧縮、圧縮ファイルの読み取り。Pure Go、BSD-3-Clause など) |
+| `github.com/ulikunitz/xz` | xz の展開 (圧縮ファイルの読み取り。Pure Go、BSD-3-Clause) |
 
 依存モジュールを更新した際は、`go mod tidy` の実行後に `make` で検証してください。
 
@@ -755,13 +768,13 @@ Table: 突然終了したときの検証状況 (Linux)
 
 スクリプトのコメントと出力はすべて英語とし、ファイル内容は ASCII 文字のみで構成します (Windows PowerShell 5.1 が UTF-8 BOM なしファイルを誤読しないようにするため)。
 
-スキルの自動テストは `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/backscratcher-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) と、`install.sh` の `--prune`、導入後のアーカイブの削除、`uninstall.sh --purge` の削除の範囲のテスト `bash .agents/skills/backscratcher-code-server/tests/install-prune.test.sh` (スタブの code-server を入れた偽のアーカイブを使い、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8、9、10 のコンテナー)。Windows の `install.ps1` (`-Prune` を含む) と `uninstall.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。Node.js のテストのうち、`version-consistency.test.mjs` は、`version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。`backscratcher-vscode-remote-ssh/tests/options-doc.test.mjs` は、環境変数で上書きできる `BSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
+スキルの自動テストは `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/backscratcher-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) と、`install.sh` の `--prune`、導入後のアーカイブの削除、`uninstall.sh --purge` の削除の範囲のテスト `bash .agents/skills/backscratcher-code-server/tests/install-prune.test.sh` (スタブの code-server を入れた偽のアーカイブを使い、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8、9、10 のコンテナー)。`NO_PROXY` の設定は、Linux では `no-proxy.test.sh`、Windows では `no-proxy.test.ps1` で確かめます。`install.ps1` が行う設定ファイルの作成と ACL の設定は、`config-acl.test.ps1` で確かめます (Windows のテストは CI の `skills-windows` ジョブで実行します)。`install.ps1` のそのほかの動作 (`-Prune` を含む) と `uninstall.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。Node.js のテストのうち、`version-consistency.test.mjs` は、`version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。`backscratcher-vscode-remote-ssh/tests/options-doc.test.mjs` は、環境変数で上書きできる `BSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
 
 `node --test .agents/skills/*/tests/*.test.mjs` は、Windows でも失敗しません。`remote-dns.test.mjs` は Linux 専用 (`process.getuid` と POSIX の権限を使う) のため、`win32` では `node:test` の skip で省き、省いた旨を表示します。
 
 版の範囲 (`engines.vscode`) の判定は、`resolve_extensions.py` の `satisfies` (Linux と macOS の手元) と `download.ps1` の `Test-EngineRange` (Windows の手元) の 2 つの実装があり、1 つの表 `.agents/skills/backscratcher-code-server/tests/engine-range-cases.json` (範囲、版、期待する結果) から、両方をテストします。`python3 .agents/skills/backscratcher-code-server/tests/engine-range.test.py` が前者を、`powershell -NoProfile -File .agents/skills/backscratcher-code-server/tests/engine-range.test.ps1` (`pwsh` でも可) が後者を実行し、失敗すると終了コード 1 になります。PowerShell のテストは、Pester などの追加のモジュールを使いません。`download.ps1` を実行せずに関数を使うため、構文木から `Test-EngineRange` とその補助関数を取り出して定義します。表の項目を変えるときは、両方の実装が同じ結果を返すことを確かめます。
 
-connect スキルのシェルのテスト (`.agents/skills/backscratcher-connect/tests/*.test.sh`。`docker-engine.test.sh`、`kubectl.test.sh`、`remote-dns-musl.test.sh`、`ssh-e2e.test.sh`、`ssh-windows.test.sh` を除く) は、ローカルのシェルを接続先に見立てるスタブで、ネットワークを使いません。`remote.test.sh` は経路の解析と引用 (中継の入れ子、コンテナー、`BACKSCRATCHER_SSH_OPTS`、`BACKSCRATCHER_SSH`)、`deploy.test.sh` は `safe_dir` と転送の途切れ、`deploy-targets.test.sh` は Windows 向けの PowerShell のコマンドと既定のパスの切り替え、`target.test.sh` はパスと版の検査、`probe.test.sh` は `--args-b64` への置き換えを確かめます。`go test ./cmd/backscratcher` が実行し (`sh` がない環境では省く)、CI の `skills` ジョブでも Oracle Linux 8、9、10 のコンテナーで実行します。`probe.test.sh` は、手元の `backscratcher` として `BACKSCRATCHER_BRIDGE` の実行ファイルを使い、未設定の場合は `go build` で一時ディレクトリにビルドします。CI の `skills` ジョブは、ランナーでビルドしたものをコンテナーに読み取り専用で渡し、`BACKSCRATCHER_BRIDGE` に指定します。
+connect スキルのシェルのテスト (`.agents/skills/backscratcher-connect/tests/*.test.sh`。`docker-engine.test.sh`、`kubectl.test.sh`、`remote-dns-musl.test.sh`、`ssh-e2e.test.sh`、`ssh-windows.test.sh`、`ssh-windows-space.test.sh` を除く) は、ローカルのシェルを接続先に見立てるスタブで、ネットワークを使いません。`remote.test.sh` は経路の解析と引用 (中継の入れ子、コンテナー、`BACKSCRATCHER_SSH_OPTS`、`BACKSCRATCHER_SSH`)、`detect.test.sh` は接続先の OS と CPU の判定、`deploy.test.sh` は配置先のパスの検査、転送の途切れ、アダプターの配置、`deploy-targets.test.sh` は Windows 向けの PowerShell のコマンドと既定のパスの切り替え、`target.test.sh` はパスと版の検査、`status.test.sh` は手元、`bin/`、接続先の版の表示、`uninstall.test.sh` は `--purge` の有無による削除の範囲、`probe.test.sh` は `--args-b64` への置き換えを確かめます。`go test ./cmd/backscratcher` が実行し (`sh` がない環境では省く)、CI の `skills` ジョブでも Oracle Linux 8、9、10 のコンテナーで実行します。`probe.test.sh` は、手元の `backscratcher` として `BACKSCRATCHER_BRIDGE` の実行ファイルを使い、未設定の場合は `go build` で一時ディレクトリにビルドします。CI の `skills` ジョブは、ランナーでビルドしたものをコンテナーに読み取り専用で渡し、`BACKSCRATCHER_BRIDGE` に指定します。
 
 Docker Engine での接続は `.agents/skills/backscratcher-connect/tests/docker-engine.test.sh` が確かめます。Linux amd64 または arm64 のホストで `debian:stable-slim` のコンテナーを起動し、`docker cp` で同じバイナリを `/tmp/backscratcher` に配置して、`backscratcher session start --detach -- docker exec -i <コンテナー> /tmp/backscratcher --mcp` のあと `exec_run` と `fs_read` を呼びます (`-t` は付けません)。`go test` は実行せず、CI の `skills` ジョブ (`ubuntu-latest` と `ubuntu-24.04-arm`) が `docker version` の後に実行します。イメージの取得にはネットワークを使います。
 

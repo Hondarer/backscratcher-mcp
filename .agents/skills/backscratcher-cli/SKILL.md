@@ -90,7 +90,7 @@ backscratcher call fs_write path=/tmp/app.conf content=@app.conf   # value from 
 backscratcher call job_start command='make test' --quiet
 ```
 
-- `KEY=VALUE` is converted to the type in the input schema (string, integer, number, `true`/`false`, JSON for arrays and objects). `KEY=@FILE` reads the value from a local file, and `KEY=@-` from standard input (one key per call, not with `--json -`); write `@@` for a value starting with `@`. The file must be UTF-8 text; send binary files with `transfer_push`, or as base64 with `encoding=base64`.
+- `KEY=VALUE` is converted to the type in the input schema (string, integer, number, `true`/`false`, JSON for arrays and objects). `KEY=@FILE` reads the value from a local file, and `KEY=@-` from standard input (one key per call, not with `--json -`); write `@@` for a value starting with `@`. The file must be UTF-8 text; send binary files with `transfer_push`, or as base64 with `content_encoding=base64`.
 - When a value contains quotes that your shell would mangle (PowerShell commands, JSON, scripts), pass all arguments as JSON on standard input:
 
   ```bash

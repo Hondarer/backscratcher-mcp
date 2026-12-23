@@ -98,6 +98,9 @@ Table: Output limits
 | `net_request_http` | Response body | Returns the leading bytes and sets `response_body_truncated: true` (unlimited when `save_to` is used) |
 | `net_exchange` | Received bytes | Stops reading at the limit and sets `truncated: true` |
 | `log_query` | Total serialized output | Drops the oldest log entries and sets `truncated: true` |
+| `container_logs` | Total serialized output | Drops the oldest lines and sets `truncated: true` |
+| `container_list`, `sched_list` | Total serialized output | Returns the entries that fit and sets `truncated: true`. There is no argument to read the rest; narrow the list with `filter` (and `source` for `sched_list`) |
+| `data_query`, `sqlite_query` | `max_results` or `max_rows` entries and total serialized output | Returns the entries that fit and sets `truncated: true`. There is no argument to read the rest; narrow the result with the expression or the SQL |
 | `fs_list`, `search_*`, `fs_manifest`, `reg_read`, `archive_list`, `log_read_file`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config` (`routes`), `disk_list`, `job_list` | Total serialized output and the maximum entry count specified in arguments | Returns the entries that fit and sets `truncated: true` with the continuation position `next_offset`; pass it as `offset` to continue |
 
 - **Limit check**: The list and search tools (`fs_list`, `search_grep`, `search_find`, `fs_manifest`, `reg_read`, `proc_list`, `svc_list`, `net_list_listeners`, `net_list_interfaces`, `net_list_connections`, `net_get_config`, `disk_list`, `job_list`, `archive_list`, `log_read_file`) add up the JSON size of each result entry and stop before the entry that would exceed `--max-output`. The first entry is always returned, even when it alone exceeds the limit.
@@ -1403,7 +1406,7 @@ A line longer than 1 MiB is matched on its first 1 MiB; the rest of it is discar
 #### Searching across lines (multiline)
 
 With `multiline: true`, the entire file is converted to UTF-8 and matched in RE2 `(?sm)` mode (`.` matches newlines, and `^` and `$` match the start and end of each line).  
-Each match reports its first line (`line`), last line (`end_line`), and matched text (`text`, up to 500 bytes). Empty matches are excluded, and files over 32 MiB are counted in `skipped_large`.
+Each match reports its first line (`line`), last line (`end_line`), and matched text (`text`, up to `max_line_bytes` bytes, 500 by default). Empty matches are excluded, and files over 32 MiB are counted in `skipped_large`.
 
 ```json
 {"pattern": "func \\w+\\(ctx context\\.Context.*?\\n\\}", "path": "/srv/app", "include": "*.go", "multiline": true}
@@ -1653,7 +1656,7 @@ Table: Fields of cgroup
 | `path` | Location of the cgroup this process belongs to | The `0::` line of `/proc/self/cgroup` | The line of the `memory` controller |
 | `memory_current_bytes` | Memory usage | `memory.current` | `memory.usage_in_bytes` |
 | `memory_max_bytes` | Memory limit (when finite) | `memory.max` | `memory.limit_in_bytes` |
-| `oom_events` | Times the memory limit was hit | `oom` of `memory.events` | Omitted |
+| `oom_events` | Times the memory limit was reached and an allocation was about to fail | `oom` of `memory.events` | Omitted |
 | `oom_kill_events` | Processes killed by the OOM killer | `oom_kill` of `memory.events` | `oom_kill` of `memory.oom_control` (kernel 4.13 and later) |
 | `cpu_limit` | Number of CPUs that can be used (when finite) | quota ÷ period of `cpu.max` | `cpu.cfs_quota_us` ÷ `cpu.cfs_period_us` |
 | `cpu_throttled_count`, `cpu_throttled_ms` | Times and duration the CPU limit stopped the cgroup | `nr_throttled` and `throttled_usec` of `cpu.stat` | `nr_throttled` and `throttled_time` (ns) of `cpu.stat` |
@@ -2449,7 +2452,7 @@ Table: triage contents
 | `disk_list` | none |
 | `proc_list` | `sort: "cpu_percent"`, `sample_ms: 1000`, `max_processes: 15` |
 | `net_list_listeners` | none |
-| `log_query` | `since: "1h"`, `priority: "err"`, `max_entries: 50` |
+| `log_query` | `since: "1h"`, `priority: "err"` (`"error"` on Windows), `max_entries: 50` |
 
 ```json
 {"calls": [{"tool": "fs_read", "args": {"path": "/etc/os-release"}}, {"tool": "disk_list"}]}

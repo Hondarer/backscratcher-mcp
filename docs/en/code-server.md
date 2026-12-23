@@ -56,12 +56,12 @@ Table: Required options
 
 | Side | Option | Description |
 | --- | --- | --- |
-| Target | `--permit-forward-local` | Permits local port forwarding. If `--allow-host` is also set on the target, include `127.0.0.1:80[0-7]?` |
+| Target | `--allow-write`, `--permit-forward-local` | Permits the writes and commands of the installation, and local port forwarding. If `--allow-host` is also set on the target, include `127.0.0.1:80[0-7]?` |
 | `bridge` | `--forward-local-allow-host '127.0.0.1:80[0-7]?'` | Restricts destinations that the agent can open with `forward_open` to code-server's port range (8000–8079) on the target |
 
 ```bash
 backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
-    -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
+    -- ssh -T target /path/to/backscratcher --mcp --allow-write --permit-forward-local
 ```
 
 - `80[0-7]?` is a port glob matching ports 8000–8079. Quote the argument so the shell does not expand it.
@@ -192,7 +192,7 @@ In a closed network, code-server cannot reach the Open VSX marketplace directly.
 Use either of the following approaches to install additional extensions:
 
 - **Uploading a `.vsix` file**: Have the agent upload a `.vsix` file from the client and install it with `install --extension <file>`.
-- **Using the [HTTP proxy through the client](client-proxy.md)**: Enable `--permit-proxy` on the target and `--proxy` on `bridge` with `--proxy-allow-host open-vsx.org:443` and `--proxy-allow-host openvsx.eclipsecontent.org:443` (pass `--proxy-allow-host` once per host; comma-separated values are not supported). Because code-server uses `HTTPS_PROXY` to reach the marketplace, both `install --extension <ID>` and installing from the Extensions view in the browser work.
+- **Using the [HTTP proxy through the client](client-proxy.md)**: Enable `--permit-proxy` on the target and `--proxy` on `bridge` with `--proxy-allow-host open-vsx.org:443` and `--proxy-allow-host openvsx.eclipsecontent.org:443` (one `--proxy-allow-host` with comma-separated values also works). Because code-server uses `HTTPS_PROXY` to reach the marketplace, both `install --extension <ID>` and installing from the Extensions view in the browser work.
 - **Requests to the target itself**: When `HTTPS_PROXY` or `HTTP_PROXY` is set, `start` adds `127.0.0.1`, `localhost`, and `::1` to `NO_PROXY` before starting code-server. Requests from terminals and extensions to the target itself (`127.0.0.1`, `localhost`) do not go through the proxy.
 
 When using the Extensions view in the browser, different operations originate from different sides:
@@ -210,7 +210,7 @@ Table: Connectivity for the Extensions view
 ## Stopping and uninstalling
 
 - **Stopping**: The agent calls `forward_close` and `job_stop` (both also stop automatically when the MCP session ends).
-- **Uninstalling**: Run `uninstall` after `job_stop`. By default, `uninstall` removes only the code-server binary directory while keeping configuration, user data, extensions, and the uploaded kit. Pass `--purge` (`-Purge` on Windows) to remove all of them. On Linux, `--purge` also removes the session socket folder in the temporary directory that `start.sh` may have created (`/tmp/backscratcher-code-server-<uid>/` and `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`).
+- **Uninstalling**: Run `uninstall` after `job_stop`. By default, `uninstall` removes only the code-server binary directory while keeping configuration, user data, extensions, and the uploaded kit. Pass `--purge` (`-Purge` on Windows) to remove all of them. On Linux, `--purge` also removes the session socket that `start.sh` may have created (`$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`, or the folder `/tmp/backscratcher-code-server-<uid>/`).
 - **Client-side files**: `uninstall` does not delete files on the client. The user deletes `~/.config/backscratcher-code-server/<target name>/config.yaml` (it contains the password) and the archives and extensions that `download` fetched into `packages/` when they are no longer needed (the agent asks the user before deleting them).
 
 File locations on the target are listed below.  
@@ -248,8 +248,8 @@ Table: Disk usage on the target (approximate)
 - The peak usage during installation equals the total: the extracted tree is moved within the same file system, never held twice.
 - Logs and caches grow after startup. A headless start added less than 1 MiB, but browser use and additional extensions add more.
 - Installation needs **about 1 GiB** free on the file system of the home directory (Windows: `%LOCALAPPDATA%`). The skill checks it with `available_bytes` of `fs_stat` before sending the kit, and `transfer_push` checks before transferring. `install` checks the space it needs for code-server and the rest (`CODE_SERVER_INSTALL_MIB` in `version.env`, 768 MiB) before extracting and exits without extracting anything if it is short.
-- The kit stays after installation (it is used to reinstall and to reapply extensions). Remove it with an uninstall using `--purge` when it is no longer needed.
-- After a successful install, `install` deletes the release archive it used (about 300 MiB) from the kit's `packages/`.
+- The scripts and extensions of the kit stay after installation (they are used to reapply extensions). Remove it with an uninstall using `--purge` when it is no longer needed.
+- After a successful install, `install` deletes the release archive it used (about 300 MiB) from the kit's `packages/`. To reinstall code-server, transfer the archive again.
 
 ## Updating the version
 

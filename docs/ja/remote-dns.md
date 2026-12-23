@@ -58,7 +58,7 @@ backscratcher bridge --remote-dns -- \
 
 ソースからビルドする場合は、接続先と同じ CPU アーキテクチャーかつ接続先以下のバージョンの glibc を持つ環境で `make dns-lib` を実行します。`--remote-dns-library` を省略すると、接続先の `cc` で同梱の C ソースからセッション開始時にアダプターを作成します。
 
-アダプターには版の印 (シンボル `backscratcher_dns_adapter_v2`) があります。`--remote-dns-library` に指定したライブラリにこの印がない場合 (別版のソースから作成したものなど) は、読み込まずに起動時にエラーで停止します。`backscratcher` 本体と同じリリース アーカイブのアダプターを使ってください。
+アダプターには版の印 (シンボル `backscratcher_dns_adapter_v2`) があります。`--remote-dns-library` に指定したライブラリにこの印がない場合 (別版のソースから作成したものなど) は、読み込まず、アダプターなしで続行します。`--remote-dns-require` を指定した場合は、起動時にエラーで停止します。`backscratcher` 本体と同じリリース アーカイブのアダプターを使ってください。
 
 ### 有効時の動作
 
@@ -207,7 +207,7 @@ Table: 終わり方と設定の扱い
 起動時に片付ける対象は、コメントが `backscratcher-remote-dns` (手動手順の規則を含む) か、動いていないプロセスの ID を持つ規則です。空の揮発性の `DnsPolicyConfig` キーと、メトリック 9999 のループバックのデフォルト ルートも片付けます。稼働中の別セッションの規則があれば起動時にエラーで停止します。行った設定は `sys_get_info` の `remote_dns_configured` で確認できます。
 
 > [!IMPORTANT]
-> 揮発性であっても、設定がある間はマシン全体の名前解決に影響し、接続先のすべてのユーザーとサービスが対象になります。`--remote-dns-configure` を指定する前に、変更内容 (NRPT 規則、必要な場合のループバックのデフォルト ルート、接続先の `backscratcher` が強制終了されると次の起動か再起動まで残ること) を利用者に示し、承諾を得てください。見張りのプロセスを起動できない環境では、強制終了されると `backscratcher remote-dns cleanup`、次の起動、再起動のいずれかまで残ることも伝えてください。手動設定の手順で変更する場合も同じです。エージェントは承諾なしにこのオプションを付けたり、手動設定のコマンドを実行したりしてはいけません。
+> 揮発性であっても、設定がある間はマシン全体の名前解決に影響し、接続先のすべてのユーザーとサービスが対象になります。`--remote-dns-configure` を指定する前に、変更内容 (NRPT 規則、必要な場合のループバックのデフォルト ルート) を利用者に示し、承諾を得てください。見張りのプロセスを起動できない環境では、強制終了されると `backscratcher remote-dns cleanup`、次の起動、再起動のいずれかまで残ることも伝えてください。手動設定の手順で変更する場合も同じです。エージェントは承諾なしにこのオプションを付けたり、手動設定のコマンドを実行したりしてはいけません。
 
 接続ユーザーが管理者で、昇格済みのセッションである必要があります。Windows の OpenSSH は、公開鍵認証の管理者には昇格済みのトークンを渡します。昇格していない場合は起動時にエラーで停止します。
 
@@ -457,7 +457,7 @@ Table: Windows の接続先での検証済みの範囲
 ## 制限
 
 - Windows の接続先に固有の条件と制限は [Windows の接続先](#windows-の接続先) も参照してください。
-- アダプターが中継するのは Linux / glibc 接続先の `getaddrinfo` のみです (接続元は backscratcher が対応する各 OS)。musl (Alpine など)、静的バイナリ、setuid で無視される `LD_PRELOAD`、独自 DNS 実装、`CGO_ENABLED=0` の Go プログラム、Node.js の `dns.resolve*`、逆引き、`gethostbyname` はアダプターの対象外で、musl 向けのアダプターは作成しません。これらは DNS サーバーと `--remote-dns-configure` (root) で中継できます ([Linux での名前解決の経路ごとの結果](#linux-での名前解決の経路ごとの結果))。
+- アダプターが中継するのは Linux / glibc 接続先の `getaddrinfo` のみです (接続元は backscratcher が対応する各 OS)。musl (Alpine など)、静的バイナリ、setuid で無視される `LD_PRELOAD`、独自 DNS 実装、`CGO_ENABLED=0` の Go プログラム、Node.js の `dns.resolve*`、`gethostbyname`、逆引きはアダプターの対象外で、musl 向けのアダプターは作成しません。逆引き以外は DNS サーバーと `--remote-dns-configure` (root) で中継できます ([Linux での名前解決の経路ごとの結果](#linux-での名前解決の経路ごとの結果))。DNS サーバーが中継するのは A と AAAA だけのため、逆引きは中継できません。
 - `--remote-dns-configure` (Linux) は `/etc/resolv.conf` の中身のみを書き換え、`/etc/hosts`、`/etc/nsswitch.conf`、`nscd` や `systemd-resolved` のキャッシュは変更しません。DHCP クライアント、NetworkManager、`resolvconf` などがファイルを書き換える環境では上書きされる場合があり、その際は終了時に元へ戻しません。
 - `--remote-dns-configure` (Linux) は存在しない `/etc/resolv.conf` を作成せず、なければ起動時にエラーで停止します。元の `search`・`domain`・`options` 以外の行 (`sortlist` など) は書き換え中は使われません。
 - `--remote-dns-configure` (Linux) では見張りプロセスがないため、強制終了後に残った変更は次の起動か `remote-dns cleanup` まで残ります。プロセス ID が別プロセスに再利用された場合は、開始時刻を比較して同じプロセスとみなされなければ片付けます。

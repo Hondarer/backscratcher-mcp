@@ -51,7 +51,7 @@ flowchart TB
 
 Figure: Relationship between MCP tool checks and OS permission boundaries
 
-`backscratcher` runs only while connected and cleans up the processes and listeners it started when the connection ends ([Runs only while connected](user-guide.md#runs-only-while-connected)). `backscratcher` itself neither listens on a port nor stays resident, so it leaves no path to reach the target and no resource-holding process behind while it is not in use.
+`backscratcher` runs only while connected and cleans up the processes and listeners it started, as far as possible, when the connection ends ([Runs only while connected](user-guide.md#runs-only-while-connected)). `backscratcher` itself neither listens on a port nor stays resident, so it leaves no path to reach the target through `backscratcher` while it is not in use. A program that detaches itself from `backscratcher` can leave processes behind (for example, [Ending and removal of VS Code Remote - SSH](vscode-remote-ssh.md#ending-and-removal)).
 
 ## Dedicated user and key
 
@@ -61,7 +61,7 @@ Create a dedicated OS user for the agent on the target with minimal privileges.
 - Grant write access via group permissions or ACLs only to directories that require modification.
 - Grant administrator privileges for specific commands via [Configuring sudo](#configuring-sudo).
 
-Generate a dedicated SSH key for the agent, separate from personal or other service keys. Revoking this key immediately cuts off agent access.
+Generate a dedicated SSH key for the agent, separate from personal or other service keys. Revoking this key blocks new connections from the agent. It does not end sessions that are already connected; disconnect them separately.
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/id_backscratcher -C "backscratcher agent"
@@ -69,7 +69,7 @@ ssh-keygen -t ed25519 -f ~/.ssh/id_backscratcher -C "backscratcher agent"
 
 Configure the dedicated key per target in the client's `~/.ssh/config`.
 
-```{.text caption="~/.ssh/config (client)"}
+```text
 Host target
     HostName 192.0.2.10
     User bsagent
@@ -78,11 +78,13 @@ Host target
     RequestTTY no
 ```
 
+CodeBlock: `~/.ssh/config` (client)
+
 When connecting through a jump host, add the corresponding next-hop configuration to `~/.ssh/config` on the jump host.
 
 ## Restriction options
 
-Startup options limit the operations allowed through `backscratcher` (the target is read-only by default, and tools that change the target and write transfers need `--allow-write`; other unspecified items remain unrestricted; see [Options](reference.md#options) and [Restrictions (policy)](reference.md#restrictions-policy) in the Reference).
+Startup options limit the operations allowed through `backscratcher` (the target is read-only by default, and tools that change the target and write transfers need `--allow-write`; other unspecified items remain unrestricted, except for the limits on running jobs and commands (`--max-jobs`, `--max-exec`); see [Options](reference.md#options) and [Restrictions (policy)](reference.md#restrictions-policy) in the Reference).
 
 Running jobs and commands have the following limits. The defaults apply when the options are omitted. `0` means no limit. A call at the limit fails at once and does not wait.
 
@@ -99,7 +101,7 @@ Table: Examples of restriction options
 |---|---|
 | Troubleshooting only (no changes) | None (the default read-only mode) |
 | Reading logs and configs only | `--tools files,search --allow-read-path /var/log --allow-read-path /etc/app` |
-| Development in a specific directory | `--tools files,search,exec --allow-path /srv/app --allow-command git,make,go,npm,node` |
+| Development in a specific directory | `--allow-write --tools files,search,exec --allow-path /srv/app --allow-command git,make,go,npm,node` |
 | Require user confirmation before changes | `--confirm destructive` |
 | Block external network connections | `--allow-host localhost,127.0.0.1,::1,unix:/var/run/*.sock` |
 | Refuse loopback and private addresses (only when needed) | `--deny-private`. Also pass `--deny-unresolved` to refuse a proxied destination name that cannot be resolved locally. To refuse them for the proxy and local forwards, pass `--proxy-deny-private`, `--proxy-deny-unresolved`, and `--forward-local-deny-private` to `bridge` |
@@ -107,7 +109,7 @@ Table: Examples of restriction options
 
 Keep the following points in mind when configuring restriction options.
 
-- Restrictions validate tool arguments only. If the `exec` group (`exec_run`, etc.) is published, spawned commands can access arbitrary files and network destinations. To enforce strict boundaries, exclude `exec` via `--tools` or restrict allowed binaries via `--allow-command` (allowing shells such as `sh` or `powershell` permits arbitrary command execution).
+- Restrictions validate tool arguments only. If the `exec` group (`exec_run`, etc.) is published, spawned commands can access arbitrary files and network destinations. To enforce strict boundaries, exclude `exec` via `--tools` or restrict allowed binaries via `--allow-command` (allowing shells such as `sh` or `powershell`, or programs that can start other commands such as `make`, `npm`, or `node`, permits arbitrary command execution).
 - For operations that change an entry itself (`fs_remove`, `fs_move`, the destination of `fs_copy`, `fs_symlink`, and `save_to` of `net_request_http`), a path to a symbolic link that ends with a path separator (`/`, or `\` on Windows) is rejected, because a trailing separator makes the OS follow the link. Name the link without the trailing separator.
 - A `unix:` rule of `--allow-host` matches the socket path both as given and with symbolic links resolved, so a link inside an allowed directory cannot reach a socket outside it.
 - The CIDR of deny rules such as `--proxy-deny-host` judges an IPv6 address with a zone ID (`fe80::1%eth0`) by the address without the zone ID, and refuses a destination that cannot be parsed as an address.
@@ -134,25 +136,31 @@ While `--allow-command` is set, environment variables are handled as follows so 
 ## Pinning the command to start
 
 Setting `command=` in the target's `authorized_keys` restricts the dedicated key to running `backscratcher`.  
-Even if the key is compromised, interactive shell access and port forwarding are blocked, and all tool calls are recorded in the audit log.
+Even if the key is compromised, interactive shell access and commands outside `backscratcher` are blocked, and all tool calls are recorded in the audit log. `command=` alone does not block `sshd` features such as port forwarding, so add `no-port-forwarding`, `no-agent-forwarding`, `no-X11-forwarding`, and `no-pty` as in the following examples.
 
 > [!IMPORTANT]
 > `backscratcher`'s [HTTP proxy through the client](client-proxy.md), [port forwarding](port-forward.md), and [client-side name resolution (remote-dns)](remote-dns.md) do not use `sshd` forwarding, so `no-port-forwarding` and `AllowTcpForwarding no` do not block them. They are available only when the target is started with `--permit-proxy`, `--permit-forward-local`, `--permit-forward-remote`, or `--remote-dns`. To prohibit them, omit these options from `command=`.
 
-```{.text caption="~bsagent/.ssh/authorized_keys (Linux target)"}
+```text
 command="/opt/backscratcher/backscratcher --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-```{.text caption="C:\Users\bsagent\.ssh\authorized_keys (Windows target)"}
+CodeBlock: `~bsagent/.ssh/authorized_keys` (Linux target)
+
+```text
 command="C:/tools/backscratcher.exe --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
+
+CodeBlock: `C:\Users\bsagent\.ssh\authorized_keys` (Windows target)
 
 With `command=`, any command supplied by the client is ignored and `backscratcher` always starts (the agent registration command only needs `ssh -T target`).  
 Including [restriction options](#restriction-options) in `command=` prevents the client from removing them.
 
-```{.text caption="~bsagent/.ssh/authorized_keys (pinned to read-only)"}
+```text
 command="/opt/backscratcher/backscratcher --mcp --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
+
+CodeBlock: `~bsagent/.ssh/authorized_keys` (pinned to read-only)
 
 A `command=` without `--allow-write` pins the target to read-only. To allow writes, include `--allow-write` in `command=`, for example `command="/opt/backscratcher/backscratcher --mcp --allow-write --redact"`. `bridge` and `session start` can connect to a read-only target, and `transfer_pull` works. Write transfers such as `transfer_push` are refused per operation with the error `the target is read-only (started without --allow-write), so transfers cannot <op>`.
 
@@ -165,27 +173,34 @@ A `command=` without `--allow-write` pins the target to read-only. To allow writ
 `no-pty` disables PTY allocation for the SSH session itself without affecting pseudo-terminals created by `backscratcher` for `pty` jobs.  
 To prepare a build tool environment for every connection, the [startup initialization](session-env.md#startup-initialization) options can also be written in `command=`. The target's login shell interprets the `command=` value, so quote values with spaces inside the double quotes (write a double quote inside `authorized_keys` as `\"`).
 
-```{.text caption="~bsagent/.ssh/authorized_keys (initializing at startup)"}
+```text
 command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
+CodeBlock: `~bsagent/.ssh/authorized_keys` (initializing at startup)
+
 The `--init-command` string is visible in the process list, so do not put secrets in it. When the default read-only mode (no `--allow-write`) or `--tools` hides `env_init` and `env_clear`, a failed initialization cannot be recovered during the connection.
 
-Without restriction options, `backscratcher` can run arbitrary commands with the connecting user's permissions. Enforce upper privilege bounds via the OS user and `sudoers`.
+With `--allow-write` and no other restriction options, `backscratcher` can run arbitrary commands with the connecting user's permissions. Enforce upper privilege bounds via the OS user and `sudoers`.
 
-```{.text caption="~bsagent/.ssh/authorized_keys (permitting remote forwards only, listening on port 15432)"}
+```text
 command="/opt/backscratcher/backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
+CodeBlock: `~bsagent/.ssh/authorized_keys` (permitting remote forwards only, listening on port 15432)
+
 To pin the command per user in `sshd_config`, use `ForceCommand`.
 
-```{.text caption="/etc/ssh/sshd_config (Linux target)"}
+```text
 Match User bsagent
     ForceCommand /opt/backscratcher/backscratcher --mcp
-    AllowTcpForwarding no
-    X11Forwarding no
+    DisableForwarding yes
     PermitTTY no
 ```
+
+CodeBlock: `/etc/ssh/sshd_config` (Linux target)
+
+`DisableForwarding yes` disables all forwarding: TCP, Unix domain socket, agent, and X11.
 
 ## Configuring sudo
 
@@ -197,9 +212,14 @@ The `sudo` option on administration tools (`proc_kill`, `svc_status`, `svc_contr
 
 List allowed commands by absolute path.
 
-```{.text caption="/etc/sudoers.d/bsagent"}
+```text
 bsagent ALL=(root) NOPASSWD: /usr/bin/systemctl status *, /usr/bin/systemctl restart nginx, /usr/bin/journalctl *
 ```
+
+CodeBlock: `/etc/sudoers.d/bsagent`
+
+> [!WARNING]
+> `*` in sudoers matches any arguments. `systemctl` and `journalctl` also start a pager when they have a terminal, and depending on their version and settings, a root shell may be opened from the pager. To narrow what is allowed, fix the arguments instead of using `*`, or add `NOEXEC` (`NOPASSWD: NOEXEC:`) so that an allowed command cannot start another command (this works only for dynamically linked commands). With fixed arguments, the `sudo` option of the administration tools may be refused because its arguments do not match.
 
 Have the agent invoke `sudo -n` via `argv` in `exec_run`.
 
@@ -213,9 +233,11 @@ Because `exec_sudo` executes `sudo -n -- sh -c '<command>'` internally, it canno
 
 Using `exec_sudo` with `NOPASSWD` requires allowing `sh`, which grants full root access. Restrict this to test environments where full root access is acceptable.
 
-```{.text caption="/etc/sudoers.d/bsagent"}
+```text
 bsagent ALL=(root) NOPASSWD: ALL
 ```
+
+CodeBlock: `/etc/sudoers.d/bsagent`
 
 Always edit `sudoers` files with `visudo -f /etc/sudoers.d/bsagent` to validate syntax.
 
@@ -229,7 +251,8 @@ Configure the agent to require user approval before running at least the followi
 - `exec_sudo`, `env_init`
 - `net_request_http`, `net_exchange` (can send outbound requests from the target)
 - `proc_kill`, `svc_control`, `reg_write`, `reg_delete`
-- `transfer_push`, `transfer_pull` (when using `bridge`)
+- `transfer_push`, `transfer_pull`, `forward_close` (when using `bridge`)
+- `proxy_rules_update` (when `--proxy-allow-rule-updates` is given to `bridge`)
 
 If the agent does not support per-tool approval, or to enforce approval on the target side, pass `--confirm destructive`.  
 `fs_mkdir` only creates new directories without modifying existing data, so it sets `destructiveHint: false`.
@@ -248,7 +271,7 @@ Table: Default base path of the audit log
 
 | OS | Default base path |
 |---|---|
-| Linux | `~/.local/state/backscratcher/audit.log` |
+| Linux | `~/.local/state/backscratcher/audit.log` (under `XDG_STATE_HOME` when it is set) |
 | Windows | `%LOCALAPPDATA%\backscratcher\audit.log` |
 
 The audit log is written with the connecting user's permissions. To prevent tampering by the agent, forward logs to an external log collector.
@@ -256,9 +279,9 @@ The audit log is written with the connecting user's permissions. To prevent tamp
 ### Daily files and retention
 
 `backscratcher` rotates log files daily by the target's local date, retains the current day plus the 5 most recent days, and automatically deletes older files (no `logrotate` configuration is needed).  
-When the day's file reaches `--log-max-bytes` (default `52428800`, 50 MiB; `0` means no size limit), it rotates to numbered siblings of the same day (`.1` through `.5`). Those siblings are deleted with the day once it is older than 5 days.  
+When the day's file reaches `--log-max-bytes` (default `52428800`, 50 MiB; `0` means no size limit), it rotates to numbered siblings of the same day (`.1` through `.5`). At most five siblings are kept per day: beyond that, the oldest one is deleted even on the same day. Siblings are also deleted with the day once it is older than 5 days.  
 Each record opens, appends to, and closes the file, preventing interleaved lines across concurrent sessions. A log file created for a record is readable by the owner only. A write failure does not fail the tool call; standard error receives a warning at most once a minute.  
-For retention beyond 5 days or beyond the day's size, forward logs to an external log management system.
+For retention beyond 5 days or beyond the limit of one day (the current file and five numbered siblings), forward logs to an external log management system.
 
 Undated `audit.log` files are not deleted automatically; remove them manually if unneeded.
 
@@ -273,7 +296,10 @@ Example `jq` queries:
 jq -c 'select(.msg == "tool_call" and .is_error)' audit-*.log
 
 # Mutating tool calls
-jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_edit", "fs_write", "fs_chmod", "fs_move", "fs_copy", "fs_symlink", "fs_remove"))' audit-*.log
+jq -c 'select(.tool | IN("exec_run", "exec_sudo", "job_start", "job_write", "job_stop", "env_init", "fs_edit", "fs_write", "fs_chmod", "fs_mkdir", "fs_move", "fs_copy", "fs_symlink", "fs_remove", "net_request_http", "net_exchange", "proc_kill", "svc_control", "reg_write", "reg_delete"))' audit-*.log
+
+# Transfers that write to the target (transfer_push of bridge and the like)
+jq -c 'select(.msg | IN("transfer_push", "transfer_mkdir", "transfer_symlink", "transfer_remove"))' audit-*.log
 ```
 
 ### What is recorded
@@ -306,7 +332,7 @@ Table: Default base path of the local audit log
 
 Initial placement, replacement and removal also work with a read-only target. `deploy.sh` (initial placement and replacement) and `uninstall.sh` (removal) of the backscratcher-connect skill operate the target with SSH commands through `remote.sh` and do not go through MCP, so the target option `--allow-write` does not matter. Replacing `backscratcher` with MCP tools (`transfer_push`, `fs_remove`, and so on) works only against a target started with `--allow-write`.
 
-`scripts/deploy.sh` of the backscratcher-connect skill performs the transfer, the SHA-256 check, and the version check automatically (steps 1, 2 and 5). It sends the binary again only when the SHA-256 of the binary on the target differs from the one in the skill's `bin/`, and skips the transfer when they are the same ([Deploying in the User Guide](user-guide.md#deploying-to-the-target)).
+`scripts/deploy.sh` of the backscratcher-connect skill performs the transfer, the SHA-256 check, the replacement of the executable, and the version check automatically (steps 1, 2 and 4, and the version check of step 5). It does not stop or resume connections. It sends the binary again only when the SHA-256 of the binary on the target differs from the one in the skill's `bin/`, and skips the transfer when they are the same ([Deploying in the User Guide](user-guide.md#deploying-to-the-target)).
 
 Update the local `backscratcher` (bridge and session) to the same version as the target. When you update `bin/` of the backscratcher-connect skill, also replace the executables copied from it (such as `~/.local/bin/backscratcher`). If only one side is updated, options and tool inputs may not match, and startup or calls may fail. In particular, protocol v3 (raw binary framing) is incompatible with protocol v2 and earlier, so mixing them fails during channel negotiation and requires updating both ends together (direct plain-MCP connections and `--no-transfer` relays without channel features stay plain JSON-RPC).
 

@@ -20,7 +20,7 @@ Figure: コンテナーへの接続構成
 
 - 対象は Linux コンテナー (Podman、Docker、Kubernetes Pod) のみです (Windows コンテナーは対象外です)。
 - `backscratcher` は静的リンクされた単一バイナリであるため、glibc ベースのイメージでも musl ベースのイメージ (Alpine Linux など) でも動作します。
-- 配置・確認用スクリプト (`.agents/skills/backscratcher-connect/scripts/`) を使用する場合は、コンテナー内に `sh` および `uname`、`id`、`dirname`、`ls`、`sha256sum`、`mkdir`、`chmod`、`mv`、`cat`、`rm` が必要です。シェルを含まないコンテナーについては [シェルのないコンテナー](#シェルのないコンテナー) を参照してください。
+- 配置・確認用スクリプト (`.agents/skills/backscratcher-connect/scripts/`) を使用する場合は、コンテナー内に `sh` および `uname`、`id`、`dirname`、`ls`、`sha256sum`、`mkdir`、`chmod`、`mv`、`cat`、`rm`、`cut`、`sed`、`df`、`tail`、`tr` が必要です。シェルを含まないコンテナーについては [シェルのないコンテナー](#シェルのないコンテナー) を参照してください。
 
 ## 経路の指定
 

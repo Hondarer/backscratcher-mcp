@@ -49,7 +49,7 @@ flowchart TB
 
 Figure: Deployment architecture of backscratcher
 
-Even across jump hosts, SSH port forwarding (`-L`, `-R`, `-D`, `ProxyJump`, `-W`) and SFTP are not used. Each hop runs a nested `ssh` command, so connections work even when `sshd` sets `AllowTcpForwarding no`.
+Even across jump hosts, SSH port forwarding (`-L`, `-R`, `-D`, `ProxyJump`, `-W`) and SFTP are not used in this configuration. Each hop runs a nested `ssh` command, so connections work even when `sshd` sets `AllowTcpForwarding no`. Only for Linux in WSL, a configuration with `ProxyJump` is recommended ([Connecting to Linux in WSL](#connecting-to-linux-in-wsl)).
 
 When the SSH connection itself from the local machine to the first host must pass through an authenticated HTTP proxy (for example, in environments where users connect using the proxy settings of Tera Term), set `backscratcher connect` as `ProxyCommand` in the Host block of `~/.ssh/config`. See [SSH route proxy](ssh-proxy.md) for the procedure.
 
@@ -128,7 +128,7 @@ Keeping processes or services running after disconnection (such as building resi
 
 ## Requirements
 
-The `backscratcher` release is a single statically linked executable that needs no glibc, Node.js, Python, or other runtime. It runs on Linux kernel 3.2 or later, including older distributions and musl-based systems such as Alpine Linux. It also runs on Windows 10 / Windows Server 2016 or later.
+The `backscratcher` release is a single statically linked executable that needs no glibc, Node.js, Python, or other runtime. It supports Linux kernel 3.2 or later (including musl-based systems such as Alpine Linux) and Windows 10 / Windows Server 2016 or later. For the environments that have and have not been verified, see [Verified scope](#verified-scope).
 
 Table: Requirements
 
@@ -251,7 +251,7 @@ OpenSSH for Windows (Win32-OpenSSH) gives the command an asynchronous I/O pipe (
 - If `BACKSCRATCHER_PROBE_QUOTE` is set to a non-empty value, `probe.sh` prints an error explaining that it is not needed because values are passed with `--args-b64`, and exits with status 2.
 - With `BACKSCRATCHER_PROBE_INFO=1`, `probe.sh` also calls `sys_get_info` after `tools/list` and prints the response on the line after `sys_get_info:`, letting you confirm that option values arrived as intended.
 
-Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. This procedure uses MCP tools, so it works only when the target is started with `--allow-write`. Replacement with `deploy.sh` and removal with `uninstall.sh` use SSH commands and work with the default read-only target. On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
+Once `backscratcher` is running, you can also upload newer versions via `fs_write` (`content_encoding: base64` with `offset`) or `transfer_push` and swap the binary with `exec_run`. This procedure uses MCP tools, so it works only when the target is started with `--allow-write`. Replacement with `deploy.sh` and removal with `uninstall.sh` use SSH commands and work with the default read-only target. On Windows, a running `backscratcher.exe` cannot be overwritten in place; upload to a temporary name and rename it before the next session.
 
 ### Removing
 
@@ -342,7 +342,7 @@ In nested SSH connections, each jump host initiates the next `ssh` hop. Either p
 
 For multi-hop routes or long startup flags, register a local wrapper script with the agent:
 
-```{.bash caption="~/bin/backscratcher-target (Linux / macOS client)"}
+```bash
 #!/bin/sh
 # Connect to backscratcher on target through hop1
 exec ssh -T -o BatchMode=yes -o ServerAliveInterval=30 hop1 \
@@ -350,11 +350,15 @@ exec ssh -T -o BatchMode=yes -o ServerAliveInterval=30 hop1 \
     /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-```{.bat caption="C:\Users\me\bin\backscratcher-target.cmd (Windows client)"}
+CodeBlock: `~/bin/backscratcher-target` (Linux / macOS client)
+
+```bat
 @echo off
 rem Connect to backscratcher on target through hop1
 ssh -T -o BatchMode=yes -o ServerAliveInterval=30 hop1 ssh -T -o BatchMode=yes -o ServerAliveInterval=30 target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe --mcp
 ```
+
+CodeBlock: `C:\Users\me\bin\backscratcher-target.cmd` (Windows client)
 
 `BatchMode=yes` fails immediately instead of hanging on password prompts, and `ServerAliveInterval` prevents idle connection drops.
 
@@ -407,7 +411,7 @@ Add `--scope project` to save the configuration in `.mcp.json` for team sharing.
 
 To auto-approve read-only tools in Claude Code, add the following to `.claude/settings.json`:
 
-```{.json caption=".claude/settings.json"}
+```json
 {
   "permissions": {
     "allow": [
@@ -434,9 +438,11 @@ To auto-approve read-only tools in Claude Code, add the following to `.claude/se
 }
 ```
 
+CodeBlock: `.claude/settings.json`
+
 ### VS Code
 
-```{.json caption=".vscode/mcp.json"}
+```json
 {
   "servers": {
     "backscratcher": {
@@ -447,6 +453,8 @@ To auto-approve read-only tools in Claude Code, add the following to `.claude/se
   }
 }
 ```
+
+CodeBlock: `.vscode/mcp.json`
 
 Without `bridge`, set `command` to `"ssh"` and `args` to `["-T", "hop1", "ssh", "-T", "target", "C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe", "--mcp"]`. With a wrapper script, set `command` to the script path and leave `args` empty.
 
@@ -586,14 +594,14 @@ All running jobs terminate when the SSH session disconnects ([Runs only while co
 
 When registered with `bridge`, prompts such as "transfer local `dist/` to `/srv/app/dist` on the target" or "download `/var/log/app` into the local `logs/` directory" use `transfer_push` and `transfer_pull`.
 
-- File data bypasses the agent context, streaming in 1 MiB chunks into a temporary file verified by SHA-256 before renaming.
+- File data bypasses the agent context, streaming in 256 KiB chunks into a temporary file verified by SHA-256 before renaming.
 - Free space on the target is checked before the transfer starts; if it is insufficient, nothing is written. When placing large files by other means, check the free space first with `available_bytes` of `fs_stat`.
 - Identical files at the destination are skipped automatically, allowing repeated runs to act as a differential sync.
 - Existing files with different content are skipped unless `overwrite: true` is set. `exclude` filters out patterns such as `.git` or `node_modules`, and transferred files keep their modification times and Linux executable bits.
 
 Files accessible via HTTP/HTTPS from the target can be downloaded directly to a target path using `save_to` in `net_request_http`.
 
-Without `bridge`, files can be transferred in chunks via `fs_read` and `fs_write` (`base64`, `offset`), though this passes data through the agent context and is practical only up to a few megabytes (`offset` writes are idempotent and can resume from `fs_stat` `size`).
+Without `bridge`, files can be transferred in chunks via `fs_read` and `fs_write` (both with `content_encoding: base64` and `offset`), though this passes data through the agent context and is practical only up to a few megabytes (`offset` writes are idempotent and can resume from `fs_stat` `size`).
 
 ### Port forwarding, HTTP proxy, name resolution, and remote IDEs
 

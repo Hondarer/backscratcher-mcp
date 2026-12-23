@@ -56,12 +56,12 @@ Table: 必要なオプション
 
 | 場所 | オプション | 内容 |
 | --- | --- | --- |
-| 接続先 | `--permit-forward-local` | ローカル転送を許可する。`--allow-host` を併用している場合は `127.0.0.1:80[0-7]?` も許可に含める |
+| 接続先 | `--allow-write`、`--permit-forward-local` | 導入のための書き込みとコマンドの実行、およびローカル転送を許可する。`--allow-host` を併用している場合は `127.0.0.1:80[0-7]?` も許可に含める |
 | `bridge` | `--forward-local-allow-host '127.0.0.1:80[0-7]?'` | エージェントが `forward_open` で開ける宛先を、接続先の code-server 用ポート (8000〜8079) に限定する |
 
 ```bash
 backscratcher bridge --forward-local-allow-host '127.0.0.1:80[0-7]?' \
-    -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
+    -- ssh -T target /path/to/backscratcher --mcp --allow-write --permit-forward-local
 ```
 
 - `80[0-7]?` は許可規則のポート glob であり、8000〜8079 に一致します。シェルに展開されないよう引用符で囲んでください。
@@ -192,7 +192,7 @@ Table: 表示言語の指定
 追加の拡張機能を導入する場合は、次のいずれかの方法を使用します。
 
 - **`.vsix` ファイルの転送**: クライアント側に用意した `.vsix` ファイルをエージェントが接続先へ転送し、`install --extension <ファイル>` で導入します。
-- **[クライアント経由 HTTP プロキシ](client-proxy.md) の利用**: 接続先の `--permit-proxy` と `bridge` の `--proxy` を有効にし、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` を指定します (`--proxy-allow-host` はカンマ区切り非対応のため宛先ごとに指定します)。code-server は `HTTPS_PROXY` 経由でマーケットプレースに接続するため、`install --extension <ID>` でもブラウザー上の拡張機能ビューからでも導入できます。
+- **[クライアント経由 HTTP プロキシ](client-proxy.md) の利用**: 接続先の `--permit-proxy` と `bridge` の `--proxy` を有効にし、`--proxy-allow-host open-vsx.org:443` と `--proxy-allow-host openvsx.eclipsecontent.org:443` を指定します (カンマ区切りで 1 つの `--proxy-allow-host` にまとめることもできます)。code-server は `HTTPS_PROXY` 経由でマーケットプレースに接続するため、`install --extension <ID>` でもブラウザー上の拡張機能ビューからでも導入できます。
 - **接続先自身への通信**: `HTTPS_PROXY` または `HTTP_PROXY` が設定されている場合、`start` は `NO_PROXY` に `127.0.0.1`、`localhost`、`::1` を加えて code-server を起動します。ターミナルと拡張機能から接続先の自身 (`127.0.0.1`、`localhost`) への要求はプロキシを通りません。
 
 ブラウザーの拡張機能ビューを使用する場合、操作によって通信元が異なります。
@@ -210,7 +210,7 @@ Table: 拡張機能ビューの通信経路
 ## 停止とアンインストール
 
 - **停止**: エージェントが `forward_close` と `job_stop` を実行します (MCP セッションの終了時にも自動停止します)。
-- **アンインストール**: `job_stop` の後に `uninstall` スクリプトを実行します。既定では code-server 本体のみを削除し、設定ファイル、ユーザー データ、拡張機能、転送済みキットは残します。`--purge` (Windows では `-Purge`) を指定すると、これらもすべて削除します。Linux では、`start.sh` が作ることがある一時ディレクトリのソケットのフォルダー (`/tmp/backscratcher-code-server-<uid>/` と `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`) も削除します。
+- **アンインストール**: `job_stop` の後に `uninstall` スクリプトを実行します。既定では code-server 本体のみを削除し、設定ファイル、ユーザー データ、拡張機能、転送済みキットは残します。`--purge` (Windows では `-Purge`) を指定すると、これらもすべて削除します。Linux では、`start.sh` が作ることがあるセッション用のソケット (`$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`、または `/tmp/backscratcher-code-server-<uid>/` のフォルダー) も削除します。
 - **クライアント側のファイル**: `uninstall` は、クライアントのファイルを削除しません。パスワードを含む `~/.config/backscratcher-code-server/<接続先名>/config.yaml` と、`download` が取得した `packages/` のアーカイブと拡張機能は、不要になった時点でユーザーが削除します (エージェントは、削除の前にユーザーに確認します)。
 
 接続先でのファイル配置先は次のとおりです。  
@@ -249,8 +249,8 @@ Table: 接続先のディスク使用量 (概算値)
 - 導入中の一時的な使用量のピークは合計値と同じです (展開した本体は同じファイル システム上で移動するため、二重には使用しません)。
 - 起動後はログとキャッシュが増えます。ヘッドレス起動での計測では 1 MiB 未満でしたが、ブラウザーでの利用や追加の拡張機能に応じて増加します。
 - 導入前に、ホーム ディレクトリ (Windows は `%LOCALAPPDATA%`) のファイル システムに **約 1 GiB** の空きが必要です。スキルは転送前に `fs_stat` の `available_bytes` で空き容量を確認し、`transfer_push` も転送前に確認します。`install` は展開前に本体などの導入に必要な空き (`version.env` の `CODE_SERVER_INSTALL_MIB`、768 MiB) を確認し、足りなければ何も展開せずに終了します。
-- キットは導入後も残ります (再導入と拡張機能の再適用に使用します)。不要な場合は `--purge` 付きのアンインストールで削除します。
-- `install` は、導入に成功すると、使った配布アーカイブ (約 300 MiB) をキットの `packages/` から削除します。
+- キットのスクリプトと拡張機能は、導入後も残ります (拡張機能の再適用に使用します)。不要な場合は `--purge` 付きのアンインストールで削除します。
+- `install` は、導入に成功すると、使った配布アーカイブ (約 300 MiB) をキットの `packages/` から削除します。本体を再導入する場合は、アーカイブを転送し直します。
 
 ## 版の更新
 

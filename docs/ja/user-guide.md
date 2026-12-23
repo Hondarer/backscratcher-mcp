@@ -49,7 +49,7 @@ flowchart TB
 
 Figure: backscratcher の配置構成
 
-中継サーバーを経由する場合も、SSH のポート転送 (`-L`、`-R`、`-D`、`ProxyJump`、`-W`) や SFTP は使用しません。中継サーバー上で次の `ssh` を入れ子で起動するため、sshd の `AllowTcpForwarding no` の影響を受けずに接続できます。
+中継サーバーを経由する場合も、SSH のポート転送 (`-L`、`-R`、`-D`、`ProxyJump`、`-W`) や SFTP は、この構成では使用しません。中継サーバー上で次の `ssh` を入れ子で起動するため、sshd の `AllowTcpForwarding no` の影響を受けずに接続できます。WSL の Linux へ接続する場合だけは、`ProxyJump` を使う構成を推奨します ([WSL の Linux への接続](#wsl-の-linux-への接続))。
 
 手元から最初の接続先までの SSH 接続そのものが認証付きの HTTP プロキシを通る環境 (Tera Term のプロキシ設定で接続している環境など) では、`~/.ssh/config` の Host ブロックの `ProxyCommand` に `backscratcher connect` を指定します。手順は [SSH 経路プロキシ](ssh-proxy.md) を参照してください。
 
@@ -128,7 +128,7 @@ Table: 切断時に片付けるもの
 
 ## 必要なもの
 
-リリース版の `backscratcher` は静的リンクした単一の実行ファイルで、glibc、Node.js、Python などのランタイムは不要です。Linux カーネル 3.2 以降なら、古いディストリビューションや musl を使う Alpine Linux でも動作します。Windows 10 / Windows Server 2016 以降にも対応します。
+リリース版の `backscratcher` は静的リンクした単一の実行ファイルで、glibc、Node.js、Python などのランタイムは不要です。対応する範囲は、Linux カーネル 3.2 以降 (musl を使う Alpine Linux を含む) と、Windows 10 / Windows Server 2016 以降です。動作を確認した環境と未検証の環境は、[検証済みの範囲](#検証済みの範囲) を参照してください。
 
 Table: 必要なもの
 
@@ -251,7 +251,7 @@ Windows の OpenSSH (Win32-OpenSSH) は、コマンドの標準入力に非同�
 - 環境変数 `BACKSCRATCHER_PROBE_QUOTE` を空でない値で設定した場合は、値は `--args-b64` で渡すため不要である旨のエラーを出力し、終了コード 2 で終了します。
 - 環境変数 `BACKSCRATCHER_PROBE_INFO=1` を設定すると、`tools/list` に続けて `sys_get_info` を呼び出し、`sys_get_info:` 行の次の行に応答を表示します。オプションの値が意図どおりに届いたかを確認できます。
 
-一度 `backscratcher` を配置した後は、新バージョンを `fs_write` (`base64` と `offset`) または `transfer_push` で転送し、`exec_run` で置き換えることもできます。この手順は MCP のツールを使うため、接続先を `--allow-write` 付きで起動している場合だけ使えます。`deploy.sh` による入れ替えと `uninstall.sh` による削除は SSH のコマンドで行うため、既定の読み取り専用の接続先でも使えます。Windows では実行中の `backscratcher.exe` を上書きできないため、別名で転送し、次回接続前にリネームしてください。
+一度 `backscratcher` を配置した後は、新バージョンを `fs_write` (`content_encoding: base64` と `offset`) または `transfer_push` で転送し、`exec_run` で置き換えることもできます。この手順は MCP のツールを使うため、接続先を `--allow-write` 付きで起動している場合だけ使えます。`deploy.sh` による入れ替えと `uninstall.sh` による削除は SSH のコマンドで行うため、既定の読み取り専用の接続先でも使えます。Windows では実行中の `backscratcher.exe` を上書きできないため、別名で転送し、次回接続前にリネームしてください。
 
 ### 取り除く
 
@@ -342,7 +342,7 @@ ssh -G target | Select-String '^(hostname|user|port|proxyjump|proxycommand|ident
 
 多段接続や起動オプションが長い場合は、ローカルに接続用ラッパー スクリプトを作成してエージェントに登録すると管理しやすくなります。
 
-```{.bash caption="~/bin/backscratcher-target (Linux / macOS クライアント)"}
+```bash
 #!/bin/sh
 # hop1 経由で target の backscratcher に接続する
 exec ssh -T -o BatchMode=yes -o ServerAliveInterval=30 hop1 \
@@ -350,11 +350,15 @@ exec ssh -T -o BatchMode=yes -o ServerAliveInterval=30 hop1 \
     /tmp/backscratcher-1000/backscratcher --mcp
 ```
 
-```{.bat caption="C:\Users\me\bin\backscratcher-target.cmd (Windows クライアント)"}
+CodeBlock: `~/bin/backscratcher-target` (Linux / macOS クライアント)
+
+```bat
 @echo off
 rem hop1 経由で target の backscratcher に接続する
 ssh -T -o BatchMode=yes -o ServerAliveInterval=30 hop1 ssh -T -o BatchMode=yes -o ServerAliveInterval=30 target C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe --mcp
 ```
+
+CodeBlock: `C:\Users\me\bin\backscratcher-target.cmd` (Windows クライアント)
 
 `BatchMode=yes` は認証失敗時にパスワード入力待ちで停止せず即座にエラー終了させ、`ServerAliveInterval` は無通信時の経路切断を防ぎます。
 
@@ -407,7 +411,7 @@ claude mcp add backscratcher -- ~/bin/backscratcher-target
 
 Claude Code で読み取り専用ツールのみを自動許可する場合は、`.claude/settings.json` に次を設定します。
 
-```{.json caption=".claude/settings.json"}
+```json
 {
   "permissions": {
     "allow": [
@@ -434,9 +438,11 @@ Claude Code で読み取り専用ツールのみを自動許可する場合は�
 }
 ```
 
+CodeBlock: `.claude/settings.json`
+
 ### VS Code
 
-```{.json caption=".vscode/mcp.json"}
+```json
 {
   "servers": {
     "backscratcher": {
@@ -447,6 +453,8 @@ Claude Code で読み取り専用ツールのみを自動許可する場合は�
   }
 }
 ```
+
+CodeBlock: `.vscode/mcp.json`
 
 `bridge` を挟まない場合は `command` を `"ssh"`、`args` を `["-T", "hop1", "ssh", "-T", "target", "C:/Users/alice/AppData/Local/Temp/backscratcher/backscratcher.exe", "--mcp"]` にします。接続用スクリプトを使う場合は `command` にスクリプトのパスを指定し、`args` を空にします。
 
@@ -586,14 +594,14 @@ SSH セッションが切断されると実行中のジョブはすべて停止�
 
 `bridge` を挟んで登録している場合は、「ローカルの `dist/` を接続先の `/srv/app/dist` に転送して」「接続先の `/var/log/app` をローカルの `logs/` に取得して」と指示すると、`transfer_push` と `transfer_pull` が使用されます。
 
-- ファイル内容はエージェントのコンテキストを通らず、1 MiB 単位で転送して SHA-256 照合後にリネームされます。
+- ファイル内容はエージェントのコンテキストを通らず、256 KiB 単位で転送して SHA-256 照合後にリネームされます。
 - 転送前に接続先の空き容量を確認し、足りない場合は何も書き込まずに中止します。そのほかの方法で大きなファイルを配置する場合も、`fs_stat` の `available_bytes` で事前に空き容量を確認できます。
 - 転送先に同一内容のファイルが存在する場合は転送を省略するため、再実行すると差分同期として動作します。
 - 転送先に内容の異なるファイルが存在する場合は、`overwrite: true` を指定しない限り上書きしません。`exclude` で `.git` や `node_modules` 等を除外でき、転送したファイルの更新時刻と Linux の実行権限も維持されます。
 
 接続先から直接到達できる URL のファイルは、`net_request_http` の `save_to` で接続先へ直接ダウンロードできます。
 
-`bridge` を使わない場合も、`fs_read` (`base64`、`offset`) と `fs_write` (`base64`、`offset`) で分割転送できますが、データがエージェントのコンテキストを通過するため数 MB 程度までの利用にとどめてください (`offset` 指定の書き込みはべき等なため、中断時は `fs_stat` の `size` から再開できます)。
+`bridge` を使わない場合も、`fs_read` と `fs_write` (どちらも `content_encoding: base64` と `offset`) で分割転送できますが、データがエージェントのコンテキストを通過するため数 MB 程度までの利用にとどめてください (`offset` 指定の書き込みはべき等なため、中断時は `fs_stat` の `size` から再開できます)。
 
 ### ポート転送・HTTP プロキシ・名前解決と開発環境の導入
 

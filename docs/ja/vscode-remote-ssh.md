@@ -70,11 +70,11 @@ Table: 必要なオプション
 
 | 起動する側 | オプション |
 | --- | --- |
-| 接続先 | `--permit-forward-local` (`--allow-host` を使う場合は `127.0.0.1:2222` も許可する) |
+| 接続先 | `--allow-write`、`--permit-forward-local` (`--allow-host` を使う場合は `127.0.0.1:2222` も許可する) |
 | bridge | `--forward-local-allow-host '127.0.0.1:2222'` |
 
 ```text
-backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
+backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --allow-write --permit-forward-local
 ```
 
 Copilot Chat などを使う場合は、さらに [プロキシ経由の通信](#プロキシ経由の通信) のオプションを加えます。

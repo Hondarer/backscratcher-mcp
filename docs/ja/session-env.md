@@ -104,7 +104,7 @@ WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNl
 
 出力された 1 行を接続先のコマンド ラインの `--args-b64` の値にします。引用の要らないオプション (`--init-timeout 2m` など) は、`--args-b64` と並べてそのまま書けます。MCP クライアントの JSON 設定では、`args` の要素として渡します。
 
-```{.json caption=".vscode/mcp.json"}
+```json
 {
   "servers": {
     "backscratcher": {
@@ -115,6 +115,8 @@ WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNl
   }
 }
 ```
+
+CodeBlock: `.vscode/mcp.json`
 
 `backscratcher args decode` に値を渡すと、各オプションを JSON の文字列表記で 1 行に 1 つ表示するため、値が意図どおりかを確認できます。
 

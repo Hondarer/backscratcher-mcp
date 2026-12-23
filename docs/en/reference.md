@@ -177,7 +177,7 @@ Each SSH session runs an independent `backscratcher` process. Concurrent connect
 
 ## Restrictions (policy)
 
-When no restriction options are specified, `backscratcher` publishes all tools and runs with the full permissions of the connecting user.  
+By default, `backscratcher` is read-only and does not publish the tools that change the target ([Read-only (default)](#read-only-default)). With `--allow-write` and no other option, it publishes all tools and runs with the full permissions of the connecting user.  
 Only explicitly configured policies are enforced. Active restrictions are reported to the agent via `restrictions` in [`sys_get_info`](tools.md#sys_get_info), the table at the top of [`help_get`](tools.md#help_get) when the topic is omitted (`overview`) or is `limits`, and `instructions` in the `initialize` response. The `policy` topic explains the flags only and does not include that table. Tool calls that violate a policy are rejected before execution with an error prefixed by `policy:`.
 
 ### Choosing tools (--tools)
@@ -574,4 +574,4 @@ Table: Verified scope
 - Path completion returns the entries of one directory and does not expand `~` or environment variables.
 - Log notifications use the MCP Logging feature (deprecated in protocol `2026-07-28`, working during the deprecation period). Suppressed events are not reported, so check every event in the audit log.
 - The `--init-command` string may be visible in the process list, so do not put secrets in it. When `env_init` and `env_clear` are not exposed, a failed startup initialization cannot be recovered during the connection.
-- Supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 13 or later (`bridge` only).
+- Supported operating systems are Windows 10 / Windows Server 2016 or later (`pty` requires Windows 10 1809 / Windows Server 2019 or later), Linux kernel 3.2 or later, and macOS 13 or later (local subcommands only; not supported as a target).

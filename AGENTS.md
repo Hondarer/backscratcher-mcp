@@ -31,7 +31,7 @@ Each feature document includes `## 検証済みの範囲` (`## Verified scope`) 
 
 - **Verified scope**: use a three-column table (`対象 | 状態 | 方法と環境` in Japanese; `Target | Status | Method and environment` in English). Write only `検証済` / `未検証` (`Verified` / `Unverified`) in the status column; put conditions, environments, and details in the other columns or surrounding text.
 - **Limitations**: use a bulleted list of out-of-scope items and known constraints.
-- **Captions**: place `Table: <caption text>` on the line before a table, separated by a blank line. Place `Figure: <caption text>` on the line after a Mermaid code block, separated by a blank line.
+- **Captions**: place `Table: <caption text>` on the line before a table, separated by a blank line. Place `Figure: <caption text>` on the line after a Mermaid code block, separated by a blank line. When a code block needs a caption, place `CodeBlock: <caption text>` on the line after it, separated by a blank line, and write file paths in the caption as inline code. A code fence holds only the name of the language.
 
 ```markdown
 ## Verified scope
@@ -47,6 +47,12 @@ Table: Verified scope
 
 - Out-of-scope item or known constraint.
 ```
+
+### Style
+
+Japanese text follows the rules of [Hondarer/pub_markdown](https://github.com/Hondarer/pub_markdown) (docsfw), which are maintained there: [writing](https://github.com/Hondarer/pub_markdown/blob/main/docs/japanese-technical-writing-guideline.md), [notation](https://github.com/Hondarer/pub_markdown/blob/main/docs/text_style_jp.md), [table captions](https://github.com/Hondarer/pub_markdown/blob/main/docs/table-caption.md), and [captions of figures and code blocks](https://github.com/Hondarer/pub_markdown/blob/main/docs/codeblock-caption.md). Where they differ from the rules of this repository, the rules of this repository take precedence: for example, the `検証済みの範囲` and `制限` headings, and the numbered step headings in `SKILL.md`.
+
+If you have a copy of that repository, run `python bin/text_style_jp.py --dry-run FILE` in it on each Japanese document that you changed, and review what it reports before you apply it with `--in-place`. When SudachiPy is missing, the tool tries to install it for the current user on its first run. CI does not run this tool.
 
 ### What documents do not contain
 

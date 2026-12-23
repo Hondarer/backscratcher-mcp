@@ -130,8 +130,9 @@ Table: Passing arguments
 | Form | Meaning |
 | --- | --- |
 | `KEY=VALUE` | Converted to the type in the input schema: strings as they are, integers, numbers and booleans (`true`, `false`) to their types, arrays and objects as JSON. For an array of strings, repeating the key adds one element each time |
-| `KEY=@FILE` | The contents of a local file. If the key takes a string, the contents are used as they are; otherwise they are read as JSON. Write `@@` for a string that starts with `@`. The file must be UTF-8 text. A file that is not valid UTF-8 is refused as wrong usage (exit code 2) without sending anything. Send binary files with `transfer_push`, or pass them as base64 with `encoding=base64` |
+| `KEY=@FILE` | The contents of a local file. If the key takes a string, the contents are used as they are; otherwise they are read as JSON. Write `@@` for a string that starts with `@`. The file must be UTF-8 text. A file that is not valid UTF-8 is refused as wrong usage (exit code 2) without sending anything. Send binary files with `transfer_push`, or pass them as base64 with `content_encoding=base64` |
 | `KEY=@-` | The contents of standard input, handled like `KEY=@FILE`. Only one key per call can use it, and it cannot be combined with `--json -`. Write `@./-` for a file named `-` |
+| `KEY:=JSON` | The value is read as JSON and checked against the type in the input schema (array, object, number, integer, boolean, string). `KEY:=@FILE` and `KEY:=@-` also work. Mixing it with `KEY=VALUE` for the same key, or repeating `KEY:=` for the same key, is wrong usage |
 | `--json FILE` | All arguments as a JSON object read from a file; `-` is standard input. `KEY=VALUE` takes precedence for the same key |
 
 Keys that are not in the input schema and values that cannot be converted fail without calling the tool (the message lists the valid keys).  
@@ -357,7 +358,7 @@ Tools that the target's `--confirm` requires the user to approve are handled as 
 
 - A foreground session without a terminal fails such tools without running them.
 - A detached session holds the call of such a tool. The user runs `backscratcher session approve [--session NAME]` in another terminal, where the question appears with the same display as in a foreground session, and answers `y` or `n`. The call is declined when no `approve` is connected, when nobody answers within 5 minutes, or when the call is cancelled. Only one `approve` runs at a time. `approve` exits with status 2 unless standard input and standard output are terminals.
-- Answers are accepted only from the session's terminal. Answers sent from `backscratcher call` or through the socket are not passed to the target.
+- Answers are accepted only from the terminal of a foreground session, or from the terminal of `session approve` for a detached session. Answers sent from `backscratcher call` are not passed to the target.
 
 The agent itself runs `backscratcher call`. If the CLI asked for confirmation, the agent could approve its own calls, so confirmation happens in the terminal the user watches.
 

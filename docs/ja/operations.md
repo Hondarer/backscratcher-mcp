@@ -51,7 +51,7 @@ flowchart TB
 
 Figure: MCP ツールの検査と OS の権限境界の関係
 
-`backscratcher` は接続している間だけ動作し、切断時には起動したプロセスや待ち受けを片付けて終了します ([接続中だけ動作する](user-guide.md#接続中だけ動作する))。`backscratcher` 自体は待ち受けポートを持たず常駐もしないため、利用していない間に接続先へ到達できる経路やリソースを占有するプロセスを残しません。
+`backscratcher` は接続している間だけ動作し、切断時には起動したプロセスや待ち受けを可能な限り片付けて終了します ([接続中だけ動作する](user-guide.md#接続中だけ動作する))。`backscratcher` 自体は待ち受けポートを持たず常駐もしないため、利用していない間に、`backscratcher` を経由して接続先へ到達する経路を残しません。起動したプログラムが `backscratcher` から離れて動く場合は、そのプロセスが残ることがあります (例: [VS Code Remote - SSH の終了と削除](vscode-remote-ssh.md#終了と削除))。
 
 ## 専用のユーザーと鍵
 
@@ -61,7 +61,7 @@ Figure: MCP ツールの検査と OS の権限境界の関係
 - 変更が必要なファイルやディレクトリにのみ、グループ権限または ACL で書き込みを許可します。
 - 管理者権限を要する操作は [sudo の設定](#sudo-の設定) で対象コマンドを個別に許可します。
 
-SSH 鍵もエージェント専用に作成し、他用途の鍵と分離します。鍵を失効させるだけでエージェントからのアクセスを即座に遮断できます。
+SSH 鍵もエージェント専用に作成し、他用途の鍵と分離します。鍵を失効させると、エージェントからの新しい接続を遮断できます。接続中のセッションは切れないため、別に切断してください。
 
 ```bash
 ssh-keygen -t ed25519 -f ~/.ssh/id_backscratcher -C "backscratcher agent"
@@ -69,7 +69,7 @@ ssh-keygen -t ed25519 -f ~/.ssh/id_backscratcher -C "backscratcher agent"
 
 クライアントの `~/.ssh/config` で接続先ごとに専用鍵を指定します。
 
-```{.text caption="~/.ssh/config (クライアント)"}
+```text
 Host target
     HostName 192.0.2.10
     User bsagent
@@ -78,11 +78,13 @@ Host target
     RequestTTY no
 ```
 
+CodeBlock: `~/.ssh/config` (クライアント)
+
 中継サーバーを経由する場合は、中継サーバー上の `~/.ssh/config` にも次段の接続設定を同様に記述します。
 
 ## 制限のオプション
 
-`backscratcher` の起動オプションで、エージェントに許可する操作範囲を制限できます (既定は読み取り専用で、変更系のツールと書き込みの転送には `--allow-write` が必要です。その他の項目は未指定なら制限されません。全オプションは [リファレンスのオプション](reference.md#オプション)、方針の詳細は [制限 (方針)](reference.md#制限-方針) を参照してください)。
+`backscratcher` の起動オプションで、エージェントに許可する操作範囲を制限できます (既定は読み取り専用で、変更系のツールと書き込みの転送には `--allow-write` が必要です。その他の項目は、実行数の上限 (`--max-jobs`、`--max-exec`) を除き、未指定なら制限されません。全オプションは [リファレンスのオプション](reference.md#オプション)、方針の詳細は [制限 (方針)](reference.md#制限-方針) を参照してください)。
 
 実行中のジョブとコマンドには、次の上限があります。未指定でも既定値が有効です。`0` を指定すると無制限になります。上限に達した呼び出しは待たず、直ちにエラーを返します。
 
@@ -99,7 +101,7 @@ Table: 制限のオプションの例
 |---|---|
 | 障害調査のみ (変更禁止) | 指定なし (既定の読み取り専用) |
 | ログと設定の読み取りのみ | `--tools files,search --allow-read-path /var/log --allow-read-path /etc/app` |
-| 特定ディレクトリでの開発 | `--tools files,search,exec --allow-path /srv/app --allow-command git,make,go,npm,node` |
+| 特定ディレクトリでの開発 | `--allow-write --tools files,search,exec --allow-path /srv/app --allow-command git,make,go,npm,node` |
 | 変更操作の前に利用者確認を必須化 | `--confirm destructive` |
 | 外部ネットワーク通信の禁止 | `--allow-host localhost,127.0.0.1,::1,unix:/var/run/*.sock` |
 | ループバックとプライベート アドレスの拒否 (必要な場合だけ) | `--deny-private`。プロキシ経由で手元で解決できない宛先名も拒むときは `--deny-unresolved`。プロキシとローカル転送も拒むときは `bridge` に `--proxy-deny-private`、`--proxy-deny-unresolved`、`--forward-local-deny-private` |
@@ -107,7 +109,7 @@ Table: 制限のオプションの例
 
 制限オプションを使用する際は、次の点に留意してください。
 
-- 制限はツール引数に対する検査です。`exec` グループ (`exec_run` など) を公開すると、起動されたコマンドから任意のファイルやネットワークへアクセスできます。アクセス先を厳密に制限するには、`--tools` で `exec` を除外するか、`--allow-command` で実行プログラムを限定します (シェル `sh`、`powershell` 等を許可すると任意のコマンドを実行できます)。
+- 制限はツール引数に対する検査です。`exec` グループ (`exec_run` など) を公開すると、起動されたコマンドから任意のファイルやネットワークへアクセスできます。アクセス先を厳密に制限するには、`--tools` で `exec` を除外するか、`--allow-command` で実行プログラムを限定します (シェル (`sh`、`powershell` など) や、ほかのコマンドを起動できるプログラム (`make`、`npm`、`node` など) を許可すると、任意のコマンドを実行できます)。
 - 項目そのものを変える操作 (`fs_remove`、`fs_move`、`fs_copy` のコピー先、`fs_symlink`、`net_request_http` の `save_to`) では、末尾が区切り文字 (`/`、Windows では `\`) のシンボリック リンクのパスは拒否します。末尾の区切り文字は OS にリンク先をたどらせるためです。リンク自体を指定するときは、末尾の区切り文字を付けません。
 - `--allow-host` の `unix:` の規則は、ソケットのパスをシンボリック リンクを解決した形でも照合します。許可したディレクトリの中のリンクから、外のソケットには接続できません。
 - `--proxy-deny-host` などの拒否規則の CIDR は、ゾーン ID 付きの IPv6 アドレス (`fe80::1%eth0`) をゾーン ID を除いたアドレスとして判定し、アドレスとして解釈できない接続先は拒否します。
@@ -134,25 +136,31 @@ Table: 制限のオプションの例
 ## 起動するコマンドの固定
 
 接続先の `authorized_keys` に `command=` を設定すると、専用鍵で実行できるコマンドを `backscratcher` に固定できます。  
-万一鍵が漏洩しても、`backscratcher` を介さない対話ログインやポート転送を防ぎ、全操作を操作ログに記録できます。
+万一鍵が漏洩しても、`backscratcher` を介さない対話ログインやコマンドの実行を防ぎ、全操作を操作ログに記録できます。`command=` だけでは `sshd` のポート転送などを防げないため、次の例のように `no-port-forwarding`、`no-agent-forwarding`、`no-X11-forwarding`、`no-pty` を併記します。
 
 > [!IMPORTANT]
 > `backscratcher` の [クライアント経由 HTTP プロキシ](client-proxy.md)、[ポート転送](port-forward.md)、[接続元を使う名前解決 (remote-dns)](remote-dns.md) は `sshd` の転送機能を使用しないため、`no-port-forwarding` や `AllowTcpForwarding no` では制限されません。これらは接続先で `--permit-proxy`、`--permit-forward-local`、`--permit-forward-remote`、`--remote-dns` を指定した場合にのみ有効になります。許可しない場合は `command=` にこれらのオプションを含めないでください。
 
-```{.text caption="~bsagent/.ssh/authorized_keys (Linux の接続先)"}
+```text
 command="/opt/backscratcher/backscratcher --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
-```{.text caption="C:\Users\bsagent\.ssh\authorized_keys (Windows の接続先)"}
+CodeBlock: `~bsagent/.ssh/authorized_keys` (Linux の接続先)
+
+```text
 command="C:/tools/backscratcher.exe --mcp",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
+
+CodeBlock: `C:\Users\bsagent\.ssh\authorized_keys` (Windows の接続先)
 
 `command=` を設定するとクライアント側の指定コマンドは無視され、常に `backscratcher` が起動します (エージェント側の登録コマンドも `ssh -T target` だけで動作します)。  
 [制限のオプション](#制限のオプション) も `command=` 内に記述することで、クライアント側から制限を外せなくなります。
 
-```{.text caption="~bsagent/.ssh/authorized_keys (読み取り専用に固定する例)"}
+```text
 command="/opt/backscratcher/backscratcher --mcp --redact",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
+
+CodeBlock: `~bsagent/.ssh/authorized_keys` (読み取り専用に固定する例)
 
 `--allow-write` を付けない `command=` は読み取り専用に固定します。書き込みを許す接続先は `command="/opt/backscratcher/backscratcher --mcp --allow-write --redact"` のように `--allow-write` を `command=` に含めます。読み取り専用の接続先へ `bridge` や `session start` で接続しても起動でき、`transfer_pull` は使えます。`transfer_push` などの書き込みの転送は、操作ごとに `the target is read-only (started without --allow-write), so transfers cannot <op>` のエラーで拒否されます。
 
@@ -165,27 +173,34 @@ command="/opt/backscratcher/backscratcher --mcp --redact",no-pty,no-port-forward
 `no-pty` は SSH セッションへの PTY 割り当てを禁止する指定であり、`backscratcher` が `pty` ジョブ用に作成する疑似端末には影響しません。  
 ビルド ツールの環境を接続ごとに用意する場合は、[起動時の初期化](session-env.md#起動時の初期化) のオプションも `command=` 内に記述できます。`command=` の値は接続先のログイン シェルが解釈するため、空白を含む値は二重引用符の中で引用します (`authorized_keys` の中の二重引用符は `\"` と書きます)。
 
-```{.text caption="~bsagent/.ssh/authorized_keys (起動時に初期化する例)"}
+```text
 command="/opt/backscratcher/backscratcher --mcp --init-shell bash --init-command \". /opt/sdk/env.sh\"",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
+CodeBlock: `~bsagent/.ssh/authorized_keys` (起動時に初期化する例)
+
 `--init-command` の文字列はプロセスの一覧で見えるため、秘密の値を含めないでください。読み取り専用 (`--allow-write` なし) や `--tools` で `env_init` と `env_clear` を公開しない構成では、初期化に失敗すると接続中に回復できません。
 
-制限オプションを付けない場合、`backscratcher` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
+`--allow-write` を指定し、ほかの制限オプションを付けない場合、`backscratcher` 自身は接続ユーザーの権限で任意のコマンドを実行できます。権限の上限は OS ユーザーと sudoers で制御してください。
 
-```{.text caption="~bsagent/.ssh/authorized_keys (リモート転送だけを、待ち受けポート 15432 に限って許可する例)"}
+```text
 command="/opt/backscratcher/backscratcher --mcp --permit-forward-remote --forward-remote-allow-port 15432",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... backscratcher agent
 ```
 
+CodeBlock: `~bsagent/.ssh/authorized_keys` (リモート転送だけを、待ち受けポート 15432 に限って許可する例)
+
 ユーザー単位で固定する場合は `sshd_config` の `ForceCommand` も使用できます。
 
-```{.text caption="/etc/ssh/sshd_config (Linux の接続先)"}
+```text
 Match User bsagent
     ForceCommand /opt/backscratcher/backscratcher --mcp
-    AllowTcpForwarding no
-    X11Forwarding no
+    DisableForwarding yes
     PermitTTY no
 ```
+
+CodeBlock: `/etc/ssh/sshd_config` (Linux の接続先)
+
+`DisableForwarding yes` は、TCP、Unix ドメイン ソケット、エージェント、X11 の転送をすべて無効にします。
 
 ## sudo の設定
 
@@ -197,9 +212,14 @@ Match User bsagent
 
 許可するコマンドを絶対パスで列挙します。
 
-```{.text caption="/etc/sudoers.d/bsagent"}
+```text
 bsagent ALL=(root) NOPASSWD: /usr/bin/systemctl status *, /usr/bin/systemctl restart nginx, /usr/bin/journalctl *
 ```
+
+CodeBlock: `/etc/sudoers.d/bsagent`
+
+> [!WARNING]
+> sudoers の `*` は、任意の引数に一致します。また、`systemctl` と `journalctl` は端末があるとページャーを起動するため、版や設定によっては、ページャーから root のシェルを開けるおそれがあります。許可する操作をさらに絞る場合は、`*` を使わずに引数まで固定するか、`NOPASSWD: NOEXEC:` のように `NOEXEC` を加えて、許可したコマンドが別のコマンドを起動することを防ぎます (動的リンクのコマンドだけに働きます)。引数を固定すると、管理ツールの `sudo` オプションが使う引数と一致せず、拒否されることがあります。
 
 エージェントには `exec_run` の `argv` で `sudo -n` を呼び出させます。
 
@@ -213,9 +233,11 @@ bsagent ALL=(root) NOPASSWD: /usr/bin/systemctl status *, /usr/bin/systemctl res
 
 `exec_sudo` を `NOPASSWD` で使用するには `sh` の実行許可が必要となり、実質的に全 root 権限を付与することになります。検証環境など影響範囲を許容できる場合に限定してください。
 
-```{.text caption="/etc/sudoers.d/bsagent"}
+```text
 bsagent ALL=(root) NOPASSWD: ALL
 ```
+
+CodeBlock: `/etc/sudoers.d/bsagent`
 
 sudoers ファイルは必ず `visudo -f /etc/sudoers.d/bsagent` で編集し、構文を検証してください。
 
@@ -229,7 +251,8 @@ sudoers ファイルは必ず `visudo -f /etc/sudoers.d/bsagent` で編集し、
 - `exec_sudo`、`env_init`
 - `net_request_http`、`net_exchange` (接続先から外部へリクエストを送信できるため)
 - `proc_kill`、`svc_control`、`reg_write`、`reg_delete`
-- `transfer_push`、`transfer_pull` (`bridge` 使用時)
+- `transfer_push`、`transfer_pull`、`forward_close` (`bridge` 使用時)
+- `proxy_rules_update` (`bridge` で `--proxy-allow-rule-updates` を指定した場合)
 
 エージェント側で承認設定を行えない場合や、接続先管理者として承認を強制する場合は `--confirm destructive` を指定します。  
 `fs_mkdir` は新規ディレクトリを作成するのみで既存データを変更しないため、`destructiveHint: false` としています。
@@ -248,7 +271,7 @@ Table: 操作ログの既定の基準パス
 
 | OS | 既定の基準パス |
 |---|---|
-| Linux | `~/.local/state/backscratcher/audit.log` |
+| Linux | `~/.local/state/backscratcher/audit.log` (`XDG_STATE_HOME` があればその下) |
 | Windows | `%LOCALAPPDATA%\backscratcher\audit.log` |
 
 操作ログは接続ユーザーの権限で書き込まれます。エージェント自身によるログ改ざんを防ぐには、外部のログ収集基盤へ転送してください。
@@ -256,9 +279,9 @@ Table: 操作ログの既定の基準パス
 ### 日ごとの切り替えと保持
 
 `backscratcher` は接続先のローカル日付ごとにログ ファイルを切り替え、当日分に加えて直近 5 日分を保持し、それより古いファイルを自動削除します (logrotate 等の設定は不要です)。  
-当日のファイルが `--log-max-bytes` (既定 `52428800`、50 MiB。`0` は大きさの上限なし) に達すると、同じ日の連番 (`.1` から `.5`) へ切り替えます。連番も、5 日を超えた日の分は削除します。  
+当日のファイルが `--log-max-bytes` (既定 `52428800`、50 MiB。`0` は大きさの上限なし) に達すると、同じ日の連番 (`.1` から `.5`) へ切り替えます。連番は 1 日に 5 個までで、それを超えると、当日の分でも古いものから削除します。5 日を超えた日の連番も削除します。  
 1 レコードごとにファイルを開いて追記・クローズするため、複数セッションが同時に書き込んでも行が混在しません。新しく作るログ ファイルは所有者だけが読める権限です。書き込みに失敗してもツール呼び出しは失敗せず、標準エラーへ警告を 1 分に 1 回まで出力します。  
-5 日または当日の大きさを超えて保持する場合は、外部のログ収集基盤へ転送してください。
+5 日、または 1 日の上限 (現在のファイルと連番 5 個) を超えて保持する場合は、外部のログ収集基盤へ転送してください。
 
 日付なしの `audit.log` は自動削除されないため、不要であれば手動で削除してください。
 
@@ -273,7 +296,10 @@ Table: 操作ログの既定の基準パス
 jq -c 'select(.msg == "tool_call" and .is_error)' audit-*.log
 
 # 変更を伴うツールの呼び出し
-jq -c 'select(.tool | IN("exec_run", "job_start", "job_write", "exec_sudo", "fs_edit", "fs_write", "fs_chmod", "fs_move", "fs_copy", "fs_symlink", "fs_remove"))' audit-*.log
+jq -c 'select(.tool | IN("exec_run", "exec_sudo", "job_start", "job_write", "job_stop", "env_init", "fs_edit", "fs_write", "fs_chmod", "fs_mkdir", "fs_move", "fs_copy", "fs_symlink", "fs_remove", "net_request_http", "net_exchange", "proc_kill", "svc_control", "reg_write", "reg_delete"))' audit-*.log
+
+# 接続先に書き込む転送 (bridge の transfer_push など)
+jq -c 'select(.msg | IN("transfer_push", "transfer_mkdir", "transfer_symlink", "transfer_remove"))' audit-*.log
 ```
 
 ### 記録される内容
@@ -306,7 +332,7 @@ Table: 手元の監査ログの既定の基準パス
 
 初期配置、入れ替え、削除は、既定の読み取り専用の接続先でも行えます。スキル backscratcher-connect の `deploy.sh` (初期配置と入れ替え) と `uninstall.sh` (削除) は、`remote.sh` を通して SSH のコマンドで接続先を操作し、MCP を通らないため、接続先の `--allow-write` の有無の影響を受けません。MCP のツール (`transfer_push`、`fs_remove` など) で `backscratcher` を入れ替える手順は、`--allow-write` を指定した接続先でだけ使えます。
 
-スキル backscratcher-connect の `scripts/deploy.sh` は、転送、SHA-256 の照合、起動の確認を自動で行います (手順の 1、2、5)。接続先のバイナリの SHA-256 がスキルの `bin/` のものと違う場合だけ送り直し、同じ場合は転送を省きます ([利用ガイドの配置](user-guide.md#接続先への配置))。
+スキル backscratcher-connect の `scripts/deploy.sh` は、転送、SHA-256 の照合、実行ファイルの置き換え、起動の確認を自動で行います (手順の 1、2、4 と、5 の版の確認)。接続の停止と再開は行いません。接続先のバイナリの SHA-256 がスキルの `bin/` のものと違う場合だけ送り直し、同じ場合は転送を省きます ([利用ガイドの配置](user-guide.md#接続先への配置))。
 
 手元の `backscratcher` (bridge と session) も、接続先と同じ版に更新します。スキル backscratcher-connect の `bin/` を更新した場合は、そこから複製した実行ファイル (`~/.local/bin/backscratcher` など) も置き換えます。片方だけを更新すると、オプションやツールの入力が合わず、起動や呼び出しが失敗することがあります。特に、プロトコル v3 (生バイナリ フレーミング) と旧版 (プロトコル v2 以前) の組み合わせはチャネル交渉時にエラーで停止するため、両端を同時に更新する必要があります (チャネルを使わない直接の MCP 接続や `--no-transfer` 単独の中継はプレーンな JSON-RPC として継続動作します)。
 

@@ -104,7 +104,7 @@ WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNl
 
 Use the printed line as the value of `--args-b64` on the target's command line. Options that need no quoting (such as `--init-timeout 2m`) can be written as they are next to `--args-b64`. In the JSON configuration of an MCP client, give them as elements of `args`.
 
-```{.json caption=".vscode/mcp.json"}
+```json
 {
   "servers": {
     "backscratcher": {
@@ -115,6 +115,8 @@ Use the printed line as the value of `--args-b64` on the target's command line. 
   }
 }
 ```
+
+CodeBlock: `.vscode/mcp.json`
 
 `backscratcher args decode` prints each option of a value as a JSON string, one per line, so you can check that the value is what you intended.
 

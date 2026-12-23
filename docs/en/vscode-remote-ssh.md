@@ -69,11 +69,11 @@ Table: Required options
 
 | Side | Option |
 | --- | --- |
-| Target | `--permit-forward-local` (also allow `127.0.0.1:2222` if the target uses `--allow-host`) |
+| Target | `--allow-write`, `--permit-forward-local` (also allow `127.0.0.1:2222` if the target uses `--allow-host`) |
 | bridge | `--forward-local-allow-host '127.0.0.1:2222'` |
 
 ```text
-backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --permit-forward-local
+backscratcher bridge --forward-local-allow-host '127.0.0.1:2222' -- ssh -T target /path/to/backscratcher --mcp --allow-write --permit-forward-local
 ```
 
 To use Copilot Chat and similar services, also add the options in [Traffic through the proxy](#traffic-through-the-proxy).

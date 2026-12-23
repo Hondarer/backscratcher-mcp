@@ -47,7 +47,7 @@ func (e fatalReconnect) Unwrap() error { return e.error }
 // connection (the registered tools stay as they are); the channel is negotiated again, which
 // attaches remote-dns and the proxy again (their rules live on this side) and listens on the target
 // for the remote forwards again; the last successful env_init is called again with the same
-// arguments. Jobs started on the target (exec_start and the like) and the session environment of
+// arguments. Jobs started on the target (with job_start) and the session environment of
 // anything but env_init do not return.
 type reconnector struct {
 	r            *Relay

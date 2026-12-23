@@ -239,7 +239,7 @@ Table: State re-applied after a reconnect
 | 5 | `env_init` | The last successful `env_init` call is made again with the same arguments. Not made after `env_clear`. A failure does not stop the reconnect |
 
 - The version is checked after the channel negotiation and `initialize`. remote-dns, the proxy and the port forwards are restored within the channel negotiation, then the file-transfer path and `env_init`.
-- Jobs that ran on the target (`exec_start` and the like) do not return. When a job is not found by `job_list`, `job_read` and the like after a reconnect, the error text says that the job may have ended because the connection was lost. Session environment other than `env_init` does not return either.
+- Jobs that ran on the target (started with `job_start`) do not return. When a job is not found by `job_list`, `job_read` and the like after a reconnect, the error text says that the job may have ended because the connection was lost. Session environment other than `env_init` does not return either.
 - The start, success and failure of a reconnect are recorded on standard error (`session logs` for a detached session), in the local audit log, and sent to the MCP client as a `notifications/message` warning (when the client has set the level it receives with `logging/setLevel`).
 - `state` in `session status` is `reconnecting` during a reconnect.
 - A reconnect starts `COMMAND` without a terminal. On a route that asks for a password, it reconnects only when the password was saved with `backscratcher ssh-pass`; it does not wait for input at a terminal.
@@ -313,7 +313,7 @@ With an unlimited relay (rate `0`, a 64 MiB random file and a text port forward)
 
 - Keep the default `default` on a slow link (a VPN, a mobile link, multi-hop SSH) that carries text (logs, source, configuration, JSON). The wire bytes go down to about a quarter.
 - Use `--compress off` when:
-    - The link is fast and the speed of one stream is above the compression speed (about 80 MiB/s with `default`, about 95 MiB/s with `fastest`), for example the same LAN or a virtual machine on the same host. Compression then caps the transfer speed; even `fastest` can be slower.
+    - The link is fast and the speed of one stream is above the compression speed (about 78 MiB/s with `default`, about 95 MiB/s with `fastest`), for example the same LAN or a virtual machine on the same host. Compression then caps the transfer speed; even `fastest` can be slower.
     - The data is already compressed (images, video, archives, encrypted files). The wire bytes do not change and only CPU time is added.
     - SSH compression (`ssh -C`, `Compression yes`) is on. The data would be compressed twice with no gain.
 - When the target has little CPU, add `--no-compress` to the target's start command. The target does both the decompression and the compression.

@@ -98,6 +98,9 @@ Table: 出力の上限
 | `net_request_http` | レスポンス本文 | 先頭のみを返し `response_body_truncated: true` にする (`save_to` 使用時は上限なし) |
 | `net_exchange` | 受信データ | 上限到達時点で受信を打ち切り `truncated: true` にする |
 | `log_query` | 出力全体 | 古いログ項目から除外し `truncated: true` にする |
+| `container_logs` | 出力全体 | 古い行から除外し `truncated: true` にする |
+| `container_list`、`sched_list` | 出力全体 | 上限に収まる件までを返し `truncated: true` にする。続きを読む引数はないため、`filter` (`sched_list` は `source` も) で絞る |
+| `data_query`、`sqlite_query` | `max_results`、`max_rows` の件数と出力全体 | 上限に収まる件までを返し `truncated: true` にする。続きを読む引数はないため、式や SQL で絞る |
 | `fs_list`、`search_*`、`fs_manifest`、`reg_read`、`archive_list`、`log_read_file`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config` (`routes`)、`disk_list`、`job_list` | 出力全体と、引数で指定した最大件数 | 上限に収まる件までを返し、`truncated: true` と続きの位置 `next_offset` を返す。`offset` に `next_offset` を渡すと続きを読める |
 
 - **上限の判定**: 一覧と検索のツール (`fs_list`、`search_grep`、`search_find`、`fs_manifest`、`reg_read`、`proc_list`、`svc_list`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config`、`disk_list`、`job_list`、`archive_list`、`log_read_file`) は、結果の各件を JSON にしたときのサイズを積算し、`--max-output` を超える件の手前で止めます。1 件で上限を超える場合も、最初の 1 件は返します。
@@ -1404,7 +1407,7 @@ Table: search_grep の出力
 #### 複数の行にまたがる検索 (multiline)
 
 `multiline: true` 指定時はファイル全体を UTF-8 に変換し、RE2 の `(?sm)` モード (`.` が改行にも一致、`^`・`$` が各行頭・行末に一致) で照合します。  
-一致ごとに開始行 (`line`)、終了行 (`end_line`)、一致テキスト (`text`、最大 500 バイト) を返します (空文字一致は除外、32 MiB 超過ファイルは `skipped_large` に計上)。
+一致ごとに開始行 (`line`)、終了行 (`end_line`)、一致テキスト (`text`、最大 `max_line_bytes` バイト、既定 500) を返します (空文字一致は除外、32 MiB 超過ファイルは `skipped_large` に計上)。
 
 ```json
 {"pattern": "func \\w+\\(ctx context\\.Context.*?\\n\\}", "path": "/srv/app", "include": "*.go", "multiline": true}
@@ -1654,7 +1657,7 @@ Table: cgroup の項目
 | `path` | このプロセスが属する cgroup の位置 | `/proc/self/cgroup` の `0::` の行 | `memory` コントローラーの行 |
 | `memory_current_bytes` | メモリの使用量 | `memory.current` | `memory.usage_in_bytes` |
 | `memory_max_bytes` | メモリの上限 (有限のとき) | `memory.max` | `memory.limit_in_bytes` |
-| `oom_events` | メモリの上限に達した回数 | `memory.events` の `oom` | 省略 |
+| `oom_events` | メモリの上限に達し、割り当てに失敗しそうになった回数 | `memory.events` の `oom` | 省略 |
 | `oom_kill_events` | OOM で終了させられたプロセスの数 | `memory.events` の `oom_kill` | `memory.oom_control` の `oom_kill` (カーネル 4.13 以降) |
 | `cpu_limit` | CPU 何個分まで使えるか (有限のとき) | `cpu.max` の quota ÷ period | `cpu.cfs_quota_us` ÷ `cpu.cfs_period_us` |
 | `cpu_throttled_count`、`cpu_throttled_ms` | CPU の上限で止められた回数と時間 | `cpu.stat` の `nr_throttled`、`throttled_usec` | `cpu.stat` の `nr_throttled`、`throttled_time` (ns) |
@@ -2450,7 +2453,7 @@ Table: triage の内容
 | `disk_list` | なし |
 | `proc_list` | `sort: "cpu_percent"`、`sample_ms: 1000`、`max_processes: 15` |
 | `net_list_listeners` | なし |
-| `log_query` | `since: "1h"`、`priority: "err"`、`max_entries: 50` |
+| `log_query` | `since: "1h"`、`priority: "err"` (Windows では `"error"`)、`max_entries: 50` |
 
 ```json
 {"calls": [{"tool": "fs_read", "args": {"path": "/etc/os-release"}}, {"tool": "disk_list"}]}
