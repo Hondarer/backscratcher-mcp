@@ -66,6 +66,6 @@ Each job buffers the most recent output up to 4x the server output limit. Older 
 
 When `status.running` is `false`:
 
-- `timed_out: true`: stopped by `timeout_sec` on `job_start` (`signal` is absent; a later `job_stop` leaves `timed_out` true without setting `signal`).
+- `timed_out: true`: stopped by `timeout_sec` on `job_start`. `signal` is present only if `job_stop` sent one (such as `interrupt`) before the timeout; a later `job_stop` changes neither field.
 - `signal`: last signal `job_stop` sent while running, including default `kill` (`job_stop` after exit does not change `signal`).
 - Neither set: exited on its own; read `exit_code`.
