@@ -62,12 +62,16 @@ type BatchCallOutput struct {
 
 // triagePreset is the calls of preset triage.
 func triagePreset() []BatchCallItem {
+	priority := "err"
+	if runtime.GOOS == "windows" {
+		priority = "error" // log_query uses the level names of the event log there.
+	}
 	return []BatchCallItem{
 		{Tool: "sys_get_info", Args: map[string]any{"sample_ms": 1000}},
 		{Tool: "disk_list"},
 		{Tool: "proc_list", Args: map[string]any{"sort": "cpu_percent", "sample_ms": 1000, "max_processes": 15}},
 		{Tool: "net_list_listeners"},
-		{Tool: "log_query", Args: map[string]any{"since": "1h", "priority": "err", "max_entries": 50}},
+		{Tool: "log_query", Args: map[string]any{"since": "1h", "priority": priority, "max_entries": 50}},
 	}
 }
 

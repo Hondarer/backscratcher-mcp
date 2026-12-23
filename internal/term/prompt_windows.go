@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"time"
 
 	"golang.org/x/sys/windows"
 )
@@ -19,6 +20,10 @@ import (
 // Ctrl+C is caught while echo is off, so the console mode is restored and pending input is
 // discarded before the process ends; otherwise the shell would receive leftover input.
 func PromptPassword(prompt string) (string, bool, error) { return PromptLine(prompt, false) }
+
+// interruptWait is how long PromptLine waits for the Ctrl+C event after the read has ended with
+// nothing read. The event was measured to arrive about 1 ms after the end of the read.
+const interruptWait = time.Second
 
 // PromptLine is PromptPassword with the choice to echo the input (for yes/no questions).
 func PromptLine(prompt string, echo bool) (string, bool, error) {
@@ -67,6 +72,12 @@ func PromptLine(prompt string, echo bool) (string, bool, error) {
 		if r.err != nil && r.line == "" {
 			fmt.Fprint(out, "\r\n")
 			if errors.Is(r.err, io.EOF) {
+				// Returning stops the signal handling, and a Ctrl+C event that arrives after that ends
+				// the process. Ctrl+Z also ends the read, without an event, hence the limit.
+				select {
+				case <-sigs:
+				case <-time.After(interruptWait):
+				}
 				return "", false, ErrInterrupted
 			}
 			return "", false, fmt.Errorf("cannot read the password: %v", r.err)

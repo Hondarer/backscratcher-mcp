@@ -26,12 +26,19 @@ type link struct {
 type doc struct {
 	links    []link
 	anchors  map[string]bool
+	fences   []fenceInfo
 	problems []problem // syntax the check does not support, or an unclosed fence
 }
 
 type problem struct {
 	line int
 	msg  string
+}
+
+// fenceInfo is the text after the opening fence of a code block (the info string).
+type fenceInfo struct {
+	line int
+	info string
 }
 
 var (
@@ -41,6 +48,7 @@ var (
 	refDef       = regexp.MustCompile(`^ {0,3}\[[^\]]+\]:[ \t]*\S`)
 	htmlAnchor   = regexp.MustCompile(`(?i)<a\s[^>]*href\s*=`)
 	schemePrefix = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*:`)
+	languageName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9+#_.-]*$`)
 )
 
 // parse reads a Markdown file: front matter, HTML comments and fenced code blocks are skipped; code
@@ -100,6 +108,8 @@ func parse(content string) doc {
 		if f := fenceOpen(line); f != "" {
 			fence = f
 			fenceLine = n
+			info := strings.TrimSpace(strings.TrimPrefix(strings.TrimLeft(line, " \t"), f))
+			d.fences = append(d.fences, fenceInfo{n, info})
 			continue
 		}
 		if m := atxHeading.FindStringSubmatch(line); m != nil {
@@ -488,6 +498,92 @@ func brokenLinks(t *testing.T, root string) (nFiles int, fails []string) {
 		}
 	}
 	return len(files), fails
+}
+
+// badFences checks the code fences of the source-of-truth documents under root: a fence is followed by
+// nothing or by the name of a language. A caption goes on a CodeBlock: line after the block, since GitHub
+// does not show the attributes of a fence. The returned lines use the failure format path:line: reason.
+func badFences(t *testing.T, root string) []string {
+	t.Helper()
+	var fails []string
+	for _, f := range documents(t, root) {
+		if !canonicalDoc(f) {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range parse(string(b)).fences {
+			if c.info != "" && !languageName.MatchString(c.info) {
+				fails = append(fails, fmt.Sprintf("%s:%d: code fence with more than a language name: %s", f, c.line, c.info))
+			}
+		}
+	}
+	return fails
+}
+
+func TestRepositoryFences(t *testing.T) {
+	for _, s := range badFences(t, repoRoot(t)) {
+		t.Error(s)
+	}
+}
+
+func TestBadFences(t *testing.T) {
+	root := t.TempDir()
+	bad := "" +
+		"# A\n" +
+		"\n" +
+		"```{.json caption=\"x\"}\n" +
+		"```\n" +
+		"\n" +
+		"1. step\n" +
+		"\n" +
+		"    ```text:Sample.txt\n" +
+		"    ```json title=y\n" + // inside the block
+		"    ```\n" +
+		"\n" +
+		"~~~json title=x\n" +
+		"~~~\n" +
+		"\n" +
+		"````{.markdown}\n" +
+		"```{.json}\n" + // inside the block
+		"```\n" +
+		"````\n"
+	good := "" +
+		"# B\n" +
+		"\n" +
+		"```\n```\n\n" +
+		"```json\n```\n\n" +
+		"``` c++ \n```\n\n" +
+		"~~~objective-c\n~~~\n\n" +
+		"  ```c#\n  ```\n\n" +
+		"<!--\n```{.json}\n```\n-->\n" +
+		"Text with ```{.json} code``` in a line.\n"
+	for rel, content := range map[string]string{
+		"docs/ja/a.md":              bad,
+		"docs/en/b.md":              good,
+		"README.md":                 good,
+		"AGENTS.md":                 bad,
+		"docs/prompts/current/x.md": bad,
+	} {
+		p := filepath.Join(root, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{
+		`docs/ja/a.md:3: code fence with more than a language name: {.json caption="x"}`,
+		"docs/ja/a.md:8: code fence with more than a language name: text:Sample.txt",
+		"docs/ja/a.md:12: code fence with more than a language name: json title=x",
+		"docs/ja/a.md:15: code fence with more than a language name: {.markdown}",
+	}
+	if got := badFences(t, root); !reflect.DeepEqual(got, want) {
+		t.Errorf("fails =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
 }
 
 func TestRepositoryLinks(t *testing.T) {

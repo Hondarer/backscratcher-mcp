@@ -40,9 +40,9 @@ Table: 文書
 |---|---|---|---|
 | 利用ガイド | [ja/user-guide.md](ja/user-guide.md) | [en/user-guide.md](en/user-guide.md) | 仕組み、バイナリ配置、SSH 経路の確認、エージェントへの登録、利用例、トラブルシューティング |
 | 運用ガイド | [ja/operations.md](ja/operations.md) | [en/operations.md](en/operations.md) | セキュリティ設計、制限オプション、専用ユーザーと鍵、起動コマンドの固定、sudo 設定、操作ログ管理 |
-| リファレンス | [ja/reference.md](ja/reference.md) | [en/reference.md](en/reference.md) | 起動オプション、制限 (方針)、MCP 仕様、操作ログ形式、制限事項 |
+| リファレンス | [ja/reference.md](ja/reference.md) | [en/reference.md](en/reference.md) | 起動オプション、ポリシーによる制限、MCP 仕様、操作ログ形式、制限事項 |
 | ツール リファレンス | [ja/tools.md](ja/tools.md) | [en/tools.md](en/tools.md) | 全ツール共通の仕様、文字コードと改行、ツール一覧、各ツールの入出力 |
-| クライアント サブコマンド リファレンス | [ja/client.md](ja/client.md) | [en/client.md](en/client.md) | クライアント側サブコマンド (`bridge`、`connect`、`session`、`call`、`tools`) |
+| クライアント サブコマンド リファレンス | [ja/client.md](ja/client.md) | [en/client.md](en/client.md) | 接続元で使うサブコマンド (`bridge`、`connect`、`session`、`call`、`tools`) |
 | セッション環境 | [ja/session-env.md](ja/session-env.md) | [en/session-env.md](en/session-env.md) | セットアップ スクリプトの環境変数の取り込み、起動時の初期化、制限オプションとの関係 |
 | 開発ガイド | [ja/development.md](ja/development.md) | [en/development.md](en/development.md) | ビルド、ソース構成、設計規約、ツールの追加手順、プロセス管理、テスト、リリース |
 | MCP を登録できないエージェントからの CLI での利用 | [ja/cli-without-mcp.md](ja/cli-without-mcp.md) | [en/cli-without-mcp.md](en/cli-without-mcp.md) | MCP サーバーを登録できないエージェントからのシェルのコマンドでの利用 (`backscratcher session`、`backscratcher call`、`backscratcher tools`) |
@@ -53,7 +53,7 @@ Table: 文書
 | 接続元を使う名前解決 | [ja/remote-dns.md](ja/remote-dns.md) | [en/remote-dns.md](en/remote-dns.md) | 名前解決を既存の MCP 接続で接続元へ中継する任意機能 (Linux/glibc の `getaddrinfo`、Windows ではループバックの DNS サーバー) |
 | CLI 型 AI コーディング エージェントの導入 | [ja/coding-agents.md](ja/coding-agents.md) | [en/coding-agents.md](en/coding-agents.md) | CLI 型 AI コーディング エージェントの配置とクライアント経由プロキシによる認証・API 通信の検証 |
 | code-server の導入 | [ja/code-server.md](ja/code-server.md) | [en/code-server.md](en/code-server.md) | 閉鎖環境の接続先への code-server・既定設定・拡張機能の導入とローカル転送での利用 |
-| VS Code Remote - SSH での利用 | [ja/vscode-remote-ssh.md](ja/vscode-remote-ssh.md) | [en/vscode-remote-ssh.md](en/vscode-remote-ssh.md) | 利用者権限の sshd とローカル転送による手元の VS Code からの接続、VS Code Server のオフライン配置とクライアントの版への固定 |
+| VS Code Remote - SSH での利用 | [ja/vscode-remote-ssh.md](ja/vscode-remote-ssh.md) | [en/vscode-remote-ssh.md](en/vscode-remote-ssh.md) | ユーザー権限の sshd とローカル転送による接続元の VS Code からの接続、VS Code Server のオフライン配置と、その VS Code の版への固定 |
 | コンテナーへの接続 | [ja/container.md](ja/container.md) | [en/container.md](en/container.md) | 稼働中の Podman、Docker、Kubernetes コンテナー内への `exec -i` による `backscratcher` の配置と登録 |
 
 文書を変更する際は正本の日本語版を変更し、同じ変更で英語版へ反映します。

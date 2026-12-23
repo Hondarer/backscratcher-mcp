@@ -12,7 +12,7 @@ Table: 開発環境
 | 項目 | 要件 |
 |---|---|
 | Go | 1.26 以降 (`go.mod` の `go` ディレクティブ)。ビルドに使う版は `toolchain` の行 ([依存](#依存)) |
-| make | GNU make。Windows では、`sh` (Git for Windows または MSYS2) が PATH に必要 (`Makefile` のレシピは POSIX のシェルを前提とするため、`sh` がないと GNU make は cmd.exe で実行し、`make build` などが失敗する) |
+| make | GNU make。Windows では、`sh` (Git for Windows または MSYS2) が PATH に必要。`Makefile` のレシピは POSIX のシェルを前提とするため、`sh` がないと GNU make は cmd.exe で実行し、`make build` などが失敗する |
 | 任意 | node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)、python3 と ruff (Python のスクリプトの検査)。`make check` は、ない場合にその検査を省く。govulncheck は `go.mod` の `tool` の指定から `go tool govulncheck` で動くため、別に入れる必要はない |
 | OS | Linux、macOS、Windows のいずれか (クロス ビルドにより 1 台で全ターゲットを生成可能) |
 
@@ -26,11 +26,11 @@ Table: make のターゲット
 |---|---|
 | `make` | `vet`、`test`、`build` を順に実行する |
 | `make build` | 開発機の OS・アーキテクチャー向けに `dist/backscratcher` を生成する |
-| `make dist` | 配布用の 6 バイナリ (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) を生成し、`backscratcher-connect` スキルの `bin/` にも複製する (macOS 用はローカルの `backscratcher bridge` 専用) |
+| `make dist` | 配布用の 6 バイナリ (`dist/backscratcher-{linux,windows,darwin}-{amd64,arm64}[.exe]`) を生成し、`backscratcher-connect` スキルの `bin/` にも複製する (macOS 用は接続元の `backscratcher bridge` 専用) |
 | `make size` | 配布と同じフラグ (`CGO_ENABLED=0`、`-trimpath`、`-ldflags "-s -w"`) で linux/amd64 のバイナリ `dist/backscratcher-linux-amd64` を生成して大きさを表示し、続けてシンボル付きのバイナリ (`dist/size/`) を作って `go tool nm -size` で集計した、モジュールごとのシンボルの大きさの表を表示する ([バイナリの大きさ](#バイナリの大きさ)) |
 | `make dns-lib` | 開発機のアーキテクチャー向けに名前解決アダプター `dist/libbackscratcher_dns-linux-<arch>.so` を生成する (Linux のみ。glibc 2.17 より新しいシンボルを必要とする場合は失敗する) |
 | `make release` | Release 添付用アーカイブを `dist/release/` に生成する ([リリース](#リリース)) |
-| `make check` | CI の Linux のジョブと同じ検査を実行する: スキルのスクリプトの実行権限、文字コード、`gofmt -l`、`make vet`、`make test`、`make test-race`、スキルの Node.js のテスト、`shellcheck`、Python のスクリプトの検査 (`python3 -m py_compile` と `ruff check`)、`govulncheck` (`go tool govulncheck ./...`)。node、shellcheck、python3、ruff がない環境では、その検査を省いた旨を出力して続ける (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含まない。個別には `check-modes`、`check-encoding`、`check-gofmt`、`check-node`、`check-shellcheck`、`check-python`、`check-vulncheck` を実行できる |
+| `make check` | CI の Linux のジョブと同じ検査を実行する ([make check の検査](#make-check-の検査)) |
 | `make test` | 全パッケージのテストを実行する |
 | `make test-race` | 全パッケージのテストをデータ競合の検査付き (`go test -race`) で実行する |
 | `make cover` | 全パッケージのテストを `go test -coverprofile=dist/coverage.out` で実行し、パッケージごとと全体の文 (statement) のカバレッジの表 (Markdown) を `dist/coverage.md` に書いて表示する。パッケージごとの率は文の数で重み付けし (`go test` の `coverage:` の行と同じ)、全体の率は `go tool cover -func` の `total:` の行。率の下限はない |
@@ -39,6 +39,27 @@ Table: make のターゲット
 
 バージョンは `git describe --tags --always --dirty` から埋め込みます (Git 情報がない場合は `dev`)。  
 バージョンを明示する場合は `make dist VERSION=v20261202.0.0` のように指定します。
+
+### make check の検査
+
+`make check` は、次の表のターゲットをすべて実行します。ターゲットは個別にも実行できます。
+
+Table: make check の検査
+
+| ターゲット | 検査の内容 |
+|---|---|
+| `check-modes` | スキルのスクリプトの実行権限 |
+| `check-encoding` | 文字コード |
+| `check-gofmt` | `gofmt -l` |
+| `vet` | `make vet` と同じ |
+| `test` | `make test` と同じ |
+| `test-race` | `make test-race` と同じ |
+| `check-node` | スキルの Node.js のテスト |
+| `check-shellcheck` | `shellcheck` |
+| `check-python` | Python のスクリプトの検査 (`python3 -m py_compile` と `ruff check`) |
+| `check-vulncheck` | `govulncheck` (`go tool govulncheck ./...`) |
+
+node、shellcheck、python3、ruff がない環境では、その検査を省いた旨を出力して続けます (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含みません。
 
 ### バイナリの大きさ
 
@@ -70,7 +91,7 @@ Table: モジュールごとのシンボルの大きさ (上位 8 件。配布�
 
 配布のバイナリは、今の 1 種類 (全機能入り) を保ちます。軽量版の配布や、実行ファイルの圧縮は行いません。
 
-- 最大の外部モジュールは `modernc.org/sqlite` (`sqlite_query` ツール) で、シンボルの大きさの約 15% です。次の `golang.org/x/text` (文字コードの変換)、`gojq` (`json_query`)、`klauspost/compress` (`compress` ツール) を合わせても約 11% です。標準ライブラリと本プロジェクトのコードが大半を占め、1 つの機能を外しても、削減は最大で 2 MB 程度です。
+- 最大の外部モジュールは `modernc.org/sqlite` (`sqlite_query` ツール) で、シンボルの大きさの約 15% です。次の `golang.org/x/text` (文字コードの変換)、`gojq` (`data_query` ツール)、`klauspost/compress` (チャネルの圧縮と、圧縮ファイルの展開) を合わせても約 11% です。標準ライブラリと本プロジェクトのコードが約半分を占め、1 つの機能を外しても、削減は最大で 2 MB 程度です。
 - 機能を外すと、その機能のツールが接続先で使えなくなります。接続先ごとに版の組み合わせ (全機能入りと軽量版) が増え、bridge と接続先の版を揃える運用 ([更新](operations.md#更新)) が複雑になり、`backscratcher-connect` が配布する `bin/` のバイナリも種類が増えます。
 - 更新で転送するのはバイナリ 1 つで、同じバイナリが接続先にあれば `deploy.sh` が転送を省くため、大きさが操作の負担になる場面は限られます。
 
@@ -111,11 +132,11 @@ internal/tools/        各ツールの実装
   admin.go             proc_kill、svc_*、log_query、disk_list の入出力定義と共通処理
   admin_*.go           OS 別管理実装 (systemd / journald、サービス コントロール マネージャー / イベント ログ)
   registry*.go         reg_read、reg_write、reg_delete (Windows)
-internal/bridge/       backscratcher bridge (ローカル中継 (Relay: 1 つの接続先を複数のクライアントで共用)、transfer_push、transfer_pull、転送・プロキシ ツールの公開)
+internal/bridge/       backscratcher bridge (接続元の中継 (Relay: 1 つの接続先を複数の MCP クライアントで共用)、transfer_push、transfer_pull、転送・プロキシ ツールの公開)
 internal/session/      backscratcher session (中継の常駐、Unix ドメイン ソケットでの待ち受け、切り離し、端末での確認、状態・停止・一覧)
 internal/cli/          backscratcher call、backscratcher tools (入力スキーマによる引数の変換、結果の出力)
 internal/cmdline/      コマンドラインの規約 (終了コード、サブコマンドの表とヘルプ、オプションの解析)
-internal/doclinks/     文書のリンクの検査 (テストだけ。backscratcher は使わない)
+internal/doclinks/     文書のリンクとコード ブロックのフェンスの検査 (テストだけ。backscratcher は使わない)
 internal/skilllib/     スキルが持つ共有シェル補助処理の複製が正本と一致する検査 (テストだけ。backscratcher は使わない)
 internal/ownerdir/     本人だけが使えるディレクトリとファイルの作成、権限の制限、確認 (セッションのソケット、プロキシの URL ファイル、ssh-pass の保存先、パスワード ファイル)
 internal/channel/      SSH stdio 上の多重化チャネル (機能ネゴシエーション、双方向ストリーム、フロー制御) と、その上の機能が共有する部品 (接続の応答と中継、接続のイベントと接続番号、開いている接続の数え方、失敗の分類と理由、同時接続数の上限、状態ツールの履歴と出力型)
@@ -125,14 +146,14 @@ internal/routeproxy/   backscratcher connect (SSH 経路プロキシ用の Proxy
 internal/sshpass/      backscratcher ssh-pass、backscratcher ssh・scp (ssh・scp の名前のリンク) と SSH_ASKPASS の応答 (保存、問い合わせの照合、拒否の検出)
 internal/remotedns/    接続元を使う名前解決 (bridge 側のリゾルバー、接続先側の UNIX ソケット待ち受けとアダプター配置、ループバックの DNS サーバー)
   assets/preload.c     LD_PRELOAD 用名前解決アダプター (libbackscratcher_dns-linux-<arch>.so のソース)
-internal/proc/         子プロセス起動 (接続先のツール用の Command・Run、手元用の Local)、シェルの表 (shells.go) と OS 別シェル実行、プロセス ツリー終了、シグナル送信、生存確認
+internal/proc/         子プロセス起動 (接続先のツール用の Command・Run、接続元用の Local)、シェルの表 (shells.go) と OS 別シェル実行、プロセス ツリー終了、シグナル送信、生存確認
   proc_unix.go         Linux (プロセス グループ、SIGKILL、シグナル名の表)
   proc_windows.go      Windows (cmd コマンドライン、TerminateProcess によるツリーの終了)
   groups*.go           起動したプロセス グループとセッションの記録と、残ったプロセスの終了
   groupwatch_*.go      backscratcher が突然終了したときに、記録したグループを終了させる監視用のプロセス (Linux)
 internal/pty/          疑似端末 (Linux は creack/pty、Windows は ConPTY API)
 internal/jobs/         長時間ジョブ管理 (パイプ・疑似端末、シグナル、終了済みジョブの破棄)
-internal/term/         手元の端末 (端末の判定、先行入力の破棄、エコーを止めた行とパスワードの問い合わせ)
+internal/term/         接続元の端末 (端末の判定、先行入力の破棄、エコーを止めた行とパスワードの問い合わせ)
 internal/limit/        出力上限管理 (先頭・末尾を残す Buffer、オフセット読み取り用の Ring)
 internal/textenc/      文字コード変換 (エンコーディング名解決、自動判定、ファイル全体と行ごとの復号 (DecodeWhole、Lines)、入出力変換、OS 既定文字コード取得)
   system_unix.go       Linux (ロケール環境変数から判定)
@@ -142,6 +163,12 @@ internal/config/       起動オプションの設定値と既定値 (実行時�
 internal/askpass/      exec_sudo のパスワードを sudo -A へ渡す askpass ヘルパー
 internal/wire/         bridge と接続先ツールが共有する名前と転送データ型
 internal/bytesize/     バイト数の表示用整形 (接続先ツールと bridge で共有)
+internal/transfer/     bridge と接続先の間のファイル転送 (チャネルのストリームでの送受信、照合、再開)
+internal/profile/      接続のプロファイルの読み取りと、コマンド ラインの引数への展開
+internal/argsb64/      接続先の起動オプションと --args-b64 の値の変換
+internal/fswalk/       ディレクトリの走査 (起点がディレクトリへのリンクの場合はたどる)
+internal/diskfree/     ファイル システムの空き容量の取得
+internal/procfs/       Linux の /proc からのプロセス情報の読み取り
 internal/testutil/     パッケージ横断のテスト用ヘルパー
 internal/version/      バージョン情報
 .agents/skills/backscratcher-connect/
@@ -162,38 +189,82 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
 
 実装を変更する際は、次の規約を遵守してください。
 
-- **標準出力への書き込み禁止**: `--mcp` と `bridge` では、標準出力は MCP の JSON-RPC 通信専用です (`session`、`call`、`tools` などのローカルのサブコマンドは結果を標準出力に出力します)。診断ログは標準エラー (`log` パッケージ)、操作記録は `audit` パッケージへ出力します。セッション環境の書き出し役も標準出力には何も書きません。MCP の通信路を環境変数の搬送に使わず、所有者だけがアクセスできる一時ファイルへ記録します。
-- **コマンド ラインの規約は `cmdline` にそろえる**: サブコマンドは `cmd/backscratcher/main.go` の表 (`root()`) に、子コマンドは各パッケージの `cmdline.Group` に、名前、関数、1 行の要約で登録します。入口の関数は `func(args []string, io cmdline.IO) int` の形で、引数は `cmdline.Flags` で解析します (`ssh`、`scp`、`connect` は、引数の形を外部のコマンドに合わせるため自分で解析します)。
+- **標準出力への書き込み禁止**: `--mcp` と `bridge` では、標準出力は MCP の JSON-RPC 通信専用です。`session`、`call`、`tools` などの接続元で使うサブコマンドは、結果を標準出力に出力します。診断ログは標準エラー (`log` パッケージ)、操作記録は `audit` パッケージへ出力します。セッション環境の書き出し役も標準出力には何も書きません。MCP の通信路を環境変数の搬送に使わず、所有者だけがアクセスできる一時ファイルへ記録します。
+- **コマンド ラインの規約は `cmdline` にそろえる**: サブコマンドは `cmd/backscratcher/main.go` の表 (`root()`) に、子コマンドは各パッケージの `cmdline.Group` に、名前、関数、1 行の要約で登録します。入口の関数は `func(args []string, io cmdline.IO) int` の形で、引数は `cmdline.Flags` で解析します。`ssh`、`scp`、`connect` は、引数の形を外部のコマンドに合わせるため自分で解析します。
     - 明示的なヘルプ (`help`、`-h`、`--help`) と版の表示は標準出力に出して 0、使い方の誤りは標準エラーに誤りの 1 行と短い使い方を出して 2 です。
     - 終了コードは `cmdline` の定数だけを使います: 0 成功、1 実行時の失敗、2 使い方の誤り、4 セッションがない・接続が切れた、5 割り込み。0 以外の値は 1〜125 に限り、Windows の `abort()` が使う 3 は使いません。例外は `ssh`・`scp` のラッパーで、`ssh`・`scp` の終了コードを返し、ラッパー自身の失敗は `ssh` と同じ 255 にします。新しい意味の終了コードが必要な場合は、この体系に加えてから使います。
-- **子プロセスの起動は `proc` を通す**: `exec.Command` を直接使わないでください。接続先でツールのために起動するプロセス (出力を集めるもの) は `proc.Command` または `proc.Run` を使い、標準入出力を引き継ぎません。これらはプロセス グループを分け、環境変数を絞り、出力の量を制限します。手元で起動するプロセス (`bridge` の `ssh`、`session` の常駐プロセス、`sshpass` のラッパー) は `proc.Local` を使います。`proc.Local` はプロセス グループを分けず、標準入出力を引き継ぐため、子プロセスが端末でパスワードを問い合わせられます。出力を読む場合やパイプを使う場合は、起動前に該当する欄を置き換えます。
+- **子プロセスの起動は `proc` を通す**: `exec.Command` を直接使いません。
+    - 接続先でツールのために起動するプロセス (出力を集めるもの) は、`proc.Command` または `proc.Run` を使い、標準入出力を引き継ぎません。これらはプロセス グループを分け、環境変数を絞り、出力の量を制限します。
+    - 接続元で起動するプロセス (`bridge` の `ssh`、`session` の常駐プロセス、`sshpass` のラッパー) は `proc.Local` を使います。`proc.Local` はプロセス グループを分けず、標準入出力を引き継ぐため、子プロセスが端末でパスワードを問い合わせられます。出力を読む場合やパイプを使う場合は、起動前に該当する欄を置き換えます。
 - **シェルの一覧は 1 か所**: 使えるシェルとその系統 (POSIX、cmd、PowerShell) は `internal/proc/shells.go` の OS ごとの表にだけ書きます。起動の引数、環境の取り込み、検証 (`proc.CheckShell`、`proc.CheckWindowsShell`)、エラー文、ツールの引数とフラグの説明は表から作ります。ツールの引数の説明では `{shells}` と書くと、登録時に表のシェルの一覧に置き換わります。
-- **数値引数の範囲**: ツールの数値の引数は、上限を超える値と負の値を入力エラーにし (`<引数> must be at most <上限>: <値>`、`<引数> must not be negative: <値>`)、上限まで黙って下げません。上限をサーバーの設定で決める引数は、設定の名前も文に入れます (`timeout_sec must be at most 1800 (--max-timeout): 3600`)。0 は省略と同じで既定値を使います。負の値に意味があるのは `fs_read` と `job_read` の `offset` だけです。検査は端末の大きさの変更や入力の送信などの副作用より前に行い、`internal/tools/args.go` の補助関数と、時間の引数の `config.Config.TimeoutArg` (引数の単位のまま上限と比べてから `time.Duration` に変換するため、あふれない) で行います。新しい数値の引数には、上限を決めて同じ形で検査し、`jsonschema` の説明に上限と「超えるとエラー」を書いてください。
+- **数値引数の範囲**: ツールの数値の引数は、上限を超える値と負の値を入力エラーにします。知らせないまま上限の値に下げることはしません。
+    - エラー文は、`<引数> must be at most <上限>: <値>` と `<引数> must not be negative: <値>` の形にします。上限をサーバーの設定で決める引数は、設定の名前も文に入れます (`timeout_sec must be at most 1800 (--max-timeout): 3600`)。
+    - 0 は省略と同じで既定値を使います。負の値に意味があるのは `fs_read` と `job_read` の `offset` だけです。
+    - 検査は、端末の大きさの変更や入力の送信などの副作用より前に、`internal/tools/args.go` の補助関数で行います。時間の引数は `config.Config.TimeoutArg` で検査します。`TimeoutArg` は、引数の単位のまま上限と比べてから `time.Duration` に変換するため、あふれません。
+    - 新しい数値の引数には、上限を決めて同じ形で検査し、`jsonschema` の説明に上限と「超えるとエラー」を書きます。
 - **出力サイズの上限設定**: ツールの出力は `limit` パッケージまたは件数上限により `--max-output` 程度に収め、切り詰めた場合は `truncated` フィールド等で明示します。
 - **機密引数のログ出力抑制**: 書き込み内容や標準入力など操作ログに残すべきでない引数は、入力型に `AuditArgs() any` (`audit.Redactor`) を実装してマスクします。
 - **ツール内部での文字コード変換**: ツールの入出力は常に UTF-8 とします。接続先の文字コードとの変換には `textenc` パッケージを、文字コード指定引数の解決には `textenc.ParseAuto` (自動判定を許す引数) または `textenc.ParseFixed` (既定の文字コードを持つ引数) を使用し、分割読み取り時はマルチバイト文字の境界を分断しないようにします。
-- **共通部品の再利用**: 同じ処理を各ツールで再実装しないでください。引数の解釈には `internal/tools/args.go` (`readCharset`、`writeCharset`、`decodeData`、`compileUntil`、数値引数の検査の `boundedArg`、`checkArg`、`nonNegativeArg`)、一覧や検索の出力を上限に収めて続きの位置を返すには `pager` (`internal/tools/pager.go`)、BOM と UTF-16 の判定には `textenc.Choice.Detect`、UTF-8 以外の復号には `Encoding.DecodeUnlessUTF8`、出力の伏せ字とプロキシ認証情報のマスクには `d.redact` と `d.mask`、プロセスの生存確認には `proc.Alive` を使用します。
-- **設定と実行時部品の分離**: `config.Config` は起動オプションの値のみを持ちます。実行時に生成する部品 (クライアント プロキシ、ポート転送、名前解決の接続先側) は `server.Session` を経由して `tools.Deps` に渡します。ポリシーは `server.NewPolicy` で 1 回だけ生成し、ツールとポート転送で共有します。
-- **bridge と接続先ツールの分離**: `internal/bridge` は `internal/tools` を import しません。両者が共有するクライアント名、転送単位、マニフェストのデータ型は `internal/wire` に置きます。
+- **共通部品の再利用**: 同じ処理を各ツールで再実装せず、次の部品を使用します。
+    - 引数の解釈: `internal/tools/args.go` (`readCharset`、`writeCharset`、`decodeData`、`compileUntil`、数値引数の検査の `boundedArg`、`checkArg`、`nonNegativeArg`)
+    - 一覧や検索の出力を上限に収めて続きの位置を返す処理: `pager` (`internal/tools/pager.go`)
+    - BOM と UTF-16 の判定: `textenc.Choice.Detect`
+    - UTF-8 以外の復号: `Encoding.DecodeUnlessUTF8`
+    - 出力の伏せ字とプロキシ認証情報のマスク: `d.redact` と `d.mask`
+    - プロセスの生存確認: `proc.Alive`
+- **設定と実行時部品の分離**: `config.Config` は起動オプションの値のみを持ちます。実行時に生成する部品 (クライアント経由 HTTP プロキシ、ポート転送、名前解決の接続先側) は `server.Session` を経由して `tools.Deps` に渡します。ポリシーは `server.NewPolicy` で 1 回だけ生成し、ツールとポート転送で共有します。
+- **bridge と接続先ツールの分離**: `internal/bridge` は `internal/tools` を import しません。両者が共有する MCP クライアント名、転送単位、マニフェストのデータ型は `internal/wire` に置きます。
 - **フラグ引数を避けた API**: 動作を切り替える bool 引数は追加せず、関数を分ける (`CheckRead` と `CheckWrite`、`Signal` と `SignalGroup`、`ParseAuto` と `ParseFixed`) か、名前付きフィールドを持つ構造体 (`forward.TargetOptions`、`policy.Tool`) で受け取ります。
-- **命名の統一**: エラー変数は `err`、オプション構造体の引数は `opt` とし、組み込み関数と同名の変数 (`max`、`min` など) は使用しません。同じ意味の値には同じ名前を使い (接続 ID は `connID`、`*channel.Conn` は `conn`)、HTTP ステータスは `net/http` の定数で記述します。出力フィールドでは、1 回の試行の結果 (接続イベント、転送のファイル別結果) を `result`、継続している状態 (セッション、プロセス、サービス) を `state` と呼びます (`status` はジョブ状態のスナップショットと HTTP ステータス コードに限ります)。パッケージ外から使わない識別子は公開しません。
+- **命名の統一**: 変数、出力フィールド、識別子の名前を次のようにそろえます。
+    - エラー変数は `err`、オプション構造体の引数は `opt` とし、組み込み関数と同名の変数 (`max`、`min` など) は使用しません。
+    - 同じ意味の値には同じ名前を使い (接続 ID は `connID`、`*channel.Conn` は `conn`)、HTTP ステータスは `net/http` の定数で記述します。
+    - 出力フィールドでは、1 回の試行の結果 (接続イベント、転送のファイル別結果) を `result`、継続している状態 (セッション、プロセス、サービス) を `state` と呼びます。`status` はジョブ状態のスナップショットと HTTP ステータス コードに限ります。
+    - パッケージ外から使わない識別子は公開しません。
 - **接続のイベントと同時接続数の上限**: チャネルで接続を運ぶ機能 (HTTP プロキシ、ポート転送、remote-dns) は、`internal/channel` の共通の部品を使います。
     - 状態のツールのイベントは `channel.ConnEvent` です。規則は「接続の試行に、確立 (`allowed`) または失敗 (`denied`、`failed`) で 1 件。確立した接続は、終了 (`closed`) でもう 1 件」で、`connection_id` はセッションで 1 つのカウンター、`side` は拒否または失敗が決まった側です。
-    - 確立した接続は `channel.Traffic` (`channel.Relay` の `RelayOptions.Traffic`。中継の経路にロックを加えないアトミックな加算) で数え、開いている間は `channel.OpenTable` で状態のツールの `connections` に示し、終了で `Traffic.Close` のイベントを記録します。終了の理由は `channel.Relay` の戻り値で、この側で閉じた接続 (`""`) は、使う側が `forward closed` または `session ended` に決めます。
-    - 失敗の分類は `channel.DialCode` と `channel.ListenCode`、待ち受けの同時接続数の上限は `channel.Limiter` (`remote-dns` は `channel.MaxStreams` = 64、HTTP プロキシとポート転送は `channel.NewLimiterMax(channel.MaxNonDNSStreams, ...)` = 56) です。上限に達したときに呼ぶ記録の関数は、使う側が渡します。理由の文 (`reason`) は固定の文字列で、加工しません。
+    - 確立した接続は `channel.Traffic` (`channel.Relay` の `RelayOptions.Traffic`。中継の経路にロックを加えないアトミックな加算) で数え、開いている間は `channel.OpenTable` で状態のツールの `connections` に示し、終了で `Traffic.Close` のイベントを記録します。終了の理由は `channel.Relay` の戻り値です。中継を実行している端で閉じた接続では `""` になるため、`channel.Relay` を呼び出す機能 (HTTP プロキシ、ポート転送) が `forward closed` または `session ended` に決めます。
+    - 失敗の分類は `channel.DialCode` と `channel.ListenCode`、待ち受けの同時接続数の上限は `channel.Limiter` (`remote-dns` は `channel.MaxStreams` = 64、HTTP プロキシとポート転送は `channel.NewLimiterMax(channel.MaxNonDNSStreams, ...)` = 56) です。上限に達したときに呼び出す記録の関数は、`Limiter` を作る機能 (HTTP プロキシ、ポート転送、remote-dns) が渡します。理由の文 (`reason`) は固定の文字列で、加工しません。
 - **オプション名の規則**: 宛先やポートの規則のオプションは `<機能>-<向き>-allow-<対象>` (`--forward-local-allow-host`、`--forward-remote-allow-port`、`--transfer-allow-path`)、接続先で機能を許可するスイッチは `--permit-<機能>` (`--permit-proxy`、`--permit-forward-local`) と呼びます。出力のフィールド名はオプション名に合わせます (`permit_forward_local`、`local_allow_hosts`)。宛先の規則は、オプションでもツールの引数でも `policy.ParseHostRules` で解析し、ホスト名の glob または CIDR と任意のポート、カンマ区切りの複数指定を受け付けます。宛先が TCP の規則では `unix:` を拒否します。
-- **ツールの引数と出力の名前の規則**: 文字コード (Shift_JIS など) は `charset` または `<対象>_charset` (`output_charset`、`stdout_charset`) と呼びます。値のバイト列を文字列でどう表すか (`text`、`base64`、出力では `auto`) は `<対象のフィールド>_encoding` (`content_encoding`、`body_encoding`、`response_body_encoding`) と呼び、`internal/tools/args.go` の `decodeData`、`encodeData`、`dataEncodingArg` で扱います。返す量の上限は `max_<単位>` (`max_bytes`、`max_lines`、`max_entries`、`max_events`) と呼びます。時間の引数は、秒で足りるものを `_sec` (`timeout_sec`)、1 秒より細かい指定が要るものを `_ms` (`idle_ms`) にします。列挙の引数は `enumArg` で解析し、誤りは `unknown <引数名> "<値>" (use a, b or c)` の形で取りうる値を示します。文字コードの判定と復号は `internal/textenc` の `DecodeWhole` (ファイル全体) と `Lines` (行ごと) にそろえます。
+- **ツールの引数と出力の名前の規則**: 値の種類ごとに、[ツールの引数と出力の名前](#ツールの引数と出力の名前) の形にそろえます。
 - **MCP 情報のみでの自己完結**: ツール説明、引数説明、`help_get` 本文、エラー メッセージは、エージェントが次の操作を判断できるよう具体的に記述します。
 - **OS 差異の内部吸収**: OS 固有処理は `runtime.GOOS` 分岐または `_unix.go`、`_windows.go` ファイルに分離します。
-- **既定は無制限・明示指定のみ制限**: 起動オプションで指定されたポリシーのみを適用します。新規ツールで制限が回避されないよう、パス引数を持つ入力型には `PathArgs` (項目そのものを変える、つまり消す、改名する、置き換える、リンクを作るパスは、`EntryPathArgs` を実装して `CheckWriteEntry` で検査する入力型にします。リンクを通る書き込みは `PathArgs` の書き込みで、リンク先を検査します)、プログラムを起動する入力型には `CommandArgs` を実装し、ネットワーク接続先は `d.Policy.CheckHost` で検査し、接続は `d.Policy.DialContext` で行います (CIDR 規則を、実際に接続するアドレスにも適用するためです)。管理ツール (`svc_list`、`svc_status`、`svc_control`、`log_query`、`sudo` 付きの `proc_kill`) も、Linux では `systemctl`・`journalctl`・`kill`・`sudo` を起動するため `CommandArgs` を実装しています。
+- **既定は無制限・明示指定のみ制限**: 起動オプションで指定されたポリシーのみを適用します。新規ツールで制限が回避されないよう、次のように実装します。
+    - パス引数を持つ入力型には `PathArgs` を実装します。リンクを通る書き込みは `PathArgs` の書き込みで、リンク先を検査します。
+    - 項目そのものを変えるパス、つまり消す、改名する、置き換える、リンクを作るパスは、`EntryPathArgs` を実装して `CheckWriteEntry` で検査する入力型にします。
+    - プログラムを起動する入力型には `CommandArgs` を実装します。管理ツール (`svc_list`、`svc_status`、`svc_control`、`log_query`、`sudo` 付きの `proc_kill`) も、Linux では `systemctl`・`journalctl`・`kill`・`sudo` を起動するため `CommandArgs` を実装しています。
+    - ネットワーク接続先は `d.Policy.CheckHost` で検査し、接続は `d.Policy.DialContext` で行います。CIDR 規則を、実際に接続するアドレスにも適用するためです。
 - **大きなファイル配置前の空き容量確認**: 接続先に大きなファイルを書き込む処理 (転送、ダウンロード、展開) は、書き込みを始める前に空き容量を確認し、足りない場合は何も書き込まずにエラーを返します。ツールでは `checkSpace`、`bridge` では `checkRemoteSpace` (`fs_stat` の `available_bytes`)、スキルのスクリプトでは `df` または `DriveInfo` を使用します。
-- **スキルのスクリプトが接続先へ渡す値の検査**: スキルのスクリプトが接続先や中継のシェルの文面へ埋め込む値は、シェルが特別に扱わない文字だけに限定して検査するか (`target.sh` の `safe_path` で検査する、`deploy.sh`、`status.sh`、`uninstall.sh` の配置先のパス。配置先のパスは引用せずに埋め込むため、空白を含む Windows のパスは `target.sh` の `default_paths` が 8.3 形式の短い名前に変換し、短い名前がない候補は使いません)、単一引用符で引用します。`remote.sh` が中継のシェルへ渡す次段のホスト名とコマンドは、英数字と `_@%+=:,./-` と空白だけでできている場合は引用せず (cmd、PowerShell、POSIX のシェルのどれでも同じ語として読まれるため)、それ以外の場合は単一引用符で引用します (共通の `posix.sh` の `plain_word` と `hop_quote`。`probe.sh` の `--args-b64` への置き換えも、同じ `plain_word` で判定します)。どちらの場合も、先頭が `-` の値は拒否し、`ssh`、`rm`、`mkdir` などのオプションとして解釈されないようにします。手元の一時ファイルは `mktemp` で作ります。Windows の接続先へのコマンドは、PowerShell のスクリプトとして組み立て、`ps.sh` の `ps_encode` で `-EncodedCommand` の 1 行にして送ります。sshd の既定のシェル (cmd か PowerShell) に依存させないためです。
-- **長時間処理のキャンセル対応**: ハンドラーの `ctx` はクライアントからのキャンセル通知で完了するため、子プロセスや通信処理はすべて `ctx` に紐付けます。要求ではなくサーバーの寿命に属する処理 (起動時の初期化) は、`server.New` が返す停止関数で取り消せる専用の `ctx` に紐付けます。待っている要求のキャンセルは待機だけを終えます。ファイルの読み取り、ディレクトリの走査、待機のように時間がかかり得る処理も、`ctx` に応じます。読み取りは `internal/tools/textlines.go` の `ctxReader` で包み、走査は項目ごと (ディレクトリは分割して読み、分割ごと) に `ctx` を確かめます。取り消された要求は、部分的な結果を成功として返さず、`ctx` のエラーを返します。始まっている 1 回の OS 呼び出しが戻るまでの待ちは対象外です。
+- **スキルのスクリプトが接続先へ渡す値の検査と引用**: スキルのスクリプトが接続先や中継のシェルの文面へ埋め込む値は、次のどちらかで扱います。
+    - シェルが特別に扱わない文字だけに限定して検査します。`deploy.sh`、`status.sh`、`uninstall.sh` の配置先のパスは、`target.sh` の `safe_path` で検査します。配置先のパスは引用せずに埋め込むため、空白を含む Windows のパスは `target.sh` の `default_paths` が 8.3 形式の短い名前に変換し、短い名前がない候補は使いません。
+    - 単一引用符で引用します。ただし、`remote.sh` が中継のシェルへ渡す次段のホスト名とコマンドは、英数字と `_@%+=:,./-` と空白だけでできている場合は引用しません。cmd、PowerShell、POSIX のシェルのどれでも同じ語として読まれるためです。この判定と引用は、共通の `posix.sh` の `plain_word` と `hop_quote` で行います。`probe.sh` の `--args-b64` への置き換えも、同じ `plain_word` で判定します。
+- **先頭が `-` の値の拒否**: スキルのスクリプトが接続先や中継のシェルの文面へ埋め込む値のうち、配置先のパスと、`remote.sh` の経路の要素 (ホスト名とコンテナー名) は、引用の有無によらず、先頭が `-` なら拒否します。`ssh`、`rm`、`mkdir` などのオプションとして解釈されないようにするためです。
+- **スキルのスクリプトが接続元に作る一時ファイル**: `mktemp` で作ります。
+- **スキルのスクリプトが Windows の接続先へ送るコマンド**: PowerShell のスクリプトとして組み立て、`ps.sh` の `ps_encode` で `-EncodedCommand` の 1 行にして送ります。sshd の既定のシェル (cmd か PowerShell) に依存させないためです。
+- **長時間処理のキャンセル対応**: ハンドラーの `ctx` は MCP クライアントからのキャンセル通知で完了するため、子プロセスや通信処理はすべて `ctx` に紐付けます。
+    - 要求ではなくサーバーの寿命に属する処理 (起動時の初期化) は、`server.New` が返す停止関数で取り消せる専用の `ctx` に紐付けます。待っている要求のキャンセルは待機だけを終えます。
+    - ファイルの読み取り、ディレクトリの走査、待機のように時間がかかり得る処理も、`ctx` に応じます。読み取りは `internal/tools/textlines.go` の `ctxReader` で包み、走査は項目ごと (ディレクトリは分割して読み、分割ごと) に `ctx` を確かめます。
+    - 取り消された要求は、部分的な結果を成功として返さず、`ctx` のエラーを返します。始まっている 1 回の OS 呼び出しが戻るまでの待ちは対象外です。
 - **コード コメントの英語統一**: Go コード、シェル スクリプト、Makefile、ワークフローのコメントと、スキル (`SKILL.md`) は英語で記述します (テスト データ内の日本語文字列はそのまま維持します)。
 - **文書の正本は日本語**: `docs/ja/` の日本語版を正本とし、`docs/en/` に英訳を配置します。文書を変更する際は正本の日本語版を変更し、同じ変更で英語版へ反映します。内容が一致しない場合は日本語版が優先されます。`README.md` と `docs/README.md` には英語、日本語の順で両言語を記述します。
 - **文書は最終仕様として記述**: 文書には、ユース ケース、手順、検証済みの範囲、制限を記述します。作業の経緯 (日付、誰が何を確認したか、調査の過程、ログの抜粋) は `docs/prompts/past/` に残します。詳細は [AGENTS.md](../../AGENTS.md#documentation-policy) を参照してください。
-- **表と図のキャプション**: 表には、表の直前に空行を挟んで `Table: <表の内容>` の 1 行を付けます。Mermaid の図には、コード ブロックの直後に空行を挟んで `Figure: <図の内容>` の 1 行を付けます。
+- **キャプション**: 表には、表の直前に空行を挟んで `Table: <表の内容>` の 1 行を付けます。Mermaid の図には、コード ブロックの直後に空行を挟んで `Figure: <図の内容>` の 1 行を付けます。コード ブロックにキャプションが必要な場合は、直後に空行を挟んで `CodeBlock: <コード ブロックの内容>` の 1 行を付け、その中のファイルのパスはインライン コードにします。フェンスには言語名だけを書きます (`{.json caption="..."}` のような属性は、GitHub の画面に表示されません)。
 - **見出しの番号**: 文書の見出しには番号を付けません。例外として、`SKILL.md` の手順の見出しは、本文から「step 5.2」のように番号で参照するため、番号を付けます。
+
+### ツールの引数と出力の名前
+
+Table: ツールの引数と出力の名前
+
+| 値の種類 | 名前の形 | 例 | 使う関数 |
+|---|---|---|---|
+| 文字コード (Shift_JIS など) | `charset` または `<対象>_charset` | `output_charset`、`stdout_charset` | `charset` は `internal/tools/args.go` の `readCharset`、`writeCharset`。`<対象>_charset` は `textenc.ParseAuto`、`textenc.ParseFixed` |
+| 値のバイト列を文字列で表す形 (`text`、`base64`、出力では `auto`) | `<対象のフィールド>_encoding` | `content_encoding`、`body_encoding`、`response_body_encoding` | `internal/tools/args.go` の `decodeData`、`encodeData`、`dataEncodingArg` |
+| 返す量の上限 | `max_<単位>` | `max_bytes`、`max_lines`、`max_entries`、`max_events` | `internal/tools/args.go` の `boundedArg`、`checkArg` |
+| 時間 (秒で足りるもの) | 末尾が `_sec` | `timeout_sec` | `config.Config.TimeoutArg` |
+| 時間 (1 秒より細かい指定が要るもの) | 末尾が `_ms` | `idle_ms` | `config.Config.TimeoutArg` |
+
+列挙の引数は `enumArg` で解析し、誤りは `unknown <引数名> "<値>" (use a, b or c)` の形で取りうる値を示します。
+
+文字コードの判定と復号は `internal/textenc` の `DecodeWhole` (ファイル全体) と `Lines` (行ごと) にそろえます。
 
 ### 検証済みの範囲と制限のひな形
 
@@ -245,15 +316,29 @@ add(r, groupFiles, &mcp.Tool{
 
 ## テスト
 
-- **`internal/server`**: インメモリ トランスポート (`mcp.NewInMemoryTransports`) でサーバーとクライアントを接続して各ツールを呼び出します。`connectWith` でポリシーとクライアント設定 (elicitation、進捗通知の受信) を指定できます。
+- **`internal/server`**: インメモリ トランスポート (`mcp.NewInMemoryTransports`) でサーバーと MCP クライアントを接続して各ツールを呼び出します。`connectWith` でポリシーと MCP クライアントの設定 (elicitation、進捗通知の受信) を指定できます。
 - **`internal/testutil`**: パッケージをまたいで使うテスト用ヘルパー (ツール呼び出しの `Call`、ツール名一覧の `ToolNames` と `ToolSet`、空きポートの `FreePort`、条件待ちの `WaitFor`、`exec_sudo` を使うテスト バイナリ向けの `Main` など) を集約しています。各テストで再実装しないでください。
 - **`internal/bridge`、`internal/session`、`internal/cli`**: `internal/bridge` は「エージェント - bridge - 接続先 backscratcher」の 3 者をインメモリ トランスポートで接続し、中継とファイル転送を検証します。`internal/session` はインメモリの接続先に対してセッションをソケットで動かし、確認、進捗の届け先、キャンセルを検証します。`internal/cli` はテスト バイナリ自身を接続先 (`backscratcher --mcp` の代わり) と切り離したセッションとして再起動し、`call`、`tools`、`session` をコマンドとして検証します。macOS の一時ディレクトリはソケットのパスには長すぎるため、これらのテストは `BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定します。
-- **OS 依存テストとオプトイン**: OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマンドを切り替え、実行環境に存在しない機能 (systemd のないコンテナー環境での `svc_list` など) は失敗とせずスキップしてログに記録します。システム ユニットを変えるテスト (`TestSvcControlSystemUnit`) は、`BACKSCRATCHER_TEST_SYSTEM_UNITS=1` のときだけ動きます (CI の `ubuntu-latest` の `Test` で指定)。Windows のサービスを登録するテスト (`TestSvcControlWindowsServiceTimeout`) は管理者の権限が必要なため既定では実行せず、`BACKSCRATCHER_TEST_WINDOWS_SERVICE=1` のときだけ動きます (CI の `windows-latest` の `Test` で指定)。
+- **OS 依存テストとオプトイン**: OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマンドを切り替えます。実行環境に存在しない機能 (systemd のないコンテナー環境での `svc_list` など) は、失敗とせずスキップしてログに記録します。次のテストは、環境変数を指定したときだけ動きます。
+    - システム ユニットを変えるテスト (`TestSvcControlSystemUnit`): 開発機のユニットを変えないよう、`BACKSCRATCHER_TEST_SYSTEM_UNITS=1` のときだけ動きます (CI の `ubuntu-latest` の `Test` で指定)。
+    - Windows のサービスを登録するテスト (`TestSvcControlWindowsServiceTimeout`): 管理者の権限が必要なため既定では実行せず、`BACKSCRATCHER_TEST_WINDOWS_SERVICE=1` のときだけ動きます (CI の `windows-latest` の `Test` で指定)。
 - **`internal/ownerdir` (Windows)**: `TestEnsureRefusesADirectoryOfAnotherOwner`、`TestEnsureAcceptsAdministratorsAsOwner`、`TestOpenRefusesAFileOfAnotherOwner` は所有者を別の SID に変えるため、Windows の非昇格の実行では SKIP になり、CI の `windows-latest` (管理者で実行) で実行されます。
 
-`internal/server` の環境初期化テストは、テスト バイナリの `TestMain` から `sessionenv.Serve` を呼び、実シェルで書き出し役を起動します。起動時の初期化のテスト (`session_env_startup_test.go`) は、`--init-command` を設定したサーバーにインメモリで接続し、待機、状態、失敗と回復を確認します。`probe.sh` の `--args-b64` への置き換えは、`cmd/backscratcher` のテストが、テスト用にビルドした `backscratcher` を環境変数 `BACKSCRATCHER_BRIDGE` で渡して `.agents/skills/backscratcher-connect/tests/probe.test.sh` を実行して確認します (`sh` がない環境ではスキップ)。`internal/sessionenv` と `internal/proc` のテストは、差分計算、何もしないセットアップで空の差分になること、セットアップ失敗時に前の状態を保つこと、変更した `PATH` による `argv` 起動を確認します。
+環境の初期化と `probe.sh` のテストは次のとおりです。
 
-`internal/term` の Windows のテスト (`term_windows_test.go`) は、コンソールでないハンドル (パイプ、ファイル) で `IsTerminalHandle` が偽を返し `FlushInput` が失敗しないこと、標準エラーがコンソールでない場合に `PromptLine` が問い合わせずに `("", false, nil)` を返すことを確かめます。続いて、ConPTY (`CreatePseudoConsole`) を作り、テスト バイナリ自身を、その疑似コンソールにつないだ子プロセスとして起動します (`TestMain` が環境変数 `BACKSCRATCHER_TERM_TEST_HELPER` を見て子の処理を行う)。子の `PromptPassword` に入力した行が返ること、入力が疑似コンソールの出力に現れないこと (エコーなし)、問い合わせの前後でコンソールの入力モードが同じこと、Ctrl+C (`\x03`) で `ErrInterrupted` を返すことを確かめます。ConPTY を作れない環境では、理由を出してこの 2 つのテストを飛ばします。
+- **`internal/server` の環境初期化テスト**: テスト バイナリの `TestMain` から `sessionenv.Serve` を呼び、実シェルで書き出し役を起動します。
+- **起動時の初期化のテスト (`session_env_startup_test.go`)**: `--init-command` を設定したサーバーにインメモリで接続し、待機、状態、失敗と回復を確認します。
+- **`internal/sessionenv` と `internal/proc` のテスト**: 差分計算、何もしないセットアップで空の差分になること、セットアップ失敗時に前の状態を保つこと、変更した `PATH` による `argv` 起動を確認します。
+- **`probe.sh` の `--args-b64` への置き換え**: `cmd/backscratcher` のテストが、テスト用にビルドした `backscratcher` を環境変数 `BACKSCRATCHER_BRIDGE` で渡して `.agents/skills/backscratcher-connect/tests/probe.test.sh` を実行し、確認します (`sh` がない環境ではスキップ)。
+
+`internal/term` の Windows のテスト (`term_windows_test.go`) は、コンソールでない場合の動作と、ConPTY でのパスワードの入力を確かめます。
+
+- **コンソールでない場合**: コンソールでないハンドル (パイプ、ファイル) で `IsTerminalHandle` が偽を返し `FlushInput` が失敗しないこと、標準エラーがコンソールでない場合に `PromptLine` が問い合わせずに `("", false, nil)` を返すことを確かめます。
+- **ConPTY でのパスワードの入力**: ConPTY (`CreatePseudoConsole`) を作り、テスト バイナリ自身を、その疑似コンソールにつないだ子プロセスとして起動します。`TestMain` が環境変数 `BACKSCRATCHER_TERM_TEST_HELPER` を見て子の処理を行います。ConPTY を作れない環境では、理由を出して ConPTY を使う 3 つのテストを飛ばします。確かめる内容は次のとおりです。
+    - 子の `PromptPassword` に入力した行が返る。
+    - 入力が疑似コンソールの出力に現れない (エコーなし)。
+    - 問い合わせの前後でコンソールの入力モードが同じである。
+    - Ctrl+C (`\x03`) と、Ctrl+Z と Enter (`\x1a\r`) で `ErrInterrupted` を返す。
 
 Linux 開発機では、Windows 向け実装は `make vet` (`GOOS=windows go vet`) による静的検査まで確認できます。`proc_windows.go` などを変更した場合は Windows 実機または CI で `go test ./...` を実行してください。  
 標準入出力経由の動作確認手順は [利用ガイドの動作の確認](user-guide.md#動作の確認) を参照してください。
@@ -275,7 +360,7 @@ BACKSCRATCHER_TEST_BANDWIDTH=1 go test ./internal/channel -run TestShareOnSlowLi
 - `BACKSCRATCHER_TEST_BANDWIDTH_BUFFER`: 書き込みと回線の間に挟むバッファーの大きさ (バイト。ssh のパイプやソケットのバッファーの模擬)
 - `BACKSCRATCHER_TEST_BANDWIDTH_LIMIT`: 両端の送信中の量の上限 (バイト)
 
-出力の `link` は、計測窓に `bridge` が回線へ書いたバイト数です。`fwdbytes` と `transferbytes` または `mcpbytes` は、同じ窓に同じ場所で書いたフレームのペイロードを、ポート転送、ファイル転送、MCP に分けて数えたバイト数です。`forward` と `transfer` または `mcp` は、それぞれの `link` に対する割合で、その合計が効率 (`efficiency`) です。残りはフレームのヘッダーと制御用のフレームなので、効率は 100% を超えません。数値は [帯域制限計測の結果](#帯域制限計測の結果) のとおりです。
+出力の `link` は、計測窓に `bridge` が回線へ書いたバイト数です。`fwdbytes` と、負荷側の `transferbytes` または `mcpbytes` は、同じ窓に同じ場所で書いたフレームのペイロードを、ポート転送、ファイル転送、MCP に分けて数えたバイト数です。`forward` の割合と、負荷側 (`transfer` か `mcp` のどちらか) の割合は、どちらも `link` に対する割合です。2 つの合計が効率 (`efficiency`) です。残りはフレームのヘッダーと制御用のフレームなので、効率は 100% を超えません。数値は [帯域制限計測の結果](#帯域制限計測の結果) のとおりです。
 
 #### 実際の SSH の経路での計測
 
@@ -285,7 +370,9 @@ scripts/measure-forward-share.sh dist/backscratcher [速さ]
 
 `make build` でビルドした `dist/backscratcher` を渡します。`速さ` はバイト毎秒の整数 (`K`、`M`、`KiB`、`MiB` を付与可。既定 `1MiB`) で、`0` にすると速さを抑えない回線になり、転送の秒数 (`seconds`) から速い回線の転送の速さを測れます。
 
-Oracle Linux 10 のコンテナーの sshd (`127.0.0.1` の空きポート) に、両方向を指定の速さに抑える `ProxyCommand` の中継 (`python3`) を通して、`session start --detach` で接続します。64 MiB の `transfer_push` (`parallel` 4) と、コンテナーの中の受信側へ送り続けるローカル転送を同時に動かし、中継が手元からコンテナーへ通したバイト数 (`link`) と受信側が受け取ったバイト数 (`fwdbytes`) の比を `forward` として出します。`link` は SSH の暗号化などの付加分を含み、`fwdbytes` は受信側が受け取った圧縮前のデータの量です。回線に書いたフレームを数える [プロセス内の計測](#プロセス内の計測) とは数え方が違うため、割合を直接比べられません。既定では圧縮が効き、`forward` が 100% を大きく超えるため、割合を見るときは `BACKSCRATCHER_TEST_COMPRESS=off` を指定します。
+Oracle Linux 10 のコンテナーの sshd (`127.0.0.1` の空きポート) に、両方向を指定の速さに抑える `ProxyCommand` の中継 (`python3`) を通して、`session start --detach` で接続します。64 MiB の `transfer_push` (`parallel` 4) と、コンテナーの中の受信側へ送り続けるローカル転送を同時に動かします。中継が接続元からコンテナーへ通したバイト数 (`link`) と、受信側が受け取ったバイト数 (`fwdbytes`) の比を `forward` として出します。
+
+`link` は SSH の暗号化などの付加分を含み、`fwdbytes` は受信側が受け取った圧縮前のデータの量です。回線に書いたフレームを数える [プロセス内の計測](#プロセス内の計測) とは数え方が違うため、割合を直接比べられません。既定では圧縮が効き、`forward` が 100% を大きく超えるため、割合を見るときは `BACKSCRATCHER_TEST_COMPRESS=off` を指定します。
 
 - `BACKSCRATCHER_TEST_RUNTIME`: コンテナーの実行コマンド (`podman` (既定) または `docker`)
 - `BACKSCRATCHER_TEST_IMAGE`: ベース イメージ (既定 `docker.io/library/oraclelinux:10`)
@@ -316,21 +403,29 @@ Table: CI のジョブ
 | `test (ubuntu-latest)` | スキルのスクリプトの実行権限の検査、文字コードの検査、`go vet` (Linux、Windows、macOS 向け)、`go test`、データ競合の検査 (`go test -race`)、カバレッジの計測 (`make cover`。表をジョブの要約 (`$GITHUB_STEP_SUMMARY`) に出す)、`govulncheck` (`make check-vulncheck`) |
 | `test (ubuntu-24.04-arm)` | `go vet`、`go test` (arm64 の Linux) |
 | `test (windows-latest)` | `go vet`、`go test` (ConPTY、サービス、イベント ログ、レジストリ、`internal/term` のコンソールでのパスワードの入力を含む Windows Server 2025 実機テスト) |
-| `test (macos-latest)` | `go vet`、`go test` (`macos-26-arm64`、arm64 でのローカル側の `bridge` 動作の検証) |
-| `test (macos-26-intel)` | `go vet`、`go test` (amd64 の macOS でのローカル側の `bridge` 動作の検証) |
+| `test (macos-latest)` | `go vet`、`go test` (`macos-26-arm64`、arm64 での接続元の `bridge` の動作の検証) |
+| `test (macos-26-intel)` | `go vet`、`go test` (amd64 の macOS での接続元の `bridge` の動作の検証) |
 | `sudo` (`ubuntu-latest`、`ubuntu-24.04`) | パスワードが必要な `sudo` のテスト (認証、タイムアウトとキャンセルでの終了、`left_running`、`pty` のジョブから起動した `sudo`、接続の終了時のコマンドの扱い)。`use_pty` を無効と有効にした 2 回を実行する。`ubuntu-latest` は sudo-rs、`ubuntu-24.04` は従来の sudo |
-| `skills` (`ubuntu-latest` と `ubuntu-24.04-arm` の 2 つのランナー。静的な検査は `ubuntu-latest` だけ。コンテナーのテストは、各ランナーのアーキテクチャーのイメージで動かし、ログにアーキテクチャーを出す) | `gofmt -l` の検査、スキルの Node.js のテスト (`node --test`)、`shellcheck`、Python のスクリプトの検査 (`make check-python`。版を固定した ruff を仮想環境に入れる)、版の範囲の表のテスト (`resolve_extensions.py` の `satisfies`)、Oracle Linux 8、9、10 のコンテナーでの VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのシェルのテスト、Docker Engine での `docker cp` と `docker exec -i` 経由の `exec_run` と `fs_read` (`docker-engine.test.sh`)、Alpine (musl) の接続先での remote-dns (`remote-dns-musl.test.sh`)、`ubuntu-latest` だけで、kind のクラスターの Pod への `kubectl cp` と `kubectl exec -i` 経由の `sys_get_info`、`exec_run`、`fs_read` (`kubectl.test.sh`)、sshd を動かす Oracle Linux 10 と Debian 13 のコンテナーへの SSH 経由の配置とオプション値の確認 (直接接続は bash、zsh、dash。入れ子は bash → zsh、dash → dash)、Oracle Linux 10 の bash への直接接続でのセッション (`ssh-e2e.test.sh`) |
-| `skills-windows` | 版を固定した PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7) |
-| `ssh-windows` | ランナーの OpenSSH のサーバーを有効にして起動し (入っていない場合は `Add-WindowsCapability` で入れる)、版をログに出す。テスト用の鍵を登録し (管理者の利用者は `administrators_authorized_keys` と、その ACL)、Git for Windows の bash から `127.0.0.1` への SSH 経由の配置とセッションを、sshd の既定のシェル (未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) ごとに確かめる。同じ sshd を 2 回通る入れ子の経路で、そのシェルが中継の場合の `probe.sh` も確かめる (`ssh-windows.test.sh`)。続いて、空白を含む名前のローカルの利用者を作り、その利用者への SSH 接続で配置を確かめる (`ssh-windows-space.test.sh`。利用者や短い名前を用意できない場合は警告を出して飛ばす) |
+| `skills` (`ubuntu-latest`、`ubuntu-24.04-arm`) | スキルと Go のコードの静的な検査、スキルの Node.js のテスト、コンテナーを使うスキルのテスト ([skills ジョブの検査](#skills-ジョブの検査)) |
+| `skills-windows` | 版を固定した PSScriptAnalyzer によるスキルの `.ps1` の検査、版の範囲の表のテスト (`download.ps1` の `Test-EngineRange`。Windows PowerShell 5.1 と PowerShell 7)、設定ファイルの作成と ACL のテスト (`config-acl.test.ps1`)、`NO_PROXY` の設定のテスト (`no-proxy.test.ps1`) |
+| `ssh-windows` | Windows の OpenSSH のサーバーへの SSH 経由の配置とセッションのテスト ([ssh-windows ジョブの手順](#ssh-windows-ジョブの手順)) |
 | `dns-lib (amd64)`、`dns-lib (arm64)` | AlmaLinux 8 (glibc 2.28) のコンテナーで `make dns-lib` を実行し、そのコンテナーとランナー (新しい glibc) の両方で動作をテストする (`.github/workflows/dns-lib.yml`) |
 | `build` | `test`、`sudo`、`skills`、`skills-windows`、`ssh-windows`、`dns-lib` の成功の後に、`dns-lib` の生成物を `dist/` に置いて `make release` を実行し、`dist/release/` をアーティファクトとして 14 日間保持する |
 
 各ジョブの補足は次のとおりです。
 
-- **Ubuntu の検査と `Makefile`**: 実行権限、文字コード、`gofmt`、Windows と macOS 向けの `go vet`、データ競合の検査、カバレッジの計測、`govulncheck`、Node.js のテスト、`shellcheck`、Python のスクリプトの検査の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼びます (手元では `make check` で同じ検査を実行可能)。`test` ジョブでは、実行権限、文字コード、ほかの OS 向けの `go vet`、データ競合の検査、カバレッジの計測、`govulncheck` を `ubuntu-latest` だけで実行します。`make check-vulncheck` は、`go.mod` の `tool` の指定の版の `govulncheck` を `go tool govulncheck` で動かします ([固定している版](#固定している版))。
-- **`sudo` ジョブの確認手順**: パスワードが必要な `sudo` のテストは `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。利用者 `bstest` の sudoers (`timestamp_timeout=0`) に、1 回目は `Defaults:bstest !use_pty`、2 回目は置き換えて `Defaults:bstest use_pty` を置きます。各回の前に設定が効いていることを動作で確かめ、結果の 1 行 (`timestamp_timeout=0: applied`、`use_pty=off` など) をログに出します (`timestamp_timeout=0` は `sudo -A true` 直後の `sudo -n true` が失敗すること、`use_pty` は `script` で作った疑似端末で `sudo` の外と中の `tty` 名が同じなら無効、違えば有効と判定)。期待と違う場合はジョブを失敗させます。sudo-rs (`ubuntu-latest`) が `!use_pty` を受け付けない場合、または受け付けても無効にならない場合は、1 回目を省き理由をログに出します。接続の終了時のテスト (`TestSudoConnectionEnd`) は観測した動作を `connection-end:` で始まる 1 行でログに出し、SKIP の場合はジョブを失敗させます。
-- **各 OS ランナーとオプトイン変数**: `ubuntu-24.04-arm` は arm64 の Linux で `go vet`、`go test`、シェルの補完の確認だけを実行します。`macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS) はローカル側の `bridge` の `go vet` と `go test`、シェルの補完の確認だけを実行します。`BACKSCRATCHER_TEST_SYSTEM_UNITS` は `ubuntu-latest` の `Test` だけが、`BACKSCRATCHER_TEST_WINDOWS_SERVICE` は `windows-latest` の `Test` だけが設定します (Windows のサービス登録には管理者の権限が必要で、既定では実行しません)。
-- **シェルの補完の確認**: `scripts/check-completion.sh` が補完スクリプトを実際のシェルに読み込んで候補を確かめます。Linux の 2 つのランナーは確認の前に `sudo apt-get install -y zsh fish` で zsh と fish を入れて bash・zsh・fish を確認し、macOS の 2 つのランナーは既定の bash (3.2) と zsh を確認します。`windows-latest` では Git Bash (`shell: bash`、`backscratcher.exe`) を確認し、PowerShell 7 と Windows PowerShell 5.1 は `scripts/check-completion.ps1` で確認します。対象シェルは `BACKSCRATCHER_COMPLETION_REQUIRE` (カンマ区切り。Linux: `bash,zsh,fish`、macOS: `bash,zsh`、Windows: `bash`) で指定し、欠けていれば `skip` ではなく失敗にします (未設定の手元実行では zsh と fish がなければ `skip`)。
+- **Ubuntu の検査と `Makefile`**: `make check` と共通の検査の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼び出します。例外は、実行するランナーの OS 向けの `go vet` と `go test` で、CI はターゲットを使わずに直接実行します。開発環境では `make check` で同じ検査を実行できます ([make check の検査](#make-check-の検査))。`govulncheck` は、`go.mod` の `tool` の指定の版を使います ([固定している版](#固定している版))。
+- **`sudo` ジョブの確認手順**: パスワードが必要な `sudo` のテストは `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。
+    - ユーザー `bstest` の sudoers (`timestamp_timeout=0`) に、1 回目は `Defaults:bstest !use_pty`、2 回目は置き換えて `Defaults:bstest use_pty` を置きます。
+    - 各回の前に設定が効いていることを動作で確かめ、結果の 1 行 (`timestamp_timeout=0: applied`、`use_pty=off` など) をログに出します。`timestamp_timeout=0` は、`sudo -A true` 直後の `sudo -n true` が失敗することで確かめます。`use_pty` は、`script` で作った疑似端末で `sudo` の外と中の `tty` 名が同じなら無効、違えば有効と判定します。期待と違う場合はジョブを失敗させます。
+    - sudo-rs (`ubuntu-latest`) が `!use_pty` を受け付けない場合、または受け付けても無効にならない場合は、1 回目を省き理由をログに出します。
+    - 接続の終了時のテストは、観測した動作を 1 行でログに出し、SKIP の場合はジョブを失敗させます。行の先頭は、`TestSudoConnectionEnd` が `connection-end:`、`TestSudoLeftoverAtConnectionEnd` が `leftover-at-connection-end:` です。
+- **各 OS のランナー**: `ubuntu-24.04-arm` は arm64 の Linux で `go vet`、`go test`、シェルの補完の確認だけを実行します。`macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS) は接続元の `bridge` の `go vet` と `go test`、シェルの補完の確認だけを実行します。環境変数を指定したときだけ動くテストと、それを指定するランナーは、[テスト](#テスト) を参照してください。
+- **シェルの補完の確認**: `scripts/check-completion.sh` が補完スクリプトを実際のシェルに読み込んで候補を確かめます。
+    - Linux の 2 つのランナーは、確認の前に `sudo apt-get install -y zsh fish` で zsh と fish を入れて、bash・zsh・fish を確認します。
+    - macOS の 2 つのランナーは、既定の bash (3.2) と zsh を確認します。
+    - `windows-latest` では Git Bash (`shell: bash`、`backscratcher.exe`) を確認し、PowerShell 7 と Windows PowerShell 5.1 は `scripts/check-completion.ps1` で確認します。
+    - 対象シェルは `BACKSCRATCHER_COMPLETION_REQUIRE` (カンマ区切り。Linux: `bash,zsh,fish`、macOS: `bash,zsh`、Windows: `bash`) で指定し、欠けていれば `skip` ではなく失敗にします。開発環境で未設定のまま実行した場合は、zsh と fish がなければ `skip` とします。
 
 スキルの `.sh` (`.agents/skills` 配下) は、直接実行するか `sh` を付けて実行するかによらず、すべて実行権限付き (Git のモード 100755) で登録します。新しいスクリプトは `git update-index --chmod=+x` で登録してください。CI は 100755 でない `.sh` があると失敗します。
 
@@ -339,6 +434,35 @@ Table: CI のジョブ
 テキスト ファイルの改行は、`.gitattributes` で LF に正規化します (`.cmd` と `.bat` は CRLF)。CI の文字コードの検査は、Git の追跡するテキスト ファイルに CR (`.cmd` と `.bat` を除く) か UTF-8 の BOM があるか、スキルのスクリプト (`.agents/skills` 配下の `.sh`、`.ps1`、`.mjs`、`.py`、`.env`) に ASCII 以外の文字があると失敗します。
 
 テスト実行時は `-v` の出力から、結果行と字下げされた `ファイル名.go:行:` の行のみを抽出して表示します。後者には失敗・スキップの理由やテスト ログが含まれます (`testing.go` が出力する後片付け失敗の行なども保持します)。
+
+### skills ジョブの検査
+
+静的な検査と、コンテナーを使わないテストは、`ubuntu-latest` だけで実行します。コンテナーのテストは、各ランナーのアーキテクチャーのイメージで動かし、ログにアーキテクチャーを出します。
+
+Table: skills ジョブの検査
+
+| 検査 | 内容 | ランナー |
+|---|---|---|
+| Go のコードの書式 | `gofmt -l` の検査 | `ubuntu-latest` だけ |
+| Node.js のテスト | スキルの Node.js のテスト (`node --test`) | `ubuntu-latest` だけ |
+| シェルの静的な検査 | `shellcheck` | `ubuntu-latest` だけ |
+| Python のスクリプトの検査 | `make check-python`。版を固定した ruff を仮想環境に入れる | `ubuntu-latest` だけ |
+| 版の範囲の表のテスト | `resolve_extensions.py` の `satisfies` | `ubuntu-latest` だけ |
+| スキルのシェルのテスト | Oracle Linux 8、9、10 のコンテナーでの、VS Code Remote - SSH 接続スキル、code-server スキル、connect スキルのテスト | 両方 |
+| Docker Engine での接続 | `docker cp` と、`docker exec -i` 経由の `exec_run` と `fs_read` (`docker-engine.test.sh`) | 両方 |
+| Alpine (musl) の接続先 | remote-dns (`remote-dns-musl.test.sh`) | 両方 |
+| kubectl での接続 | kind のクラスターの Pod への `kubectl cp` と、`kubectl exec -i` 経由の `sys_get_info`、`exec_run`、`fs_read` (`kubectl.test.sh`) | `ubuntu-latest` だけ |
+| SSH 経由の配置とオプション値 | sshd を動かす Oracle Linux 10 と Debian 13 のコンテナーでの確認 (`ssh-e2e.test.sh`)。直接接続は bash、zsh、dash。入れ子は、中継 1 段の bash → zsh、dash → dash と、中継 2 段の bash → zsh → zsh、dash → dash → dash | 両方 |
+| SSH 経由のセッション | Oracle Linux 10 の bash への直接接続での確認 (`ssh-e2e.test.sh`)。`--reconnect` での再接続を含む | 両方 |
+
+### ssh-windows ジョブの手順
+
+`ssh-windows` ジョブは、`windows-latest` のランナー自身の OpenSSH のサーバーを接続先にして、次の順に実行します。
+
+1. OpenSSH のサーバーを有効にして起動し、版をログに出します。入っていない場合は `Add-WindowsCapability` で入れます。
+2. テスト用の鍵を登録します。管理者のユーザーの場合は、`administrators_authorized_keys` に登録し、その ACL を設定します。
+3. Git for Windows の bash から `127.0.0.1` への SSH 経由の配置とセッションを、sshd の既定のシェル (未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) ごとに確かめます。同じ sshd を 2 回通る入れ子の経路で、そのシェルが中継の場合の `probe.sh` も確かめます (`ssh-windows.test.sh`)。
+4. 空白を含む名前の Windows のローカル ユーザーを作り、そのユーザーへの SSH 接続で配置を確かめます (`ssh-windows-space.test.sh`)。ユーザーや短い名前を用意できない場合は、警告を出して飛ばします。
 
 ### 文書のリンクの検査
 
@@ -351,6 +475,10 @@ Table: CI のジョブ
 - アンカーの規則: GitHub と同じく、英字を小文字にし、文字、数字、`-`、`_`、空白以外 (ASCII の記号、日本語の句読点と括弧、全角の空白など) を取り除き、空白を 1 つずつ `-` に変えます。同じアンカーの 2 つ目からは `-1`、`-2` を付けます。例: `ツールの選択 (--tools)` は `ツールの選択---tools`。
 
 失敗は `パス:行: [文言](リンク先): 理由` の形で出ます。リンクを正しい先に直してください。正本の文書から `docs/prompts/` へのリンクは、パスをインライン コードにするか、`docs/prompts/` 以外へのリンクに変えます。`docs/prompts/past/` の記録は、`AGENTS.md` の例外の手順で直します。記録を `docs/prompts/current/` から `docs/prompts/past/` へ移すと、ほかの記録からのリンクが切れるため、移す PR で付け替えます。
+
+同じテストは、正本の文書のコード ブロックのフェンスも検査します。フェンスの後に書けるのは、言語名 1 つだけです (何も書かなくてもかまいません)。言語名は英数字で始まり、英数字と `+`、`#`、`_`、`.`、`-` だけでできた語とします。ブロック引用の中のフェンスは検査しません。
+
+失敗は `パス:行: code fence with more than a language name: <書かれた文字列>` の形で出ます。フェンスを言語名だけにし、キャプションはコード ブロックの後の `CodeBlock:` の行に移してください。
 
 ## リリース
 
@@ -373,9 +501,9 @@ Table: アーカイブに加えるもの
 | `dist/` | 6 種類の実行ファイル (`make dist` の生成物) と、名前解決アダプター `libbackscratcher_dns-linux-{amd64,arm64}.so` |
 | `.agents/skills/backscratcher-connect/bin/` | 同一の実行ファイル・アダプター一式と `VERSION` (展開後すぐにスキルを使用可能) |
 
-アダプターは、リリースのワークフローでも CI と同じ `dns-lib.yml` で各アーキテクチャーの実機上でビルド・テストします。
+アダプターは、リリースのワークフローでも CI と同じ `dns-lib.yml` で、各アーキテクチャーのランナーを使ってビルド・テストします。
 
-ワークフローは 2 つのジョブに分かれています。`build` ジョブは `contents: read` だけの権限でテストとビルドを行い、`SHA256SUMS` を作ります。`upload` ジョブは、`contents: write`、`id-token: write`、`attestations: write` の権限で、`build` ジョブの成果物を受け取り、`actions/attest-build-provenance` でアーカイブの来歴の証明を作り、Release に添付します。`upload` ジョブはリポジトリのコードを取得も実行もしません。ワークフローのアクションは、コミットの SHA で固定し、行末に版をコメントで書きます。
+ワークフローは 3 つのジョブに分かれています。`dns-lib` ジョブはアダプターを作ります。`build` ジョブは `contents: read` だけの権限でテストとビルドを行い、`SHA256SUMS` を作ります。`upload` ジョブは、`contents: write`、`id-token: write`、`attestations: write` の権限で、`build` ジョブの成果物を受け取り、`actions/attest-build-provenance` でアーカイブの来歴の証明を作り、Release に添付します。`upload` ジョブはリポジトリのコードを取得も実行もしません。ワークフローのアクションは、コミットの SHA で固定し、行末に版をコメントで書きます。
 
 ### ダウンロードしたアーカイブの検証
 
@@ -388,7 +516,7 @@ gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/bac
 
 `sha256sum -c` はアーカイブが `SHA256SUMS` と一致することを、`gh attestation verify` はアーカイブがこのリポジトリのリリースのワークフローで作られたことを確かめます (GitHub CLI が必要です。`.zip` も同じ形で検証できます)。
 
-ローカルで同一のアーカイブを生成する場合は `make release VERSION=v20261202.0.0` を実行します (`dist/release/` に出力されます)。事前に両アーキテクチャーのアダプターを `dist/` に置く必要があります。開発機のアーキテクチャー分は `make dns-lib` で生成できます。もう一方は CI のアーティファクト (`dns-lib-<arch>`) から取得してください。
+開発環境で同一のアーカイブを生成する場合は `make release VERSION=v20261202.0.0` を実行します (`dist/release/` に出力されます)。事前に両アーキテクチャーのアダプターを `dist/` に置く必要があります。開発機のアーキテクチャー分は `make dns-lib` で生成できます。もう一方は CI のアーティファクト (`dns-lib-<arch>`) から取得してください。
 
 版ごとの変更履歴は GitHub Release のリリース ノートに記載します。起動オプション、環境変数、出力形式、手順などに互換性のない変更を含む場合は、利用者が最初に見落とさないよう、リリース ノートの先頭に明記します。
 
@@ -396,7 +524,7 @@ gh attestation verify backscratcher-mcp-<version>-bin.tar.gz --repo Hondarer/bac
 
 ビルドに使う Go の版は、`go.mod` の `toolchain` の行です。CI (`ci.yml`、`dns-lib.yml`) とリリース (`release.yml`) の `actions/setup-go` は `go-version-file: go.mod` を使い、`toolchain` の行があるときはその版を、ないときは `go` の行を使います。`go` の行は、このモジュールが必要とする言語の最低の版です。`toolchain` の行は、Go 1.27 の最新のパッチに合わせ、新しいパッチが公開されたらこの行だけを更新します。
 
-`.github/dependabot.yml` は、Go のモジュール (`gomod`) と GitHub Actions (`github-actions`) を毎週確認し、更新のプル リクエストを作ります。このプル リクエストは自動ではマージしません。差分を確認し、モジュールの更新は `go mod tidy` のあと `make` で確かめてからマージします。`go` の行や `toolchain` の行が差分に含まれるときは、その版で CI が通ることを確かめてからマージします。Go のパッチ リリースだけを `toolchain` の行へ反映する更新は、この行を変えるプル リクエストで行います。
+`.github/dependabot.yml` は、Go のモジュール (`gomod`) と GitHub Actions (`github-actions`) を毎週確認し、更新のプル リクエストを作ります。このプル リクエストは自動ではマージされません。差分を確認し、モジュールの更新は `go mod tidy` のあと `make` で確かめてからマージしてください。`go` の行や `toolchain` の行が差分に含まれるときは、その版で CI が通ることを確かめてからマージしてください。Go のパッチ リリースだけを `toolchain` の行へ反映する更新は、この行を変えるプル リクエストで行ってください。
 
 `make check-vulncheck` (`go tool govulncheck ./...`) は、プログラムが実際に呼ぶ関数に既知の脆弱性があると失敗します。失敗したときは、次で直します。
 
@@ -417,6 +545,9 @@ Table: 直接の依存
 | `github.com/itchyny/gojq` | `data_query` の jq の式の評価 (Pure Go、MIT) |
 | `go.yaml.in/yaml/v3` | `data_query` の YAML の読み取り (Pure Go、MIT と Apache-2.0) |
 | `modernc.org/sqlite` | `sqlite_query` の SQLite の読み取り (Pure Go で `CGO_ENABLED=0` のまま、BSD-3-Clause) |
+| `github.com/google/jsonschema-go` | ツールの入力スキーマの生成と、`call` での引数の検査 (MIT) |
+| `github.com/klauspost/compress` | Zstandard の圧縮と展開 (チャネルの圧縮、圧縮ファイルの読み取り。Pure Go、BSD-3-Clause など) |
+| `github.com/ulikunitz/xz` | xz の展開 (圧縮ファイルの読み取り。Pure Go、BSD-3-Clause) |
 
 依存モジュールを更新した際は、`go mod tidy` の実行後に `make` で検証してください。
 
@@ -429,7 +560,7 @@ Table: 固定している版
 | ツール | 版を書く場所 | 更新の手順 |
 |---|---|---|
 | govulncheck | `go.mod` の `tool golang.org/x/vuln/cmd/govulncheck` と、`golang.org/x/vuln` の `require` | Dependabot の `gomod` の更新に含まれる。手で上げるときは `go get -tool golang.org/x/vuln/cmd/govulncheck@vX.Y.Z`、`go mod tidy`、`make check` |
-| ruff | `.github/workflows/ci.yml` の `skills` ジョブの `Python checks` の手順 (`pip install ruff==X.Y.Z`) | 手で版を書き換え、手元で同じ版の `ruff` で `make check-python` を通してから、CI を通す |
+| ruff | `.github/workflows/ci.yml` の `skills` ジョブの `Python checks` の手順 (`pip install ruff==X.Y.Z`) | 手で版を書き換え、開発環境で同じ版の `ruff` で `make check-python` を通してから、CI を通す |
 | PSScriptAnalyzer | `.github/workflows/ci.yml` の `skills-windows` ジョブの `PSScriptAnalyzer` の手順 (`Install-Module -RequiredVersion X.Y.Z`) | 手で版を書き換え、CI を通す |
 
 `go.mod` の `tool` の指定は、`go tool` と `go mod` だけが使い、`cmd/backscratcher` の依存のパッケージ (`go list -deps ./cmd/backscratcher`) には含まれないため、配布するバイナリには入りません。`golang.org/x/vuln` とその依存のうちバイナリに入らないもの (`golang.org/x/tools`、`golang.org/x/mod`、`golang.org/x/telemetry`) のライセンスは BSD-3-Clause です。ただし、`go.mod` の版は 1 つにまとまるため、`golang.org/x/vuln` の更新が、バイナリに入る `golang.org/x/net`、`golang.org/x/sys`、`golang.org/x/text` の版を上げることがあります。
@@ -444,7 +575,7 @@ Table: 動作する OS
 |---|---|---|
 | Windows | Windows 10 / Windows Server 2016 以降 (`pty` ジョブは Windows 10 1809 / Windows Server 2019 以降) | `amd64` / `arm64` |
 | Linux | カーネル 3.2 以降 | `amd64` / `arm64` |
-| macOS | macOS 13 以降 (ローカルで `bridge` として使用する場合) | `amd64` / `arm64` |
+| macOS | macOS 13 以降 (接続元で `bridge` として使用する場合) | `amd64` / `arm64` |
 
 上記より古い OS と WSL 1 はサポート対象外です。WSL では WSL 2 を使用してください。
 
@@ -483,8 +614,12 @@ Figure: 多重化チャネルと関連パッケージの依存関係
 - **`internal/channel/`**: `bridge` と接続先の生バイト ストリーム (`channel.StreamTransport`、`*mcp.IOTransport`、`*mcp.StdioTransport`) 上でプロトコル v3 を多重化し、上位へ `mcp.Connection` として MCP メッセージを提供します。圧縮や共有部品もここに配置します。
 - **`internal/clientproxy/`**: `internal/channel/` の上に、接続先中継プロキシ、`bridge` からの接続、診断・ルール更新機能 (`proxy_status`、`proxy_rules_update`) を実装します。
 - **`internal/forward/`**: `internal/channel/` の上に、ローカル転送、リモート転送、SOCKS5、転送管理ツール (`forward_*`) を実装します。
-- **`internal/routeproxy/`**: `backscratcher connect` を実装します。SSH 経路プロキシへ `CONNECT` を送信し (ユーザー名がある場合は最初の要求から Basic 認証を付与)、標準入出力との間でバイト列をそのまま中継します。パスワード ファイルは本人だけがアクセスできる通常のファイルであることを `ownerdir.OpenPrivate` で検査し、問い合わせには `internal/term/` を使います。`internal/channel/` は使用しません。
-- **`internal/sshpass/`**: `backscratcher ssh-pass` (保存先の管理。Windows は DPAPI と本人だけの DACL)、`backscratcher ssh`・`backscratcher scp` と `ssh`・`scp` の名前で置いたラッパー (`ssh -V` で版を判定し、`SSH_ASKPASS` を設定して `PATH` 上の自身以外を実行。Linux・macOS は exec、Windows は Job Object 内の子プロセス)、`ssh` から呼ばれたときの応答 (`Serve`) を実装します。`Serve` は `main` の最初に判定します (`SSH_ASKPASS` が `ssh` の名前のリンクを指す場合があるため)。答えるのは `ssh` 形式の問い合わせ (`USER@HOST's password:`、8.5 以降の `(USER@HOST) Password:`) だけで、拒否の検出は PID と起動時刻で識別します (Windows では Git for Windows の fork 模擬を考慮し、連続する `ssh.exe` の最上位を使用)。`bridge` は `ssh` 起動前に `Env` で環境を組み立てます。
+- **`internal/routeproxy/`**: `backscratcher connect` を実装します。SSH 経路プロキシへ `CONNECT` を送信し (ユーザー名がある場合は最初の要求から Basic 認証を付与)、標準入出力との間でバイト列をそのまま中継します。パスワード ファイルは本人だけがアクセスできる通常のファイルであることを `ownerdir.OpenPrivate` で検査します。Windows では、本人のほかに `Administrators`、`SYSTEM`、`CREATOR OWNER` のアクセスも認めます。パスワードの問い合わせには `internal/term/` を使います。`internal/channel/` は使用しません。
+- **`internal/sshpass/`**: SSH のパスワードの保存と、`ssh` からの問い合わせへの応答を実装します。
+    - `backscratcher ssh-pass`: 保存先を管理します。Windows は DPAPI と本人だけの DACL を使います。
+    - `backscratcher ssh`・`backscratcher scp` と、`ssh`・`scp` の名前で置いたラッパー: `ssh -V` で版を判定し、`SSH_ASKPASS` を設定して `PATH` 上の自身以外を実行します。Linux・macOS は exec、Windows は Job Object 内の子プロセスで実行します。
+    - `Serve`: `ssh` から呼ばれたときの応答です。`SSH_ASKPASS` が `ssh` の名前のリンクを指す場合があるため、`main` の最初に判定します。答えるのは `ssh` 形式の問い合わせ (`USER@HOST's password:`、8.5 以降の `(USER@HOST) Password:`) だけです。同じ `ssh` のプロセスから 2 回目の問い合わせが来た場合は、保存したパスワードが拒否されたとみなします。プロセスは PID と起動時刻で識別します。Windows では Git for Windows の fork 模擬を考慮し、連続する `ssh.exe` の最上位を使用します。
+    - `Env`: `bridge` が `ssh` の起動前に環境を組み立てるときに使います。
 - **`internal/remotedns/`**: `internal/channel/` の上に、接続先側の UNIX ドメイン ソケット待ち受け、名前解決アダプター (`preload.c`) の配置、ループバックの DNS サーバー (`stub.go`、Windows 接続先で使用)、Windows の名前解決設定の追加と削除 (`osconfig_windows.go`、`--remote-dns-configure`)、`bridge` 側の名前解決を実装します。
 
 ### プロトコル v3 (internal/channel/)
@@ -496,7 +631,9 @@ Figure: 多重化チャネルと関連パッケージの依存関係
 - **高頻度 (生バイナリ)**: `DATA` (最大 32 KiB)、`MCP`、`MCP_PART` (64 KiB 超を 32 KiB ずつ分割)、`WINDOW` (4B)、`ACK` (8B)、`PING` / `PONG` (8B ノンス)。
 - **低頻度制御 (JSON)**: `HELLO`、`OPEN`、`OPEN_RESULT`、`CLOSE`、`LISTEN`、`LISTEN_RESULT`、`UNLISTEN`、`REPORT`。
 
-接続先は先頭 1 バイトを先読みし、`0x00` なら v3 チャネルへ入り、それ以外ならプレーン MCP として 1 メッセージ目を確認します (`backscratcher/channel/*`・`backscratcher/proxy/*` の旧版 v2/v1 通知は両端更新を促すエラーで拒否し、通常の MCP メッセージであれば許可オプション必須時を除きそのまま処理します)。接続開始時は `HELLO` で機能 (`file_transfer`・`http_proxy`・`forward_local`・`forward_remote`・`remote_dns`) を交換し、常設リモート転送の `LISTEN` を終えてから `READY` で MCP 初期化へ進みます。
+接続先は先頭 1 バイトを先読みし、`0x00` なら v3 チャネルへ入ります。それ以外ならプレーン MCP として 1 メッセージ目を確認します。旧版 (v2、v1) の通知 (`backscratcher/channel/*`、`backscratcher/proxy/*`) は、両端の更新を促すエラーで拒否します。通常の MCP メッセージは、接続先に `--permit-proxy` か `--remote-dns` を指定した場合を除き、そのまま処理します (ポート転送の許可オプションだけなら処理します)。
+
+接続開始時は `HELLO` で機能 (`file_transfer`・`http_proxy`・`forward_local`・`forward_remote`・`remote_dns`) を交換し、常設リモート転送の `LISTEN` を終えてから `READY` で MCP 初期化へ進みます。
 
 #### ストリームと同時接続上限
 
@@ -512,11 +649,15 @@ Figure: 多重化チャネルと関連パッケージの依存関係
 
 送信は 1 つの書き込み側が `bufio.Writer` 経由でフレーム単位にフラッシュし、次の優先順で処理します。
 
-1. `ACK`・`PING`・`PONG` (インフライト上限をバイパスし、計上対象外)
+1. `ACK`・`PING`・`PONG` (送信中の量の上限に達していても送り、計上の対象外)
 2. 制御フレーム (`CLOSE`・`OPEN_RESULT`・`LISTEN_RESULT`・`UNLISTEN`・`REPORT`)
 3. MCP クラスとデータ クラス (`WINDOW` → `DATA`)
 
-MCP とデータの両方がある場合は送ったバイト数の少ない列を優先し、`channel.Meter` または正確なワイヤ長 (`16 + len(payload)`) で計上します (持ち越し上限 `fairLag` 1 MiB、`dataGrace` 1 ミリ秒)。インフライト量も正確なワイヤ長で上限 `inFlightLimit` (1 MiB) を制御し、ストリームごとのフロー制御窓は 512 KiB です。書き込み停滞監視 (30 秒) に加え、`bridge` 側では既定で無通信時の `PING` / `PONG` キープ アライブ (`--keepalive` 既定 30 秒、`--keepalive-timeout` 既定 30 秒。接続先は常に `PONG` を即返答) が動作します。
+MCP とデータの両方がある場合は送ったバイト数の少ない列を優先し、`channel.Meter` または正確なワイヤ長 (`16 + len(payload)`) で計上します。送るものがないクラスが保持できる差の上限は 1 MiB (`fairLag`) です。MCP だけに送るものがある場合でも、データを送った直後で、送ったバイト数がデータのほうが少なければ、次のデータ フレームを 1 ミリ秒 (`dataGrace`) まで待ちます。
+
+送信中の量も正確なワイヤ長で数え、上限 `inFlightLimit` (1 MiB) で制御します。ストリームごとのフロー制御窓は 512 KiB です。
+
+書き込み停滞監視 (30 秒) に加え、`bridge` 側では既定で無通信時の `PING` / `PONG` キープ アライブ (`--keepalive` 既定 30 秒、`--keepalive-timeout` 既定 30 秒。接続先は常に `PONG` を即返答) が動作します。
 
 #### 帯域制限計測の結果
 
@@ -536,7 +677,7 @@ Table: 帯域制限計測の結果 (1 MiB/s、20 秒、3 回)
 利用者向けの仕様は [チャネルの圧縮](client.md#チャネルの圧縮---compress) を参照してください。実装は `internal/channel/compress.go` にあります。
 
 - **交渉 (`HELLO` の `compression` 項目)**: `bridge` は `{"methods": ["zstd"], "level": "default"}` (`--compress off` では省略)、接続先は `{"method": "zstd"}` または `{"refused": "--no-compress" | "no common method"}` で答えます (`bridge` が要求しなかった場合は省略)。旧版の受信側が知らない機能名を拒否する一方、知らない項目は無視するため、機能名ではなく項目で交渉します。`compression` がなければ圧縮せず (回線のバイト列は不変)、接続先は知らないレベルを `default` として扱います。
-- **フレームと圧縮方式**: ヘッダーの `Flags` のビット `flagCompressed` (`0x02`) は `MCP`・`MCP_PART` (`flagMore` と組み合わせ可)・`DATA` だけに付き、未交渉の接続やほかの種類のフレームに付いた場合はプロトコル違反として切断します。ペイロードはフレームごとに独立した zstd フレームで、接続ごとに 1 つの圧縮器と展開器で `EncodeAll` と `DecodeAll` を使います (文脈を共有しないことで、圧縮後の大きさから中身を推し量れる範囲を 1 フレームに限り、公平な分配が見るバイト数を回線上の値に揃えます)。
+- **フレームと圧縮方式**: ヘッダーの `Flags` のビット `flagCompressed` (`0x02`) は `MCP`・`MCP_PART` (`flagMore` と組み合わせ可)・`DATA` だけに付き、未交渉の接続やほかの種類のフレームに付いた場合はプロトコル違反として切断します。ペイロードはフレームごとに独立した zstd フレームで、接続ごとに 1 つの圧縮器と展開器で `EncodeAll` と `DecodeAll` を使います。フレームの間で文脈を共有しないのは、圧縮後の大きさから中身を推し量れる範囲を 1 フレームに限り、公平な分配に使うバイト数を回線上の値に揃えるためです。
 - **しきい値・分割・展開上限**: 256 バイト未満と、圧縮して小さくならないペイロードはそのまま送ります。`MCP` の分割 (64 KiB 超を 32 KiB ずつの `MCP_PART`) は圧縮の前に行います。展開時は zstd ヘッダーの内容の大きさを先に調べ、上限 (`DATA`・`MCP_PART` は 32 KiB、`MCP` は 64 MiB) を超えるものを展開せずに拒否します。展開器のメモリと窓にも 64 MiB の上限を設定します。
 - **量の数え方**: 送信中の量の上限 (`inFlightLimit`)・`ACK`・公平な分配 (`Meter`)・書き込み停滞の監視は、回線と途中バッファーの占有を抑える目的のため、圧縮後の回線のバイト数で数えます。ストリームごとの流量制御の窓 (512 KiB) と `WINDOW` は、受信側バッファーの実際のメモリ使用量を守るため、展開後のバイト数で数えます。
 
@@ -586,7 +727,7 @@ Table: PowerShell の終了コード
 | `exit N` による終了 | `N` |
 | 終了エラー (`throw` など) による停止 | `1` |
 
-PowerShell から呼び出した Shift_JIS 出力のネイティブ コマンドが文字化けする場合は `"shell": "cmd"` を指定してください (`cmd` には `/d` を付けて AutoRun を無効化し、コマンド ラインをそのまま渡します)。
+PowerShell から呼び出した Shift_JIS 出力のネイティブ コマンドが文字化けする場合は `"shell": "cmd"` を指定してください。`cmd` には `/d` を付けて AutoRun を無効化し、コマンド ラインをそのまま渡します。
 
 #### Windows の PowerShell の標準入力
 
@@ -604,7 +745,7 @@ Table: Windows の PowerShell の標準入力
 - 対象は `shell` が `powershell` または `pwsh` の呼び出しと、`argv` の先頭が `powershell` または `pwsh` (`.exe` やディレクトリの有無を問わない) の呼び出しです。`argv` の引数は変更しません。`pty` ジョブは ConPTY を使用するため対象外です。
 - 非表示コンソールは初回 PowerShell 起動時に 1 回だけ作成します (約 100 ms)。端末から直接起動した場合は、利用者のコンソールのコード ページを変更しないよう作成しません。
 - `cmd` とその他のネイティブ コマンドは、各自のコンソール (OEM コード ページ) で動作します。
-- 日本語などの環境では、`backscratcher` のコンソール (コード ページ 65001) 上で動作する PowerShell やそこから起動したネイティブ コマンドのメッセージが英語になる場合があります (コンソールのコード ページで UI 言語を表現できない場合に Windows が英語メッセージへ切り替えるため)。
+- 日本語などの環境では、`backscratcher` のコンソール (コード ページ 65001) 上で動作する PowerShell やそこから起動したネイティブ コマンドのメッセージが英語になる場合があります。コンソールのコード ページで UI 言語を表現できない場合に、Windows が英語メッセージへ切り替えるためです。
 
 ### argv による起動
 
@@ -628,7 +769,7 @@ Table: Windows の PowerShell の標準入力
 
 ### 終了のさせ方
 
-タイムアウト、キャンセル、`job_stop` (`kill`)、および `backscratcher` 終了時には、子孫プロセスを含めて強制終了します。コマンドが終わった後も、そのコマンドが背景で起動したプロセス (`server &` など) は接続中は動き続け、接続の終了時に終了します。
+タイムアウト、キャンセル、`job_stop` (`kill`)、および `backscratcher` 終了時には、子孫プロセスを含めて強制終了します。コマンドが終わった後も、そのコマンドがバックグラウンドで起動したプロセス (`server &` など) は接続中は動き続け、接続の終了時に終了します。
 
 Table: 終了のさせ方
 
@@ -639,24 +780,25 @@ Table: 終了のさせ方
 
 macOS では、pty のジョブも、セッションのすべてのプロセスではなく、最初のプロセス グループだけを終了させます。グループの ID は、属するプロセスがすべて終わると別のプロセスに再び使われる場合があるため、記録は空になったグループを取り除きます。空になってから取り除くまでの間に ID が再利用された場合は、無関係なプロセスへ `SIGKILL` を送る可能性が残ります。
 
-`exec_sudo` と、`sudo` を指定した管理ツールのコマンドは root で動くため、`backscratcher` を実行する利用者からはシグナルを送れません。そのため、タイムアウトとキャンセルでは、起動と同じ認証 (`sudo -A` または `sudo -n`) の `kill -KILL -- -<グループ>` でグループ全体を終了させます。接続の終了時に実行中の `exec_sudo` の呼び出しも、キャンセルと同じく、起動と同じ認証で終了させます。
+`exec_sudo` と、`sudo` を指定した管理ツールのコマンドは root で動くため、`backscratcher` を実行するユーザーからはシグナルを送れません。そのため、タイムアウトとキャンセルでは、起動と同じ認証 (`sudo -A` または `sudo -n`) の `kill -KILL -- -<グループ>` でグループ全体を終了させます。接続の終了時に実行中の `exec_sudo` の呼び出しも、キャンセルと同じく、起動と同じ認証で終了させます。
 
-ジョブは `exec_sudo` を通らないため、`backscratcher` はジョブの中で実行した `sudo` のパスワードを持たず、ジョブのグループを root のグループとして記録しません。`job_stop`、ジョブのタイムアウト、接続の終了時は、ジョブのグループ (`pty` のジョブはセッション) へ、`backscratcher` を実行する利用者の権限でだけ `SIGKILL` を送り、`sudo` は使いません。実行中の `sudo` から起動した root のプロセスは、`sudo` がシグナルや端末の切断を中継するため終わります。一方、ジョブの中の `sudo` が終わった後に残った root のプロセスは、`job_stop` でも接続の終了時でも終わりません。これは、`pty` のジョブで `use_pty` が有効な場合、`setsid` などで別のセッションへ抜けた場合、および `pty` でないジョブの場合に残ります (`pty` のジョブで `use_pty` が無効なら、ジョブの終了時に終わります)。残ったプロセスは、`exec_sudo` の `kill` で終了させてください。
+ジョブは `exec_sudo` を通らないため、`backscratcher` はジョブの中で実行した `sudo` のパスワードを持たず、ジョブのグループを root のグループとして記録しません。`job_stop`、ジョブのタイムアウト、接続の終了時は、ジョブのグループ (`pty` のジョブはセッション) へ、`backscratcher` を実行するユーザーの権限でだけ `SIGKILL` を送り、`sudo` は使いません。実行中の `sudo` から起動した root のプロセスは、`sudo` がシグナルや端末の切断を中継するため終わります。
 
-`password` を指定した `exec_sudo` の呼び出しが終了したとき、そのグループにプロセスが残っていれば、パスワードを記録したグループとともにメモリ内だけに保持します (ディスクには書きません)。保持するのは、グループにプロセスがある間だけです。約 10 秒ごとにグループを調べ、空になっていれば記録とパスワードを捨てます (呼び出しの終了時にすでに空なら保持しません)。接続の終了時には、保持したパスワードで新しい askpass を作り、`sudo -A` の `kill -KILL -- -<グループ>` で残ったプロセスを終了させ、終了後にパスワードを捨てます (パスワードを保持していないグループは `sudo -n` で終了)。強制終了の後、4 秒待っても終わらないコマンドは、待つのをやめて `left_running: true` とその `pid` を結果に返します。`sudo` を通した終了が失敗し、`sudo` 自身だけが終わってコマンドがグループに残った場合も、同じく `left_running: true` を返します。`sudo` の `use_pty` が有効で、コマンドが別のセッションに入った場合は、グループへの終了が届かず、コマンドが残ります。
+一方、ジョブの中の `sudo` が終わった後に残った root のプロセスは、`job_stop` でも接続の終了時でも終わりません。root のプロセスが残るのは、次の場合です。
 
-Table: sudo のコマンドの終了の検証状況
+- `pty` のジョブで `use_pty` が有効な場合
+- `setsid` などで別のセッションへ抜けた場合
+- `pty` でないジョブの場合
 
-| 対象 | 状態 | 方法と環境 |
-|---|---|---|
-| `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の `ubuntu-latest`、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。パスワードなしの `sudo`) |
-| パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の `sudo` ジョブ。ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者、sudoers の `timestamp_timeout=0`) |
-| `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults:bstest use_pty` を加えた実行と、`Defaults:bstest !use_pty` を加えた実行 (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5))。各回の前に、設定が効いていることを動作で確かめる (`sudo -A` の直後の `sudo -n` が失敗すること。疑似端末の中で、`sudo` の外と中の端末の名前が、`use_pty` が有効なら違い、無効なら同じこと) |
-| `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の `ubuntu-latest` (パスワードなしとパスワードありの `sudo`)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS) |
-| パスワードが必要な `sudo` での、実行中の `exec_sudo` の呼び出しの、接続の終了時の終了 | 検証済 | 自動テスト (`TestSudoConnectionEnd`。サーバーの標準入力を閉じる)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。`use_pty` の無効と有効)。root のコマンドは、接続の終了から 50 ミリ秒以内に終わった |
-| パスワードが必要な `sudo` での、呼び出しの終了後に残ったプロセスの、接続の終了時の終了 | 検証済 | 自動テスト (`TestSudoLeftoverAtConnectionEnd`。残ったプロセスが 10 秒後も動いていれば失敗する)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。`use_pty` の無効と有効)。保持したパスワードの扱いは、パスワードなしの単体テストで確かめる |
-| `pty` のジョブから起動した `sudo` (`use_pty` の有無) | 検証済 | 自動テスト (`TestSudoFromPTYJobIsStopped`)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要な利用者。`use_pty` なしとあり) |
-| ジョブの中の `sudo` が終わった後に残った root のプロセス (`job_stop` と接続の終了時に終わらないこと) | 検証済 | 手元の rootless Podman 4.9.4 のコンテナー (ubuntu:24.04 の従来の sudo (Sudo version 1.9.15p5) と ubuntu:26.04 の sudo-rs 0.2.13。パスワードが必要な利用者、`timestamp_timeout=0`、`use_pty` の無効と有効)。`pty` のジョブ (`sudo sh -c 'sleep 600 & exit 0'` と `setsid` を使うもの) と `pty` でないジョブ (`sudo -S`) で、ジョブの終了、`job_stop`、接続の終了のそれぞれから 10 秒後に root のプロセスが残るかを調べた。結果は上の文のとおり |
+`pty` のジョブで `use_pty` が無効なら、root のプロセスはジョブの終了時に終わります。残ったプロセスは、`exec_sudo` の `kill` で終了させてください。
+
+`password` を指定した `exec_sudo` の呼び出しが終了したとき、そのグループにプロセスが残っていれば、パスワードを記録したグループとともにメモリ内だけに保持します (ディスクには書きません)。保持するのは、グループにプロセスがある間だけです。約 10 秒ごとにグループを調べ、空になっていれば記録とパスワードを破棄します。呼び出しの終了時にすでに空なら保持しません。
+
+接続の終了時には、保持したパスワードで新しい askpass を作り、`sudo -A` の `kill -KILL -- -<グループ>` で残ったプロセスを終了させ、終了後にパスワードを破棄します。パスワードを保持していないグループは `sudo -n` で終了させます。
+
+強制終了の後、4 秒待っても終わらないコマンドは、待つのをやめて `left_running: true` とその `pid` を結果に返します。`sudo` を通した終了が失敗し、`sudo` 自身だけが終わってコマンドがグループに残った場合も、同じく `left_running: true` を返します。`sudo` の `use_pty` が有効で、コマンドが別のセッションに入った場合は、グループへの終了が届かず、コマンドが残ります。
+
+`sudo` のコマンドの終了の検証の状況は、[検証済みの範囲](#検証済みの範囲) を参照してください。
 
 `backscratcher` 自体が突然終了した場合 (`kill -9` など) は、上の終了処理は行われません。代わりに、次の仕組みがコマンドを終了させます。
 
@@ -671,21 +813,14 @@ Linux で監視用のプロセスが働いていれば、突然終了した後�
 
 Table: Linux で突然終了した後の結果
 
-| 背景で動かしたプロセス | 疑似端末のジョブ | パイプのジョブと `exec_run` |
+| バックグラウンドで動かしたプロセス | 疑似端末のジョブ | パイプのジョブと `exec_run` |
 |---|---|---|
 | 普通のプロセス (`cmd &`) | 終わる | 終わる |
 | SIGHUP を無視するもの (`nohup` など) | 終わる | 終わる |
-| ジョブ制御 (`set -m`) で別のグループに入った背景のもの | 終わる | 残る |
+| ジョブ制御 (`set -m`) で別のグループに入ったバックグラウンドのもの | 終わる | 残る |
 | `setsid` で別のセッションに入ったもの | 残る | 残る |
 
-Job Object の設定に失敗した場合も、`backscratcher` は警告を標準エラー (ログ) に出して起動を続けます。
-
-Table: Job Object の設定の失敗の検証状況
-
-| 対象 | 状態 | 方法と環境 |
-| --- | --- | --- |
-| Job Object の設定の失敗時に、警告を出して起動を続けること (サーバーが MCP の `initialize` に応える) | 検証済 | 自動テスト (`TestRunContinuesWhenKillChildrenOnExitFails`。設定の関数を常に失敗するものに差し替える。OS を問わない) |
-| Windows で Job Object の設定が実際に失敗する経路 | 未検証 | 失敗を確実に起こす方法がない (Windows 8 以降は入れ子の Job Object に入れる) |
+Job Object の設定に失敗した場合も、`backscratcher` は警告を標準エラー (ログ) に出して起動を続けます ([検証済みの範囲](#検証済みの範囲))。
 
 `backscratcher` は、起動した処理をセッションの終了後に残す手段を提供しません。セッションの終了後も動作し続けるデーモンやサービスを構築する使い方は対象外です ([利用ガイドの接続中だけ動作する](user-guide.md#接続中だけ動作する))。  
 コマンド終了後も子孫プロセスが出力パイプを開き続けている場合は、最大 2 秒待機してからパイプを閉じて結果を返します。
@@ -728,19 +863,7 @@ Figure: 突然終了したときの流れ
 - コマンドの起動から、グループを伝えるまでのごく短い間に突然終了した場合は、直接の子プロセスだけが終わります。
 - グループの ID が再利用される可能性は、通常の終了と同じです。
 
-Table: 突然終了したときの検証状況 (Linux)
-
-| 対象 | 状態 | 方法と環境 |
-| --- | --- | --- |
-| 「Linux で突然終了した後の結果」の表のすべての行 (疑似端末とパイプのジョブ) | 検証済 | 自動テスト (`TestAbruptEndOfJobs`。実際の `backscratcher --mcp` に `SIGKILL` を送る)。CI の `ubuntu-latest` (amd64) と `ubuntu-24.04-arm` (arm64)、WSL2 の Oracle Linux 8.10 (Linux 6.18、amd64)、Go 1.27.5 |
-| 実行中の `exec_run` の子と孫、終わった `exec_run` が残したプロセスが止まること | 検証済 | 同上 (`TestAbruptEndOfExecRun`) |
-| 通常の終了 (標準入力の終了、SIGTERM) と突然終了の後に、監視用のプロセスが残らないこと | 検証済 | 同上 (`TestGroupWatcherEndsWithServer`) |
-| 監視用のプロセスを、コマンドを実行するまで起動せず、1 つだけ起動すること | 検証済 | 同上 (`TestGroupWatcherStartsWithFirstCommand`) |
-| 監視用のプロセスを起動できない場合、途中で終わった場合、読み取りが止まった場合に、警告を 1 回出してコマンドを実行できること | 検証済 | 同上 (`TestGroupWatcherCannotStart` と、`internal/proc` の `TestGroupWatchCannotStart`、`TestGroupWatchKilled`、`TestGroupWatchStuck`) |
-| 監視用のプロセスとコマンドが、互いのパイプや `backscratcher` の標準入出力を引き継がないこと | 検証済 | 同上 (`TestGroupWatcherDescriptors`) |
-| 通常の終了処理の途中で突然終了した場合に、残りのグループが止まること | 検証済 | 同上 (`internal/proc` の `TestGroupWatchTakesOverKillAll`。終了処理の途中でパイプを閉じる) |
-| パスワードなしの `sudo` で、`exec_sudo` が残した root のプロセスが止まること | 検証済 | 同上 (`TestAbruptEndOfExecSudo`)。加えて、手元の rootless Podman 4.9.4 のコンテナー (ubuntu:24.04 の従来の sudo (Sudo version 1.9.15p5) と ubuntu:26.04 の sudo-rs 0.2.13) |
-| パスワードが要る `sudo` で、`exec_sudo` が残した root のプロセスが残ること | 検証済 | 手元の同じコンテナー (`timestamp_timeout=0`)。突然終了から 10 秒後に root のプロセスが残っていることを確認。監視用のプロセスがパスワードを受け取らず `sudo -n` だけを使うことは、自動テスト (`internal/proc` の `TestGroupWatchUsesSudoWithoutPassword`、`TestGroupWatchFollowsTheRecord`) で確認 |
+突然終了したときの検証の状況は、[検証済みの範囲](#検証済みの範囲) を参照してください。
 
 ## code-server 導入スキルの保守
 
@@ -755,43 +878,128 @@ Table: 突然終了したときの検証状況 (Linux)
 
 スクリプトのコメントと出力はすべて英語とし、ファイル内容は ASCII 文字のみで構成します (Windows PowerShell 5.1 が UTF-8 BOM なしファイルを誤読しないようにするため)。
 
-スキルの自動テストは `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) と、既定の拡張機能の記録のテスト `bash .agents/skills/backscratcher-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換え、ネットワークを使わない) と、`install.sh` の `--prune`、導入後のアーカイブの削除、`uninstall.sh --purge` の削除の範囲のテスト `bash .agents/skills/backscratcher-code-server/tests/install-prune.test.sh` (スタブの code-server を入れた偽のアーカイブを使い、ネットワークを使わない) で実行します。CI の `skills` ジョブでも実行します (シェルのテストは Oracle Linux 8、9、10 のコンテナー)。Windows の `install.ps1` (`-Prune` を含む) と `uninstall.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。Node.js のテストのうち、`version-consistency.test.mjs` は、`version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。`backscratcher-vscode-remote-ssh/tests/options-doc.test.mjs` は、環境変数で上書きできる `BSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
+スキルの自動テストは、次の表のテストと、その後で説明する版の範囲の判定のテストです。表のシェルのテストは、どれもネットワークを使いません。
+
+Table: code-server スキルの自動テスト
+
+| テスト | 確かめる内容 | CI での実行 |
+|---|---|---|
+| `node --test .agents/skills/*/tests/*.test.mjs` (Node.js が必要) | スキルの Node.js のテスト | `skills` ジョブ |
+| `bash .agents/skills/backscratcher-code-server/tests/extensions.test.sh` (code-server の CLI をスタブに置き換える) | 既定の拡張機能の記録 | `skills` ジョブ (Oracle Linux 8、9、10 のコンテナー) |
+| `bash .agents/skills/backscratcher-code-server/tests/install-prune.test.sh` (スタブの code-server を入れた偽のアーカイブを使う) | `install.sh` の `--prune`、導入後のアーカイブの削除、`uninstall.sh --purge` の削除の範囲 | `skills` ジョブ (Oracle Linux 8、9、10 のコンテナー) |
+| `no-proxy.test.sh` | Linux での `NO_PROXY` の設定 | `skills` ジョブ (Oracle Linux 8、9、10 のコンテナー) |
+| `no-proxy.test.ps1` | Windows での `NO_PROXY` の設定 | `skills-windows` ジョブ |
+| `config-acl.test.ps1` | `install.ps1` が行う設定ファイルの作成と ACL の設定 | `skills-windows` ジョブ |
+
+`install.ps1` のそのほかの動作 (`-Prune` を含む) と `uninstall.ps1` の動作は、自動テストがなく未検証です (PSScriptAnalyzer の検査だけ)。
+
+Node.js のテストには、文書と設定の一致を検査するものがあります。
+
+- **`version-consistency.test.mjs`**: `version.env` を正本として、`scripts/linux/remote-dns/manifest.json` の版とアーカイブの SHA-256、`SKILL.md` に版が直接書かれていないこと、および `SKILL.md` のポートの範囲と glob が一致することを検査します。
+- **`backscratcher-vscode-remote-ssh/tests/options-doc.test.mjs`**: 環境変数で上書きできる `BSVR_*` の設定と `fetch` の `OUT_DIR` が `SKILL.md` に書かれていることを検査します。
 
 `node --test .agents/skills/*/tests/*.test.mjs` は、Windows でも失敗しません。`remote-dns.test.mjs` は Linux 専用 (`process.getuid` と POSIX の権限を使う) のため、`win32` では `node:test` の skip で省き、省いた旨を表示します。
 
-版の範囲 (`engines.vscode`) の判定は、`resolve_extensions.py` の `satisfies` (Linux と macOS の手元) と `download.ps1` の `Test-EngineRange` (Windows の手元) の 2 つの実装があり、1 つの表 `.agents/skills/backscratcher-code-server/tests/engine-range-cases.json` (範囲、版、期待する結果) から、両方をテストします。`python3 .agents/skills/backscratcher-code-server/tests/engine-range.test.py` が前者を、`powershell -NoProfile -File .agents/skills/backscratcher-code-server/tests/engine-range.test.ps1` (`pwsh` でも可) が後者を実行し、失敗すると終了コード 1 になります。PowerShell のテストは、Pester などの追加のモジュールを使いません。`download.ps1` を実行せずに関数を使うため、構文木から `Test-EngineRange` とその補助関数を取り出して定義します。表の項目を変えるときは、両方の実装が同じ結果を返すことを確かめます。
+版の範囲 (`engines.vscode`) の判定には、接続元が Linux と macOS の場合に使う `resolve_extensions.py` の `satisfies` と、接続元が Windows の場合に使う `download.ps1` の `Test-EngineRange` の 2 つの実装があります。1 つの表 `.agents/skills/backscratcher-code-server/tests/engine-range-cases.json` (範囲、版、期待する結果) から、両方をテストします。どちらのテストも、失敗すると終了コード 1 になります。
 
-connect スキルのシェルのテスト (`.agents/skills/backscratcher-connect/tests/*.test.sh`。`docker-engine.test.sh`、`kubectl.test.sh`、`remote-dns-musl.test.sh`、`ssh-e2e.test.sh`、`ssh-windows.test.sh` を除く) は、ローカルのシェルを接続先に見立てるスタブで、ネットワークを使いません。`remote.test.sh` は経路の解析と引用 (中継の入れ子、コンテナー、`BACKSCRATCHER_SSH_OPTS`、`BACKSCRATCHER_SSH`)、`deploy.test.sh` は `safe_dir` と転送の途切れ、`deploy-targets.test.sh` は Windows 向けの PowerShell のコマンドと既定のパスの切り替え、`target.test.sh` はパスと版の検査、`probe.test.sh` は `--args-b64` への置き換えを確かめます。`go test ./cmd/backscratcher` が実行し (`sh` がない環境では省く)、CI の `skills` ジョブでも Oracle Linux 8、9、10 のコンテナーで実行します。`probe.test.sh` は、手元の `backscratcher` として `BACKSCRATCHER_BRIDGE` の実行ファイルを使い、未設定の場合は `go build` で一時ディレクトリにビルドします。CI の `skills` ジョブは、ランナーでビルドしたものをコンテナーに読み取り専用で渡し、`BACKSCRATCHER_BRIDGE` に指定します。
+- **`satisfies`**: `python3 .agents/skills/backscratcher-code-server/tests/engine-range.test.py` で実行します。
+- **`Test-EngineRange`**: `powershell -NoProfile -File .agents/skills/backscratcher-code-server/tests/engine-range.test.ps1` (`pwsh` でも可) で実行します。Pester などの追加のモジュールを使いません。`download.ps1` を実行せずに関数を使うため、構文木から `Test-EngineRange` とその補助関数を取り出して定義します。
 
-Docker Engine での接続は `.agents/skills/backscratcher-connect/tests/docker-engine.test.sh` が確かめます。Linux amd64 または arm64 のホストで `debian:stable-slim` のコンテナーを起動し、`docker cp` で同じバイナリを `/tmp/backscratcher` に配置して、`backscratcher session start --detach -- docker exec -i <コンテナー> /tmp/backscratcher --mcp` のあと `exec_run` と `fs_read` を呼びます (`-t` は付けません)。`go test` は実行せず、CI の `skills` ジョブ (`ubuntu-latest` と `ubuntu-24.04-arm`) が `docker version` の後に実行します。イメージの取得にはネットワークを使います。
+表の項目を変えるときは、両方の実装が同じ結果を返すことを確かめます。
 
-kubectl での接続は `.agents/skills/backscratcher-connect/tests/kubectl.test.sh` が確かめます。引数は、ビルドした Linux の `backscratcher` のパスです。Linux amd64 または arm64 のホストで、kind でクラスターを作り (専用の `KUBECONFIG` を一時ディレクトリに作り、利用者の `~/.kube/config` は使いません)、`debian:stable-slim` (`tar` とシェルがあります) の Pod を起動し、`kubectl cp` で同じバイナリを `/tmp/backscratcher` に配置して、`backscratcher session start --detach -- kubectl exec -i <Pod> -- /tmp/backscratcher --mcp` のあと `sys_get_info` (OS とアーキテクチャーがホストと一致すること)、`exec_run`、`fs_read` を呼びます (`-t` は付けません)。kind、`kubectl` のクライアント、Kubernetes のサーバーの版を表示します。クラスターは、成功と失敗のどちらでも、終了時に削除します。`go test` は実行せず、CI の `skills` ジョブの `ubuntu-latest` だけが実行します。kind がランナーにない場合は、版を固定したリリース (`v0.33.0`) を取得し、リリースが公開するチェックサムと同じ SHA-256 を照合してから使います。イメージの取得にはネットワークを使います。
+connect スキルのシェルのテスト (`.agents/skills/backscratcher-connect/tests/*.test.sh`) のうち、次の表のテストは、テストを実行するマシンのシェルを接続先に見立てるスタブを使い、ネットワークを使いません。
+
+Table: スタブを使う connect スキルのシェルのテスト
+
+| テスト | 確かめる内容 |
+|---|---|
+| `remote.test.sh` | 経路の解析と引用 (中継の入れ子、コンテナー、`BACKSCRATCHER_SSH_OPTS`、`BACKSCRATCHER_SSH`) |
+| `detect.test.sh` | 接続先の OS と CPU の判定 |
+| `deploy.test.sh` | 配置先のパスの検査、転送の途切れ、アダプターの配置 |
+| `deploy-targets.test.sh` | Windows 向けの PowerShell のコマンドと既定のパスの切り替え |
+| `target.test.sh` | パスと版の検査 |
+| `status.test.sh` | 接続元、`bin/`、接続先の版の表示 |
+| `uninstall.test.sh` | `--purge` の有無による削除の範囲 |
+| `probe.test.sh` | `--args-b64` への置き換え |
+
+これらのテストは `go test ./cmd/backscratcher` が実行し (`sh` がない環境では省く)、CI の `skills` ジョブでも Oracle Linux 8、9、10 のコンテナーで実行します。
+
+`probe.test.sh` は、接続元の `backscratcher` として `BACKSCRATCHER_BRIDGE` の実行ファイルを使い、未設定の場合は `go build` で一時ディレクトリにビルドします。CI の `skills` ジョブは、ランナーでビルドしたものをコンテナーに読み取り専用で渡し、`BACKSCRATCHER_BRIDGE` に指定します。
+
+Docker Engine での接続は `.agents/skills/backscratcher-connect/tests/docker-engine.test.sh` が確かめます。
+
+- **構成**: Linux amd64 または arm64 のホストで `debian:stable-slim` のコンテナーを起動し、`docker cp` で同じバイナリを `/tmp/backscratcher` に配置します。
+- **検証内容**: `backscratcher session start --detach -- docker exec -i <コンテナー> /tmp/backscratcher --mcp --allow-write` のあと `exec_run` と `fs_read` を呼びます (`-t` は付けません)。
+- **実行環境**: `go test` では実行せず、CI の `skills` ジョブ (`ubuntu-latest` と `ubuntu-24.04-arm`) が `docker version` の後に実行します。イメージの取得にはネットワークを使います。
+
+kubectl での接続は `.agents/skills/backscratcher-connect/tests/kubectl.test.sh` が確かめます。引数は、ビルドした Linux の `backscratcher` のパスです。
+
+- **構成**: Linux amd64 または arm64 のホストで、kind でクラスターを作ります。専用の `KUBECONFIG` を一時ディレクトリに作り、利用者の `~/.kube/config` は使いません。`debian:stable-slim` (`tar` とシェルがあります) の Pod を起動し、`kubectl cp` で同じバイナリを `/tmp/backscratcher` に配置します。クラスターは、成功と失敗のどちらでも、終了時に削除します。
+- **検証内容**: `backscratcher session start --detach -- kubectl exec -i <Pod> -- /tmp/backscratcher --mcp --allow-write` のあと `sys_get_info` (OS とアーキテクチャーがホストと一致すること)、`exec_run`、`fs_read` を呼びます (`-t` は付けません)。kind、`kubectl` のクライアント、Kubernetes のサーバーの版を表示します。
+- **実行環境**: `go test` では実行せず、CI の `skills` ジョブの `ubuntu-latest` だけが実行します。kind がランナーにない場合は、ジョブが版を固定したリリース (`v0.33.0`) を取得し、リリースが公開するチェックサムと同じ SHA-256 を照合してから使います。イメージの取得にはネットワークを使います。
 
 Alpine (musl) の接続先での remote-dns は `.agents/skills/backscratcher-connect/tests/remote-dns-musl.test.sh` が確かめます。引数は、ビルドした Linux の `backscratcher` のパスです。
 
-- **構成**: Linux amd64 または arm64 のホストで、`node:24-alpine` (`BACKSCRATCHER_TEST_MUSL_IMAGE` で変更可。取得できない場合に `CI` が未設定なら `alpine:latest` で Node.js の確認を省く) のコンテナーを `--network none` で起動し、同じバイナリを `docker cp` で置きます。接続元だけが解決できる名前として、ホストの `/etc/hosts` に `192.0.2.55 bs-dns-only.example.test` を追加します (書き込めるか `sudo -n` が使える場合。できなければホスト自身の名前)。
-- **検証内容**: `backscratcher session start --detach --remote-dns -- docker exec -i <コンテナー> /tmp/backscratcher --mcp --remote-dns --remote-dns-listen 127.0.0.1:53 --remote-dns-configure` で root の接続先を起動し、開始前にコンテナーがその名前を解決できないこと、開始後に `/etc/resolv.conf` が `127.0.0.1` を指すこと、`sys_get_info` の `remote_dns_adapter_error` と `remote_dns_configured`、`dns_status` の `notice`、`CGO_ENABLED=0` で作った Go のプログラム、Node.js の `dns.resolve4`、busybox の `nslookup` がその名前を解決すること、終了後に `/etc/resolv.conf` が元の中身に戻ることを確かめます。成功の行は `ok   remote-dns: ...` です。
+- **構成**: Linux amd64 または arm64 のホストで、`node:24-alpine` のコンテナーを `--network none` で起動し、同じバイナリを `docker cp` で置きます。
+    - イメージは `BACKSCRATCHER_TEST_MUSL_IMAGE` で変えられます。既定のイメージを取得できない場合、`CI` が未設定なら `alpine:latest` を使い、Node.js の確認を省きます。
+    - 接続元だけが解決できる名前として、`CI` の設定時は、ホストの `/etc/hosts` に `192.0.2.55 bs-dns-only.example.test` を追加します (書き込めるか `sudo -n` が使える場合)。`CI` が未設定の場合と、追加できない場合は、ホスト自身の名前を使います。
+- **検証内容**: 次のコマンドで root の接続先を起動します。
+
+    ```sh
+    backscratcher session start --detach --remote-dns -- docker exec -i <コンテナー> \
+      /tmp/backscratcher --mcp --remote-dns --remote-dns-listen 127.0.0.1:53 --remote-dns-configure
+    ```
+
+    確かめる内容は次のとおりです。
+
+    - 開始前: コンテナーがその名前を解決できない。
+    - 開始後の状態: `/etc/resolv.conf` が `127.0.0.1` を指す。`sys_get_info` の結果に `remote_dns_adapter_error` と `remote_dns_configured` がある。`dns_status` の `notice` が、アダプターなしで動いていることを示す。
+    - 開始後の名前解決: `CGO_ENABLED=0` で作った Go のプログラム、Node.js の `dns.resolve4`、busybox の `nslookup` がその名前を解決する (成功の行は `ok   remote-dns: ...`)。
+    - 終了後: `/etc/resolv.conf` が元の中身に戻る。
 - **実行環境**: `BACKSCRATCHER_TEST_RUNTIME` (`docker` または `podman`) でコンテナーのコマンドを選べます。`go test` では動かず、CI の `skills` ジョブ (`ubuntu-latest` と `ubuntu-24.04-arm`) が `docker-engine.test.sh` の後に動かします。`CI` 設定時は前提の不足 (Docker や Go がない、イメージを取得できない) が失敗になり、未設定時は理由を出して飛ばします。イメージの取得にネットワークを使います。
 
 SSH 経由の接続と配置は `.agents/skills/backscratcher-connect/tests/ssh-e2e.test.sh` が確かめます。引数は、ビルドした `backscratcher` のパスと、省略できる名前解決アダプター (ホストのアーキテクチャーの `libbackscratcher_dns-linux-<arch>.so`) のパスです。
 
 - **構成**: Linux amd64 または arm64 のホストで、Oracle Linux 10 と Debian 13 に OpenSSH のサーバーとクライアントを入れたイメージを作り、それぞれのコンテナーの sshd を `127.0.0.1` の空きポートで公開します。テスト用の鍵、`known_hosts`、ssh の設定ファイルは一時ディレクトリに作り、`ssh -F` と `BACKSCRATCHER_SSH_OPTS` で指定するため、利用者の `~/.ssh` の設定、鍵、`known_hosts` は使いません。コンテナーの DNS サーバーは `127.0.0.1` (何も応答しない) に設定し、外部の DNS に届かないようにします。一時ディレクトリにスキルを写して `bin/` にバイナリとアダプターを置きます。
-- **配置と経路の確認**: Oracle Linux 10 の bash への直接接続で `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、および `deploy.sh --persistent`、`status.sh --persistent`、`uninstall.sh --persistent` を実行します。`BACKSCRATCHER_SSH` に置いた数える包みで SSH 接続数を数え、`detect.sh`・`deploy.sh`・`probe.sh` が初回の配置で 5 回以下、同じバイナリがすでにある場合で 4 回以下 (Linux の `deploy.sh` の遠隔コマンドは準備、転送、確認の 3 回) であることを確かめます。また、Oracle Linux 10 の直接接続 (bash、zsh) と入れ子 (bash → zsh)、Debian 13 の直接接続 (dash) と入れ子 (dash → dash) で、`deploy.sh` と `probe.sh` (空白、二重引用符、単一引用符、ドル記号、バックスラッシュを含む `--allow-path` を `--args-b64` で渡し、`sys_get_info` が同じパスを報告すること) を確かめます。入れ子は `remote.sh` に `中継,接続先` を渡し、中継ユーザーの SSH クライアントが一時鍵で同じコンテナーの `127.0.0.1` 上の別ユーザーに接続します。
-- **セッションの確認**: Oracle Linux 10 の bash への直接接続で、`backscratcher session start --detach` から `sys_get_info` (アーキテクチャーがホストと一致)、`exec_run`、`fs_write` と `fs_read`、`transfer_push` (1 MiB、SHA-256 の一致)、`env_init` (次の `exec_run` への反映)、`forward_open` (ローカル転送でコンテナー内の待ち受けへ 1 回の要求)、クライアント経由の HTTP プロキシ (コンテナー内の `curl` から手元の待ち受けへ 1 回の要求と、`proxy_status` のイベント) を確かめます。アダプターを渡した場合は `--remote-dns` のセッションで `getent ahosts` (`getaddrinfo`: `localhost.` が `127.0.0.1`、`missing.invalid` は解決できない) と `dns_status` も確かめます (渡さない場合は省略して表示)。
+- **配置と経路の確認**: 配置のスクリプト、SSH の接続数、経路ごとのオプション値の受け渡しを確かめます。
+    - 配置: Oracle Linux 10 の bash への直接接続で `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、および `deploy.sh --persistent`、`status.sh --persistent`、`uninstall.sh --persistent` を実行します。
+    - 接続数: `BACKSCRATCHER_SSH` に、呼び出し回数を記録するラッパーを指定して SSH 接続数を数えます。`detect.sh`・`deploy.sh`・`probe.sh` の 3 つの合計で、初回の配置では 5 回以下、同じバイナリがすでにある場合は 4 回以下であることを確かめます。Linux の `deploy.sh` の遠隔コマンドは、準備、転送、確認の 3 回です。
+    - オプション値: Oracle Linux 10 の直接接続 (bash、zsh) と入れ子 (中継 1 段の bash → zsh、中継 2 段の bash → zsh → zsh)、Debian 13 の直接接続 (dash) と入れ子 (中継 1 段の dash → dash、中継 2 段の dash → dash → dash) で、`deploy.sh` と `probe.sh` を確かめます。`probe.sh` では、空白、二重引用符、単一引用符、ドル記号、バックスラッシュを含む `--allow-path` を `--args-b64` で渡し、`sys_get_info` が同じパスを報告することを確かめます。
+    - 入れ子の経路: `remote.sh` に、中継 1 段では `中継,接続先`、中継 2 段では `中継,中継,接続先` を渡します。各段の中継ユーザーの SSH クライアントが、一時鍵で同じコンテナーの `127.0.0.1` 上の別ユーザーに接続します。
+- **セッションの確認**: Oracle Linux 10 の bash への直接接続で、`backscratcher session start --detach` から次のツールと機能を確かめます。
+    - `sys_get_info`: アーキテクチャーがホストと一致する。
+    - `exec_run`、`fs_write` と `fs_read`
+    - `transfer_push`: 1 MiB のファイルの SHA-256 が一致する。
+    - `env_init`: 次の `exec_run` に反映される。
+    - `forward_open`: ローカル転送でコンテナー内の待ち受けへ 1 回の要求を送る。
+    - クライアント経由の HTTP プロキシ: コンテナー内の `curl` から接続元の待ち受けへ 1 回の要求を送り、`proxy_status` のイベントを確かめる。
+    - 再接続: `--reconnect` を指定した別のセッションで、ssh のプロセスを強制終了する。新しい ssh のプロセスで呼び出しが再び成功すること、最後の `env_init` が適用し直されること、接続元の監査ログに切断と再接続が記録されることを確かめる。
+    - remote-dns (アダプターを渡した場合): `--remote-dns` のセッションで、`getent ahosts` (`getaddrinfo`: `localhost.` が `127.0.0.1`、`missing.invalid` は解決できない) と `dns_status` を確かめる。アダプターを渡さない場合は、省略した旨を表示する。
 - **後処理と実行環境**: 最後にセッション、コンテナー、一時ディレクトリを片付けます。コンテナーの実行コマンドは `BACKSCRATCHER_TEST_RUNTIME` (`docker` (既定) または `podman`)、ベース イメージは `BACKSCRATCHER_TEST_IMAGE` (既定 `docker.io/library/oraclelinux:10`) と `BACKSCRATCHER_TEST_DEBIAN_IMAGE` (既定 `docker.io/library/debian:13`) で変えられます。`go test` では実行せず、CI の `skills` ジョブ (`ubuntu-latest` と `ubuntu-24.04-arm`) が `dns-lib.yml` と同じ AlmaLinux 8 のコンテナーの `make dns-lib` でアダプターをビルドしてから実行します。イメージとパッケージの取得にはネットワークを使います。
 
 Windows の接続先への SSH 経由の接続と配置は `.agents/skills/backscratcher-connect/tests/ssh-windows.test.sh` が確かめます。Git for Windows の bash から、管理者の権限で実行します (レジストリを変え、sshd を再起動するため)。引数は、ビルドした Windows 向けの `backscratcher.exe` のパスと、テスト用の秘密鍵のパスです。
 
-- **前提**: OpenSSH のサーバーが動いていることと、その公開鍵が実行する利用者に登録されていること (管理者の利用者は `administrators_authorized_keys`)。CI の `ssh-windows` ジョブが前の手順で用意します。ssh の設定ファイルと `known_hosts` (sshd のホスト鍵から作成) は一時ディレクトリに作り、利用者の `~/.ssh` は使いません。
-- **対象シェルと直接接続**: Windows、sshd、シェル、クライアントの版を表示し、`HKLM\SOFTWARE\OpenSSH` の `DefaultShell` を未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash (`bin\bash.exe`) の順に変えます。各シェルで sshd を再起動し、ログイン シェルがそのシェルであることを期待の 1 行で確認した後、`detect.sh` (2 行目が `shell=cmd`、`shell=powershell`、`shell=unknown (<DefaultShell の値>)`)、`deploy.sh`、`status.sh`、`probe.sh` を実行します。`probe.sh` は `ssh-e2e.test.sh` と同じ `--allow-path` でも実行し (`BACKSCRATCHER_PROBE_INFO=1`。`BACKSCRATCHER_BRIDGE` に指定した `backscratcher.exe` で `--args-b64` を作成)、`sys_get_info` が同じパスを報告することを確かめます (Windows で `/` 始まりのパスにドライブ名が付き区切りが `\` になる違いだけを許可)。続いて `backscratcher session start --detach` から `sys_get_info`、`exec_run`、`fs_write` と `fs_read`、`env_init` (次の `exec_run` への反映)、`forward_open` (ローカル転送で手元の待ち受けへ 1 回の要求。接続先は同じマシン) を確かめます。
-- **入れ子の経路と後処理**: 同じ sshd を 2 回通る入れ子の経路 (`HOST,HOST`。中継と接続先は同じシェル) で直接接続の配置先に対して `probe.sh` を実行し、同じ `--allow-path` で `sys_get_info` が同じパスを報告することを確かめます。中継の ssh には一時ディレクトリの設定ファイルを `/` 区切りの Windows パスの `-F` で `BACKSCRATCHER_SSH_OPTS` から渡し、鍵には実行する利用者だけが読める ACL を絞ったコピーを使います (Windows の OpenSSH クライアントは他の利用者が読める秘密鍵を拒否するため)。中継で使われた ssh の版もログに出します。各シェルの最後に `uninstall.sh` で配置物を消し、次のシェルへ進みます。
+- **前提**: OpenSSH のサーバーが動いていることと、その公開鍵が実行するユーザーに登録されていること (管理者のユーザーは `administrators_authorized_keys`)。CI の `ssh-windows` ジョブが前の手順で用意します。ssh の設定ファイルと `known_hosts` (sshd のホスト鍵から作成) は一時ディレクトリに作り、利用者の `~/.ssh` は使いません。
+- **対象シェルと直接接続**: Windows、sshd、シェル、接続元のツールの版を表示し、`HKLM\SOFTWARE\OpenSSH` の `DefaultShell` を未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash (`bin\bash.exe`) の順に変えます。シェルごとに、次の順に確かめます。
+    - 既定のシェル: sshd を再起動し、ログイン シェルがそのシェルであることを期待の 1 行で確認します。
+    - 配置: 一時ディレクトリに写したスキルから、`detect.sh` (2 行目が `shell=cmd`、`shell=powershell`、`shell=unknown (<DefaultShell の値>)`)、`deploy.sh`、`status.sh`、`probe.sh` を実行します。
+    - オプション値: `probe.sh` を `ssh-e2e.test.sh` と同じ `--allow-path` でも実行し (`BACKSCRATCHER_PROBE_INFO=1`。`BACKSCRATCHER_BRIDGE` に指定した `backscratcher.exe` で `--args-b64` を作成)、`sys_get_info` が同じパスを報告することを確かめます。Windows で `/` 始まりのパスにドライブ名が付き、区切りが `\` になる違いだけを許可します。
+    - セッション: `backscratcher session start --detach` から `sys_get_info`、`exec_run`、`fs_write` と `fs_read`、`env_init` (次の `exec_run` への反映)、`forward_open` (ローカル転送で接続元の待ち受けへ 1 回の要求。接続先は同じマシン) を確かめます。
+- **入れ子の経路**: 同じ sshd を 2 回通る入れ子の経路 (`HOST,HOST`。中継と接続先は同じシェル) で直接接続の配置先に対して `probe.sh` を実行し、同じ `--allow-path` で `sys_get_info` が同じパスを報告することを確かめます。
+    - 中継の ssh には、一時ディレクトリの設定ファイルを `/` 区切りの Windows パスの `-F` で `BACKSCRATCHER_SSH_OPTS` から渡します。中継で使われた ssh の版もログに出します。
+    - 鍵には、実行するユーザーだけが読めるよう ACL を絞ったコピーを使います。Windows の OpenSSH クライアントは、他のユーザーが読める秘密鍵を拒否するためです。
+- **後処理**: 各シェルの最後に `uninstall.sh` で配置物を消し、次のシェルへ進みます。
 - **結果と環境変数**: 1 つのシェルや入れ子の経路で失敗しても残りの検証を続け、最後にシェルごとの直接接続・入れ子の結果 (`PASS`、または `FAIL` と理由) をまとめて表示します。終了時に `DefaultShell` を実行前の値に戻します。`BACKSCRATCHER_TEST_SHELLS` (既定 `cmd powershell pwsh bash`) で対象シェルと順を、`BACKSCRATCHER_TEST_PORT` (既定 `22`) で sshd のポートを変えられます。`go test` では実行しません。
 
-空白を含む名前の Windows の利用者への配置は `.agents/skills/backscratcher-connect/tests/ssh-windows-space.test.sh` が確かめます。引数と実行の条件は `ssh-windows.test.sh` と同じで、CI の `ssh-windows` ジョブが、`ssh-windows.test.sh` の後に実行します。スクリプトは、ローカルの利用者 `BS Test` を、プロファイルと共に作り、同じテスト用の鍵を `~/.ssh/authorized_keys` に登録し (ACL を絞る)、その利用者への SSH 接続で、`detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` を、既定の場所と `--persistent` の両方で実行します。配置先が空白を含まない短い名前 (`~` を含む) のパスであることを確かめます。利用者やプロファイルを作れない場合、プロファイルの短い名前がない場合、その利用者で SSH にログオンできない場合は、`SKIPPED` の行と警告を出して、成功として終わります。利用者とプロファイルは、終了時に削除します。sshd の既定のシェルは変えません。
+空白を含む名前の Windows のユーザーへの配置は `.agents/skills/backscratcher-connect/tests/ssh-windows-space.test.sh` が確かめます。引数と実行の条件は `ssh-windows.test.sh` と同じです。
+
+- **構成**: スクリプトは、Windows のローカル ユーザー `BS Test` をプロファイルと共に作り、同じテスト用の鍵を `~/.ssh/authorized_keys` に登録します (ACL を絞る)。ユーザーとプロファイルは、終了時に削除します。sshd の既定のシェルは変えません。
+- **検証内容**: そのユーザーへの SSH 接続で、`detect.sh` を実行します。続いて、`deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` を、既定の場所と `--persistent` の両方で実行します。配置先が空白を含まない短い名前 (`~` を含む) のパスであることを確かめます。
+- **実行環境**: CI の `ssh-windows` ジョブが、`ssh-windows.test.sh` の後に実行します。ユーザーやプロファイルを作れない場合、プロファイルの短い名前がない場合、そのユーザーで SSH にログオンできない場合は、`SKIPPED` の行と警告を出して、成功として終わります。
 
 code-server のバージョンを更新する手順は次のとおりです。
 
-1. `version.env` の `CODE_SERVER_VERSION`、`CODE_SERVER_VSCODE_VERSION` (リリース ノートの `Code` のバージョン)、および 3 種類の配布アーカイブ (`linux-amd64`、`linux-arm64`、`windows-amd64`) の SHA-256 (GitHub Releases の digest) を更新します。remote-dns の専用コピー モードを使う場合は、`scripts/linux/remote-dns/manifest.json` の `codeServerVersion`、`vscodeVersion`、`archiveSha256` (`linux-amd64`、`linux-arm64`) も同じ値に更新し、置換対象のファイルの `sha256` と置換規則を新しいアーカイブから作り直します。前者の一致は `version-consistency.test.mjs` が検査しますが、後者は検査しないため、`remote-dns.test.mjs` と実機で確認します。
+1. `version.env` の `CODE_SERVER_VERSION`、`CODE_SERVER_VSCODE_VERSION` (リリース ノートの `Code` のバージョン)、および 3 種類の配布アーカイブ (`linux-amd64`、`linux-arm64`、`windows-amd64`) の SHA-256 (GitHub Releases の digest) を更新します。remote-dns の専用コピー モードを使う場合は、`scripts/linux/remote-dns/manifest.json` の `codeServerVersion`、`vscodeVersion`、`archiveSha256` (`linux-amd64`、`linux-arm64`) も同じ値に更新し、置換対象のファイルの `sha256` と置換規則を新しいアーカイブから作り直します。版とアーカイブの SHA-256 の一致は `version-consistency.test.mjs` が検査します。置換対象のファイルの `sha256` と置換規則は検査しないため、`remote-dns.test.mjs` と実機で確認します。
 2. Linux と Windows の接続先で、取得 (`download`)、転送 (`transfer_push`)、導入 (`install`)、起動 (`start`)、ポート転送、およびブラウザーからのログインを確認します (Windows 版 code-server は上流の CI で自動テストされていないため、バージョン更新ごとに実機確認が必要です)。
 3. `docs/ja/code-server.md` と `docs/en/code-server.md` に記載されているバージョン番号を更新します。
 
@@ -815,16 +1023,25 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 
 ### スキル間で共有するシェルの補助処理
 
-3 つのスキル (`backscratcher-connect`、`backscratcher-code-server`、`backscratcher-vscode-remote-ssh`) が共有する POSIX sh の補助処理 (`die`、`require_cmd`、`sh_quote`、`sha256_of`、`sha256_verify`、`free_kib`、`free_mib`、`require_proc`、`proc_pids`) の正本は、リポジトリのルートの `scripts/skill-lib/posix.sh` です。スキルは単体で配布するため、各スキルに同じ内容の複製を `scripts/lib/posix.sh` として置き、スクリプトはその複製を読み込みます。複製は直接編集せず、正本を編集して 3 つの複製へコピーします。`go test ./internal/skilllib` が、複製が正本と 1 バイトも違わないことと、複製を置くスキルの一覧 (テスト内の `skills`) に漏れがないことを検査します (CI の `go test` で実行)。正本は BusyBox と macOS でも動く機能だけで書き、`sha256sum` に `--quiet` を渡しません。VS Code のプロセスの検出は、`pgrep` ではなく `proc_pids` が `/proc` を走査します。接続先の Linux 以外では `require_proc` が停止します。
+3 つのスキル (`backscratcher-connect`、`backscratcher-code-server`、`backscratcher-vscode-remote-ssh`) が共有する POSIX sh の補助処理 (`die`、`require_cmd`、`sh_quote`、`sha256_of`、`sha256_verify`、`free_kib`、`free_mib`、`require_proc`、`proc_pids`) の正本は、リポジトリのルートの `scripts/skill-lib/posix.sh` です。
+
+- **複製**: スキルは単体で配布するため、各スキルに同じ内容の複製を `scripts/lib/posix.sh` として置き、スクリプトはその複製を読み込みます。複製は直接編集せず、正本を編集して 3 つの複製へコピーします。
+- **検査**: `go test ./internal/skilllib` が、複製が正本と 1 バイトも違わないことと、複製を置くスキルの一覧 (テスト内の `skills`) に漏れがないことを検査します (CI の `go test` で実行)。
+- **使う機能**: 正本は BusyBox と macOS でも動く機能だけで書き、`sha256sum` に `--quiet` を渡しません。VS Code のプロセスの検出は、`pgrep` ではなく `proc_pids` が `/proc` を走査します。`/proc` がない環境では `require_proc` が停止します。
 
 ## VS Code Remote - SSH 接続スキルの保守
 
-`.agents/skills/backscratcher-vscode-remote-ssh/` のスクリプトは、手元用 (`scripts/client/`、sh と PowerShell) と接続先用 (`scripts/linux/`、POSIX sh) に分かれます。コメントと出力は英語とし、ファイル内容は ASCII 文字のみで構成します。
+`.agents/skills/backscratcher-vscode-remote-ssh/` のスクリプトは、接続元用 (`scripts/client/`、sh と PowerShell) と接続先用 (`scripts/linux/`、POSIX sh) に分かれます。コメントと出力は英語とし、ファイル内容は ASCII 文字のみで構成します。
 
-- 接続先のスクリプトが止めるプロセスは、コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `BACKSCRATCHER_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。削除する版も、`place.sh` のラッパー `code-<commit>` があるものに限ります。一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*` は、`$HOME/.vscode-server` のプロセスが 1 つも残っていないときだけ削除します。同じ利用者のほかの VS Code (普段の Remote - SSH、Remote - WSL など) を巻き込まないよう、この範囲を広げないでください。
+- 停止と削除の対象を、次の範囲より広げないでください。同じユーザーのほかの VS Code (普段の Remote - SSH、Remote - WSL など) を巻き込まないためです。
+    - 止めるプロセス: コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `BACKSCRATCHER_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。
+    - 削除する版: `place.sh` のラッパー `code-<commit>` があるものに限ります。
+    - 一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*`: `$HOME/.vscode-server` のプロセスが 1 つも残っていないときだけ削除します。
 - 版の固定は、`place.sh` が書くラッパー `~/.vscode-server/code-<commit>` の環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。VS Code の更新で効かなくなった場合は、`status.sh` が警告します。
 
-スキルの自動テストは、偽の配布物と偽の sshd を使い、ネットワークを使いません。`cleanup.sh` がプロセスを停止するため、使い捨てのコンテナーで実行します。CI の `skills` ジョブも、同じ方法で Oracle Linux 8、9、10 のコンテナーで実行します。
+`tests/require.test.sh` は、`status.sh` が `ps` のない環境で `command not found` を出して止まることと、`place.sh` が `pgrep`、`pkill`、`ps` を必要としないことを確かめます。プロセスを起動も停止もしないため、コンテナーは要りません。`go test ./cmd/backscratcher` が、Linux だけで実行します (`sh` がない環境では省く)。
+
+そのほかの動作は `tests/scripts.test.sh` で確かめます。偽の配布物と偽の sshd を使い、ネットワークを使いません。`cleanup.sh` がプロセスを停止するため、使い捨てのコンテナーで実行します。CI の `skills` ジョブも、同じ方法で Oracle Linux 8、9、10 のコンテナーで実行します。
 
 ```sh
 podman run --rm --network none --user 1000:1000 --entrypoint sh \
@@ -832,3 +1049,41 @@ podman run --rm --network none --user 1000:1000 --entrypoint sh \
 ```
 
 `IMAGE` には、`sh`、`tar`、`gzip`、`sha256sum`、`pgrep`、`ssh-keygen` を含む Linux のイメージを指定します。Oracle Linux 8、9、10 のイメージで検証済です。
+
+## 検証済みの範囲
+
+プロセスの終了 ([終了のさせ方](#終了のさせ方)) の検証の状況は、次の表のとおりです。
+
+Table: sudo のコマンドの終了の検証状況
+
+| 対象 | 状態 | 方法と環境 |
+|---|---|---|
+| `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の `ubuntu-latest`、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。パスワードなしの `sudo`) |
+| パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の `sudo` ジョブ。ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要なユーザー、sudoers の `timestamp_timeout=0`) |
+| `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults:bstest use_pty` を加えた実行と、`Defaults:bstest !use_pty` を加えた実行 (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5))。各回の前に、設定が効いていることを動作で確かめる (`sudo -A` の直後の `sudo -n` が失敗すること。疑似端末の中で、`sudo` の外と中の端末の名前が、`use_pty` が有効なら違い、無効なら同じこと) |
+| `left_running` を返すこと (kill が失敗した場合) | 検証済 | 自動テスト (kill の手段を何もしないコマンドに差し替えたもの)。CI の `ubuntu-latest` (パスワードなしとパスワードありの `sudo`)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS) |
+| パスワードが必要な `sudo` での、実行中の `exec_sudo` の呼び出しの、接続の終了時の終了 | 検証済 | 自動テスト (`TestSudoConnectionEnd`。サーバーの標準入力を閉じる)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。`use_pty` の無効と有効)。root のコマンドは、接続の終了から 50 ミリ秒以内に終わった |
+| パスワードが必要な `sudo` での、呼び出しの終了後に残ったプロセスの、接続の終了時の終了 | 検証済 | 自動テスト (`TestSudoLeftoverAtConnectionEnd`。残ったプロセスが 10 秒後も動いていれば失敗する)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。`use_pty` の無効と有効)。保持したパスワードの扱いは、パスワードなしの単体テストで確かめる |
+| `pty` のジョブから起動した `sudo` (`use_pty` の有無) | 検証済 | 自動テスト (`TestSudoFromPTYJobIsStopped`)。CI の `sudo` ジョブ (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要なユーザー。`use_pty` なしとあり) |
+| ジョブの中の `sudo` が終わった後に残った root のプロセス (`job_stop` と接続の終了時に終わらないこと) | 検証済 | 開発環境の rootless Podman 4.9.4 のコンテナー (ubuntu:24.04 の従来の sudo (Sudo version 1.9.15p5) と ubuntu:26.04 の sudo-rs 0.2.13。パスワードが必要なユーザー、`timestamp_timeout=0`、`use_pty` の無効と有効)。`pty` のジョブ (`sudo sh -c 'sleep 600 & exit 0'` と `setsid` を使うもの) と `pty` でないジョブ (`sudo -S`) で、ジョブの終了、`job_stop`、接続の終了のそれぞれから 10 秒後に root のプロセスが残るかを調べた。root のプロセスが残る条件は、[終了のさせ方](#終了のさせ方) の「root のプロセスが残るのは、次の場合です」の項目のとおり |
+
+Table: Job Object の設定の失敗の検証状況
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| Job Object の設定の失敗時に、警告を出して起動を続けること (サーバーが MCP の `initialize` に応える) | 検証済 | 自動テスト (`TestRunContinuesWhenKillChildrenOnExitFails`。設定の関数を常に失敗するものに差し替える。OS を問わない) |
+| Windows で Job Object の設定が実際に失敗する経路 | 未検証 | 失敗を確実に起こす方法がない (Windows 8 以降は入れ子の Job Object に入れる) |
+
+Table: 突然終了したときの検証状況 (Linux)
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| [終了のさせ方](#終了のさせ方) の「Linux で突然終了した後の結果」の表のすべての行 (疑似端末とパイプのジョブ) | 検証済 | 自動テスト (`TestAbruptEndOfJobs`。実際の `backscratcher --mcp` に `SIGKILL` を送る)。CI の `ubuntu-latest` (amd64) と `ubuntu-24.04-arm` (arm64)、WSL2 の Oracle Linux 8.10 (Linux 6.18、amd64)、Go 1.27.5 |
+| 実行中の `exec_run` の子と孫、終わった `exec_run` が残したプロセスが止まること | 検証済 | 同上 (`TestAbruptEndOfExecRun`) |
+| 通常の終了 (標準入力の終了、SIGTERM) と突然終了の後に、監視用のプロセスが残らないこと | 検証済 | 同上 (`TestGroupWatcherEndsWithServer`) |
+| 監視用のプロセスを、コマンドを実行するまで起動せず、1 つだけ起動すること | 検証済 | 同上 (`TestGroupWatcherStartsWithFirstCommand`) |
+| 監視用のプロセスを起動できない場合、途中で終わった場合、読み取りが止まった場合に、警告を 1 回出してコマンドを実行できること | 検証済 | 同上 (`TestGroupWatcherCannotStart` と、`internal/proc` の `TestGroupWatchCannotStart`、`TestGroupWatchKilled`、`TestGroupWatchStuck`) |
+| 監視用のプロセスとコマンドが、互いのパイプや `backscratcher` の標準入出力を引き継がないこと | 検証済 | 同上 (`TestGroupWatcherDescriptors`) |
+| 通常の終了処理の途中で突然終了した場合に、残りのグループが止まること | 検証済 | 同上 (`internal/proc` の `TestGroupWatchTakesOverKillAll`。終了処理の途中でパイプを閉じる) |
+| パスワードなしの `sudo` で、`exec_sudo` が残した root のプロセスが止まること | 検証済 | 同上 (`TestAbruptEndOfExecSudo`)。加えて、開発環境の rootless Podman 4.9.4 のコンテナー (ubuntu:24.04 の従来の sudo (Sudo version 1.9.15p5) と ubuntu:26.04 の sudo-rs 0.2.13) |
+| パスワードが要る `sudo` で、`exec_sudo` が残した root のプロセスが残ること | 検証済 | 前の行と同じコンテナー (`timestamp_timeout=0`)。突然終了から 10 秒後に root のプロセスが残っていることを確認。監視用のプロセスがパスワードを受け取らず `sudo -n` だけを使うことは、自動テスト (`internal/proc` の `TestGroupWatchUsesSudoWithoutPassword`、`TestGroupWatchFollowsTheRecord`) で確認 |

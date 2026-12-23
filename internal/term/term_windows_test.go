@@ -298,3 +298,20 @@ func TestPromptPasswordInterruptedOnConPTY(t *testing.T) {
 		t.Errorf("console mode was %s before and %s after Ctrl+C; want it restored", res["before"], res["after"])
 	}
 }
+
+// Ctrl+Z ends the read as Ctrl+C does, but no Ctrl+C event follows it.
+func TestPromptPasswordCtrlZOnConPTY(t *testing.T) {
+	result := filepath.Join(t.TempDir(), "result.txt")
+	pc := startOnPseudoConsole(t, result)
+	pc.waitOutput("Password:")
+	pc.send("\x1a\r")
+	pc.waitExit()
+	res := readHelperResult(t, result)
+
+	if res["interrupted"] != "true" || res["ok"] != "false" {
+		t.Errorf("Ctrl+Z gave ok %s, interrupted %s (err %q); want false, true", res["ok"], res["interrupted"], res["err"])
+	}
+	if res["before"] != res["after"] {
+		t.Errorf("console mode was %s before and %s after Ctrl+Z; want it restored", res["before"], res["after"])
+	}
+}

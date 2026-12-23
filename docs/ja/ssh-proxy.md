@@ -17,13 +17,13 @@ Table: 3 つのプロキシ
 
 | 用語 | 指すもの | 設定する場所 | 文書 |
 | --- | --- | --- | --- |
-| SSH 経路プロキシ | SSH 接続そのものが通る HTTP プロキシ (Tera Term のプロキシ設定に相当) | クライアントの `~/.ssh/config` の Host ブロックの `ProxyCommand` | この文書 |
-| インターネット向けプロキシ | `bridge` がインターネットに出るときに使う、クライアント側のプロキシ | `bridge` の起動環境の `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` | [クライアント経由 HTTP プロキシ](client-proxy.md) |
+| SSH 経路プロキシ | SSH 接続そのものが通る HTTP プロキシ (Tera Term のプロキシ設定に相当) | 接続元の `~/.ssh/config` の Host ブロックの `ProxyCommand` | この文書 |
+| インターネット向けプロキシ | `bridge` がインターネットに出るときに使う、接続元のプロキシ | `bridge` の起動環境の `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` | [クライアント経由 HTTP プロキシ](client-proxy.md) |
 | 接続先中継プロキシ | 接続先の `127.0.0.1` で待ち受け、`bridge` へ中継する認証付きプロキシ | `bridge` の `--proxy`、接続先の `--permit-proxy` | [クライアント経由 HTTP プロキシ](client-proxy.md) |
 
 ```mermaid
 flowchart LR
-    subgraph Client["クライアント"]
+    subgraph Client["接続元"]
         SSH["ssh<br/>ProxyCommand: backscratcher connect"]
         Bridge["backscratcher bridge"]
     end
@@ -48,17 +48,17 @@ Figure: 3 つのプロキシの位置と通信経路
 「プロキシ経由で接続したい」という依頼だけでは、どれを指すか決まらないことがあります。  
 次の点を確かめて区別します。
 
-- **SSH 経路プロキシ**: 手元から SSH で接続先 (または最初の中継サーバー) に入るときに、プロキシの設定が必要か。Tera Term でプロキシを設定して接続しているなら、これに当たります。
-- **インターネット向けプロキシ**: 手元の PC がインターネットに出るときに、プロキシの設定 (`HTTP_PROXY` など) が必要か。
-- **接続先中継プロキシ**: 接続先のアプリ (code-server、CLI 型コーディング エージェント、パッケージ管理など) が、手元を経由してインターネットに出る必要があるか。
+- **SSH 経路プロキシ**: 接続元から SSH で接続先 (または最初の中継サーバー) に入るときに、プロキシの設定が必要か。Tera Term でプロキシを設定して接続しているなら、これに当たります。
+- **インターネット向けプロキシ**: 接続元の PC がインターネットに出るときに、プロキシの設定 (`HTTP_PROXY` など) が必要か。
+- **接続先中継プロキシ**: 接続先のアプリ (code-server、CLI 型コーディング エージェント、パッケージ管理など) が、接続元を経由してインターネットに出る必要があるか。
 
 ## backscratcher connect
 
 ### 配置
 
-`backscratcher connect` は、クライアントで `bridge` に使う `backscratcher` と同じ実行ファイルのサブコマンドです。  
+`backscratcher connect` は、接続元で `bridge` に使う `backscratcher` と同じ実行ファイルのサブコマンドです。  
 追加の配置は不要です。  
-`ssh` がクライアントで起動するため、接続先や中継サーバーには置きません。
+`ssh` が接続元で起動するため、接続先や中継サーバーには置きません。
 
 ### 使い方
 
@@ -95,7 +95,7 @@ Table: backscratcher connect の引数
 
 ## 接続先ごとの設定
 
-SSH 経路プロキシは、クライアントの `~/.ssh/config` の Host ブロックに接続先ごとに記述します。  
+SSH 経路プロキシは、接続元の `~/.ssh/config` の Host ブロックに接続先ごとに記述します。  
 `ssh`、`backscratcher-connect` スキルのスクリプト、MCP の登録コマンド、VS Code Remote - SSH は、Host 名を指定するだけで同じ経路を使用します。
 
 ```text
@@ -112,10 +112,10 @@ Host target-b
     ServerAliveInterval 30
 ```
 
-- **Windows のクライアント**: 実行ファイルとパスワード ファイルのパス区切りには `/` を使用します (例: `C:/Users/alice/bin/backscratcher.exe`、`C:/Users/alice/.ssh/proxy-a.pass`)。
+- **Windows の接続元**: 実行ファイルとパスワード ファイルのパス区切りには `/` を使用します (例: `C:/Users/alice/bin/backscratcher.exe`、`C:/Users/alice/.ssh/proxy-a.pass`)。
 - **接続の維持 (推奨設定)**: 多くのプロキシは、無通信の `CONNECT` トンネルを一定時間で切断します。上の例のとおり `ServerAliveInterval 30` を指定すると、無通信の間も接続が維持されます。プロキシの無通信タイムアウトが 30 秒以下の場合は、それより短い値にしてください。
-- **多段接続**: 最初の段の Host ブロックに `ProxyCommand` を記述すれば、入れ子の `ssh -T hop1 ssh -T target` でも `ProxyJump` でも、クライアントから最初の段までの区間がプロキシを通ります。2 段目以降の区間にあるプロキシには対応していません。
-- **sshd の転送設定**: SSH 経路プロキシの区間は sshd のポート転送を使わないため、`AllowTcpForwarding no` の影響を受けません (`ProxyJump` を使う段には、従来どおり転送の許可が必要です)。
+- **多段接続**: 最初の段の Host ブロックに `ProxyCommand` を記述すれば、入れ子の `ssh -T hop1 ssh -T target` でも `ProxyJump` でも、接続元から最初の段までの区間がプロキシを通ります。2 段目以降の区間にあるプロキシには対応していません。
+- **sshd の転送設定**: SSH 経路プロキシの区間は sshd のポート転送を使わないため、`AllowTcpForwarding no` の影響を受けません (`ProxyJump` を使う段には、プロキシを使わない場合と同じく転送の許可が必要です)。
 
 ```text
 Host hop1
@@ -141,20 +141,20 @@ Table: 資格情報の順序
 
 - **パスワード ファイル (推奨)**: Host ブロックごとに別のファイルを指定できるため、接続先ごとに異なる資格情報を扱えます。ファイルの 1 行目をパスワードとして使用します (末尾の改行は除きます。UTF-8 と BOM 付き UTF-16LE に対応しています)。
 - **環境変数**: プロセス全体に適用されるため、接続先ごとに異なるパスワードは指定できません。エージェントの MCP 登録 (`claude mcp add -e` など) に記述すると、設定ファイルに平文で残ります。
-- **端末からの入力**: 標準エラーが端末のときだけ入力を求めます。エージェントが MCP 用に `ssh` を起動する場合は端末がないため、入力を求めずにエラーで終了します。手元のターミナルで `ssh` を直接実行するときに利用できます。
+- **端末からの入力**: 標準エラーが端末のときだけ入力を求めます。エージェントが MCP 用に `ssh` を起動する場合は端末がないため、入力を求めずにエラーで終了します。接続元のターミナルで `ssh` を直接実行するときに利用できます。
 
 Basic 認証は、プロキシまでの区間で資格情報を平文と同等の形式で送信します。  
 パスワードを会話、コマンド ライン、ログに記述しないでください。
 
 ### パスワード ファイルの作り方
 
-Linux・macOS (ほかの利用者が読めないファイルを作成し、パスワードを画面に表示せずに書き込みます):
+Linux・macOS では、次のコマンドで、ほかのユーザーが読めないファイルを作成し、パスワードを画面に表示せずに書き込みます。
 
 ```bash
 (umask 077; IFS= read -rs -p 'proxy password: ' p; echo; printf '%s\n' "$p" > ~/.ssh/proxy-a.pass; unset p)
 ```
 
-Windows (PowerShell。利用者のプロファイル配下に作成します):
+Windows では、PowerShell で次のコマンドを実行し、ユーザー プロファイルの配下に作成します。
 
 ```powershell
 $p = Read-Host -AsSecureString 'proxy password'
@@ -176,8 +176,7 @@ Table: パスワード ファイルの権限の条件
 | Linux・macOS | 通常のファイル (シンボリック リンクは不可) であり、所有者が本人で、グループとその他にいかなる権限もない (mode `600` または `400`) |
 | Windows | 通常のファイル (シンボリック リンクは不可) であり、所有者が本人または `Administrators` で、許可のアクセス制御エントリが本人、`Administrators`、`SYSTEM`、作成者所有者 (`CREATOR OWNER`) のみ。`Users` や `Everyone` に読み取りだけを許可していても拒否する。継承されたアクセス許可も同様に判定する |
 
-この条件は、ほかの利用者によるパスワードの読み取りと書き換えの両方を防ぐものです。  
-Linux の mode `644` や `640` のファイル、Windows で `Users` に読み取りを許可したファイルは拒否します。  
+この条件は、ほかのユーザーによるパスワードの読み取りと書き換えの両方を防ぐものです。  
 上記の手順のとおり、本人だけが読み取れるファイルにしてください。
 
 Windows でプロファイルの外 (例: `C:\tools\`) に作成したファイルは、親フォルダーのアクセス許可を継承するため、`Users` などにアクセスを許可しているフォルダーの下では拒否されます。  
@@ -189,7 +188,7 @@ icacls C:\tools\proxy-a.pass /inheritance:r /grant:r "%USERNAME%:F"
 
 この操作で外れるのは継承したアクセス許可だけです。  
 ファイルに明示的に付けたアクセス許可 (例: `Users:(W)`) は残るため、`icacls C:\tools\proxy-a.pass` で本人以外が表示されたら、`/remove:g` で削除してください (例: `icacls C:\tools\proxy-a.pass /remove:g Users`)。  
-拒否のメッセージには、アクセスを許されている利用者・グループの名前が表示されます。
+拒否のメッセージには、アクセスを許されているユーザー・グループの名前が表示されます。
 
 ## MCP の登録
 
@@ -201,7 +200,7 @@ claude mcp add backscratcher-a -- /home/alice/.local/bin/backscratcher bridge --
 ```
 
 接続先のアプリからインターネットへ通信させる場合は、[クライアント経由 HTTP プロキシ](client-proxy.md) を有効にします。  
-クライアントがインターネットに出る際にもプロキシが必要であれば、`bridge` の起動環境に `HTTPS_PROXY` (インターネット向けプロキシ) を設定します。  
+接続元がインターネットに出る際にもプロキシが必要であれば、`bridge` の起動環境に `HTTPS_PROXY` (インターネット向けプロキシ) を設定します。  
 SSH 経路プロキシと同じプロキシであっても、`ProxyCommand` の設定は `bridge` には引き継がれません。
 
 `backscratcher-connect` スキルを使う場合は、SSH の経路にプロキシがあることをエージェントに伝えてください。  
@@ -235,7 +234,7 @@ Table: SSH 経路プロキシのトラブルシューティング
 | --- | --- | --- |
 | `rejected the credentials of USER (407)` | ユーザー名またはパスワードの誤り | パスワード ファイルの内容 (改行・余分な空白) とユーザー名を確認する |
 | `requires authentication (407)` | ユーザー名を指定していない | `-H` に `USER@` を付ける |
-| `offers only SCHEME authentication (407)` | プロキシが Basic 以外の認証方式だけを提示している | Basic に対応するプロキシを使う、または cntlm などを手元に挟む |
+| `offers only SCHEME authentication (407)` | プロキシが Basic 以外の認証方式だけを提示している | Basic に対応するプロキシを使う、または cntlm などを接続元に挟む |
 | `no password for USER@PROXY` | パスワードを取得できない | `--password-file` を指定する |
 | `password input was interrupted` | 端末からのパスワード入力を Ctrl+C などで中断した (端末の設定は元に戻る) | もう一度実行する |
 | `bad owner or permissions on` (パスワード ファイルのパスが続く) | ファイルの所有者または権限が条件を満たしていない (本人専用ではない、またはシンボリック リンク) | [パスワード ファイルの権限の確認](#パスワード-ファイルの権限の確認) を参照 |
@@ -256,20 +255,20 @@ Table: 検証済みの範囲
 | `backscratcher connect` の手順、資格情報の優先順位、エラー、8 ビット透過、half-close、タイムアウト、パスワード ファイルの権限 (Linux。本人専用の確認を含む) | 検証済 | 自動テスト (試験用の `CONNECT` プロキシ) を Linux (WSL2、amd64) で実行 |
 | 同じ自動テストの Windows での実行 (パスワード ファイルのアクセス許可の判定を除く) | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64)、go1.27.4 |
 | 同じ自動テストの macOS での実行 (パスワード ファイルの権限の判定を除く) | 検証済 | CI (GitHub Actions の `macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS)) |
-| パスワード ファイルの権限の判定 (本人専用の確認) の Windows と macOS での実行 | 未検証 | Windows 向けのクロス コンパイルと静的検査のみ。自動テストは更新済みで未実行 |
-| Squid 経由の接続とエラー表示 (407、403、503、接続不可) | 検証済 | Podman のコンテナー。Squid 6.10 (Basic 認証)、sshd は Oracle Linux 10.2 の OpenSSH 9.9p1、クライアントは Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1。クライアントから sshd への経路は Squid のみ |
+| パスワード ファイルの権限の判定 (本人専用の確認) の Windows と macOS での実行 | 検証済 | 自動テスト (`internal/routeproxy`)。CI (GitHub Actions の `windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) |
+| Squid 経由の接続とエラー表示 (407、403、503、接続不可) | 検証済 | Podman のコンテナー。Squid 6.10 (Basic 認証)、sshd は Oracle Linux 10.2 の OpenSSH 9.9p1、接続元は Oracle Linux 8.10 (WSL2) の OpenSSH 8.0p1。接続元から sshd への経路は Squid のみ |
 | `backscratcher-connect` のスクリプト (`remote.sh`、`detect.sh`、`deploy.sh`、`probe.sh`)、入れ子の多段と `ProxyJump` | 検証済 | 同上 |
 | `bridge` 経由の MCP の操作 (`exec_run`、20 MB の `transfer_push`・`transfer_pull`) | 検証済 | 同上 |
 | インターネット向けプロキシとの併用 (同じ Squid を `bridge` の `HTTPS_PROXY` に指定し、接続先中継プロキシ経由で HTTPS を取得) | 検証済 | 同上 |
 | 無通信時の切断と `ServerAliveInterval` | 検証済 | 同上 (Squid の `read_timeout` を 30 秒にして確認) |
-| Windows のクライアント: `ssh` による接続、`bridge` 経由の MCP の操作 (`exec_run`、10 MiB の `transfer_push`・`transfer_pull`)、407 の表示、端末がない場合に入力を求めないこと | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。Squid と sshd は上記の Linux のコンテナー |
-| Windows のクライアントでの端末からのパスワード入力 (入力が表示されないこと、Ctrl+C で中断した後に入力モードが戻り余計な入力が残らないこと) | 検証済 | 同上。Windows Terminal (PowerShell 7.7.0) と conhost (Windows PowerShell 5.1) での手入力。Windows の OpenSSH と Git for Windows の OpenSSH |
+| Windows の接続元: `ssh` による接続、`bridge` 経由の MCP の操作 (`exec_run`、10 MiB の `transfer_push`・`transfer_pull`)、407 の表示、端末がない場合に入力を求めないこと | 検証済 | Windows 11 Pro for Workstations (ビルド 26300、amd64) の Windows の OpenSSH 9.5p2 と Git for Windows の OpenSSH 10.6p1。Squid と sshd は上記の Linux のコンテナー |
+| Windows の接続元での端末からのパスワード入力 (入力が表示されないこと、Ctrl+C で中断した後に入力モードが戻り余計な入力が残らないこと) | 検証済 | 同上。Windows Terminal (PowerShell 7.7.0) と conhost (Windows PowerShell 5.1) での手入力。Windows の OpenSSH と Git for Windows の OpenSSH |
 | Windows の端末からのパスワード入力の自動テスト (`internal/term`): ConPTY の疑似コンソールで入力した行が返ること、入力が表示されないこと、入力モードが戻ること、Ctrl+C での中断。標準エラーがコンソールでない場合に入力を求めないこと | 検証済 | 自動テスト。Windows 11 Pro for Workstations (10.0.26300.10253、amd64)、Go 1.27.5。CI の `windows-latest` (Windows Server 2025) の `go test` でも実行する (ConPTY を作れない場合は飛ばす) |
-| Linux の端末からのパスワード入力 (Ctrl+C で中断した後にエコーが戻ること) | 検証済 | 疑似端末から入力を送って確認 (上記の Linux のクライアント) |
+| Linux の端末からのパスワード入力 (Ctrl+C で中断した後にエコーが戻ること) | 検証済 | 疑似端末から入力を送って確認 (上記の Linux の接続元) |
 | macOS の端末からのパスワード入力 | 未検証 | なし |
 
 ## 制限
 
-- 対応するのは HTTP の `CONNECT` と、認証なしまたは Basic 認証のみです。SOCKS、TELNET 形式のプロキシ、NTLM・Negotiate (Kerberos)・Digest 認証、プロキシとの TLS 接続 (`https://` のプロキシ)、プロキシのリダイレクト (302) には対応していません。NTLM などを要求するプロキシでは、Basic 認証または認証なしで受け付けるローカルのプロキシ (cntlm など) を手元に挟む方法がありますが、未検証です。
+- 対応するのは HTTP の `CONNECT` と、認証なしまたは Basic 認証のみです。SOCKS、TELNET 形式のプロキシ、NTLM・Negotiate (Kerberos)・Digest 認証、プロキシとの TLS 接続 (`https://` のプロキシ)、プロキシのリダイレクト (302) には対応していません。NTLM などを要求するプロキシでは、Basic 認証または認証なしで受け付けるプロキシ (cntlm など) を接続元に挟む方法がありますが、未検証です。
 - 2 段目以降の区間にあるプロキシには対応していません。
 - 端末からのパスワード入力は、標準エラーが端末の場合のみ有効です。`SSH_ASKPASS` や OS の資格情報ストアには対応していません (SSH 自体のパスワードは [SSH のパスワードの保存](ssh-password.md) を参照)。

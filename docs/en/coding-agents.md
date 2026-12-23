@@ -3,12 +3,13 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/coding-agents.md](../ja/coding-agents.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This guide describes deploying Copilot, agy, Claude Code, Codex, and Grok CLIs into a target user's directories and running them from the [code-server](code-server.md) terminal.  
-The goal is to use the CLIs through SSH relays even in isolated environments where the target cannot reach the internet directly.  
-See the tables in [Verified scope](#verified-scope) for the verification status across major CLI coding agents.  
-With [BYOK](#byok-models-the-user-provides) (a model the user provides), Copilot CLI and the in-editor Copilot Chat work without a GitHub sign-in.  
-The code-server skill does not automatically install or authenticate CLI coding agents.
+The Copilot, agy, Claude Code, Codex, and Grok CLIs can be used through SSH relays even in isolated environments where the target cannot reach the internet directly.  
+This guide describes deploying the CLIs into a target user's directories and running them from the [code-server](code-server.md) terminal.  
+See the tables in [Verified scope](#verified-scope) for the verification status across major CLI coding agents.
 
+With [BYOK](#byok-models-the-user-provides) (a model the user provides), Copilot CLI and the in-editor Copilot Chat work without a GitHub sign-in.
+
+The code-server skill does not automatically install or authenticate CLI coding agents.  
 An agent workflow scaffold is available in the [backscratcher-coding-agents skill](../../.agents/skills/backscratcher-coding-agents/SKILL.md). It does not include installers for individual CLIs.
 
 ## Connection architecture
@@ -105,20 +106,22 @@ sequenceDiagram
     CLI->>Bridge: Check authorization completion
     Bridge->>Auth: Request token
     Auth-->>Bridge: Token
-    Bridge-->>CLI: Relay TLS traffic to the CLI
+    Bridge-->>CLI: Relay TLS traffic that carries the token
 ```
 
 Figure: Communication example of device code authentication
 
 Device code authentication can use the local browser, but the remote CLI must also reach the authentication server.  
 With browser login returning to `localhost`, the browser's localhost and the target's localhost are different machines.  
-Use a supported device flow or a separate local forward for the callback port.
+Therefore, use a supported device flow or a separate local forward for the callback port.
 
 For Copilot CLI, run `/login`, choose the account (`GitHub.com`), and choose `Sign in with a device code`.  
 Do not use `Sign in with your browser`, which returns to the target's localhost.
 
-On targets without secure storage such as a keychain (containers and minimal Linux), the CLI shows `System vault not available` after authentication and asks whether to store the token in plain text in `~/.copilot/config.json` (mode 600; declining cancels sign-in).  
-In disposable validation environments you can choose `1. Yes, store in plain text (insecure)`, whereas on shared or long-lived targets you should confirm with the user whether plain-text storage is acceptable (GitHub authorization can be revoked separately under Applications in GitHub settings).
+On targets without secure storage such as a keychain (containers and minimal Linux), the CLI shows `System vault not available` after authentication and asks whether to store the token in plain text in `~/.copilot/config.json` (mode 600).  
+Declining cancels the sign-in.  
+In disposable validation environments you can choose `1. Yes, store in plain text (insecure)`, whereas on shared or long-lived targets you should confirm with the user whether plain-text storage is acceptable.  
+GitHub authorization can be revoked separately under Applications in GitHub settings.
 
 The user performs authentication.  
 Keep API keys and tokens out of documentation, tool arguments, conversations, and validation logs.  
@@ -152,7 +155,7 @@ Built-in tools that resolve names on the target before connecting fail on target
 Copilot CLI's built-in Web Fetch also resolves names before connecting, failing with `WebFetchBlockedUrlError: failed to lookup address information: Name or service not known`.  
 Adding destination rules does not fix it.  
 Enable [remote-dns](remote-dns.md) on both ends before starting code-server.  
-The backscratcher-connect skill deploys the adapter and gives the `--remote-dns-library` path.
+The `backscratcher-connect` skill deploys the shared library for name resolution (the adapter) on the target and gives the path for `--remote-dns-library`.
 
 - A denial (HTTP 403, `CONNECT tunnel failed, response 403`) is not a DNS failure. Check the reason with `proxy_status`.
 - Work running in VS Code extension or agent hosts, such as the in-editor Copilot Chat, needs the code-server [patched-copy mode](remote-dns.md#extension-and-agent-hosts-in-code-server).
@@ -169,9 +172,10 @@ Table: Copilot destinations
 | Installing Copilot CLI on the target for a VS Code "New Copilot CLI Session" | `gh.io:443`, `raw.githubusercontent.com:443`, `release-assets.githubusercontent.com:443` | Installation and session start verified with the three allowed. Without them the installation fails with `403` |
 | Copilot CLI auto-update | `release-assets.githubusercontent.com:443` | When not allowed, the CLI shows `Error auto updating: TypeError: fetch failed` at startup and the proxy history records a denial of this destination. CLI use is unaffected |
 
-At startup, the in-editor Copilot Chat fetches the known-model catalog for BYOK (external models using the user's own API keys) from `main.vscode-cdn.net` ([fetching implementation](https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/byok/vscode-node/byokContribution.ts)).  
+At startup, the in-editor Copilot Chat fetches the known-model catalog for [BYOK](#byok-models-the-user-provides) from `main.vscode-cdn.net` ([fetching implementation](https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/byok/vscode-node/byokContribution.ts)).  
 When not allowed, `Failed to update known models list` is logged.  
-To allow fetching the catalog, add `--proxy-allow-host main.vscode-cdn.net:443` (or apply it in a running session via [`proxy_rules_update`](client-proxy.md#proxy_rules_update-bridge)).  
+To allow fetching the catalog, add `--proxy-allow-host main.vscode-cdn.net:443`.  
+In a running session, [`proxy_rules_update`](client-proxy.md#proxy_rules_update-bridge) can apply it too.  
 Telemetry and experimentation hosts (such as `mobile.events.data.microsoft.com` and `default.exp-tas.com`) are not needed.
 
 ## BYOK (models the user provides)
@@ -188,7 +192,8 @@ Use a [remote forward](port-forward.md) for an endpoint on the client or inside 
 
 Write the endpoint in `providers.json` and point the `COPILOT_PROVIDERS_CONFIG` environment variable at it.  
 With `COPILOT_OFFLINE=true`, the CLI does not contact GitHub's servers (telemetry included).  
-An Azure OpenAI example (replace `apiKey` with the real key and restrict the file to the user):
+The following is an Azure OpenAI example.  
+Replace `apiKey` with the real key and restrict the file to the user.
 
 ```json
 {
@@ -219,13 +224,15 @@ Tool use sends several requests a minute, so plan for a capacity of at least 30,
 
 ### In-editor Copilot Chat
 
-From the chat model picker, choose "+", then "Add Models" in the language models view, and pick a provider (Azure, OpenAI, Custom Endpoint, and so on).  
-After a group name and the API key, `User/chatLanguageModels.json` in the user data opens.  
-The key is stored as a secret; the file holds only a reference (`${input:chat.lm.secret...}`).  
-Fill in `id`, `name`, and `url` of `models` (for Azure, the deployment's Chat Completions URL such as `https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=2024-10-21`), save, and reload the page in the browser; the model then appears in the picker.  
+1. From the chat model picker, choose "+", then "Add Models" in the language models view, and pick a provider (Azure, OpenAI, Custom Endpoint, and so on).
+2. Enter a group name and the API key. `User/chatLanguageModels.json` in the user data opens.
+3. Fill in `id`, `name`, and `url` of `models`, and save. For Azure, `url` is the deployment's Chat Completions URL (for example `https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=2024-10-21`).
+4. Reload the page in the browser. The registered model appears in the picker.
+
 For URLs outside `*.openai.azure.com`, Chat sends the key in an `Authorization: Bearer` header.
 
-`apiKey` accepts only a reference to a key kept in secure storage (`${input:chat.lm.secret...}`).  
+The key is stored as a secret in secure storage, and `apiKey` in the file holds only a reference (`${input:chat.lm.secret...}`).  
+`apiKey` accepts only this reference.  
 Enter the key in the UI and do not write it in the file.  
 A value written directly is not used as a key; with the Azure provider, a Microsoft account sign-in (Entra ID authentication) is requested instead.
 
@@ -248,16 +255,14 @@ When the endpoint host name is `localhost`, the in-editor Copilot Chat connects 
 
 ## Clipboard copying fails only inside Copilot CLI
 
-Use this when copying works in an ordinary terminal, but inside Copilot CLI's interactive screen `Copied` appears without updating the clipboard.  
-Verified with Copilot CLI 1.0.83, code-server 4.144.0, and Microsoft Edge.  
-The copied range was verified by copying from Chrome for Testing 148 (WSLg) to the Windows clipboard.
+Use this when copying works in an ordinary terminal, but inside Copilot CLI's interactive screen `Copied` appears without updating the clipboard.
 
 While mouse support is enabled, Copilot receives mouse input, so dragging cannot create a code-server selection.  
 Shift+drag or `Ctrl+Shift+C` does not copy either.
 
 Table: Copilot CLI copy methods
 
-| Method | Steps | Limitations |
+| Method | Steps | Limitations and suitable cases |
 | --- | --- | --- |
 | Copy the visible area from the Command Palette (recommended) | Press `Ctrl+Shift+P`, run `Terminal: Select All`, then `Terminal: Copy Selection`. Paste into an editor outside the browser and trim it | In Copilot CLI, only the area currently shown on screen (including frames and status lines) is copied; conversation outside the screen is not. Scroll with the wheel first to copy that view. Partial selection is impossible. Bind keys to both commands for frequent use |
 | Save with `/share` | Save the conversation to a file, open it in the editor, and copy | Suits partial selection and long output that does not fit on the screen |
@@ -276,22 +281,24 @@ See the [Copilot CLI reference](https://docs.github.com/en/copilot/reference/cop
 
 Validation environment: Copilot CLI 1.0.83 (`copilot-linux-x64.tar.gz` from [github/copilot-cli v1.0.83](https://github.com/github/copilot-cli/releases/tag/v1.0.83), SHA-256 `ffbe1c429664b8a05efed67ecdb467123e40fcaa3c6c14ef9a98ba74da4687b7`), code-server 4.144.0, and an Oracle Linux 10.2 / x86_64 / glibc 2.39 Podman container started with `--network none` (no external route).  
 The connection path is an in-container sshd reached through `ProxyCommand` (`podman exec -i` stdio relay).  
-The operations stage is verified via direct `podman exec -i` connection to a container with the same configuration, in the terminal of code-server started in the [remote-dns](remote-dns.md) patched-copy mode.
+The "Operations" row of the table is verified via direct `podman exec -i` connection to a container with the same configuration, in the terminal of code-server started in the [remote-dns](remote-dns.md) patched-copy mode.  
+The procedure in [Clipboard copying fails only inside Copilot CLI](#clipboard-copying-fails-only-inside-copilot-cli) is verified with Copilot CLI 1.0.83, code-server 4.144.0, and Microsoft Edge.  
+The copied range was verified by copying from Chrome for Testing 148 (WSLg) to the Windows clipboard.
 
 Table: Copilot CLI verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
-| Deployment (transfer, hash verification, dependency checks) | Verified | Podman container environment above |
-| Startup (`--version`, `--help`) | Verified | Same |
-| Terminal (rendering, input, Ctrl-C, resizing) | Verified | Same (inside code-server) |
-| Clipboard (copying via the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli)) | Verified | Same (copying from code-server terminal to outside the browser) |
-| Authentication (device code login via a separate browser) | Verified | Same |
+| Deployment (transfer, hash verification, dependency checks) | Verified | Oracle Linux 10.2 Podman container environment above |
+| Startup (`--version`, `--help`) | Verified | Oracle Linux 10.2 Podman container environment above |
+| Terminal (rendering, input, Ctrl-C, resizing) | Verified | Oracle Linux 10.2 Podman container environment above (inside code-server) |
+| Clipboard (copying via the [Command Palette method](#clipboard-copying-fails-only-inside-copilot-cli)) | Verified | Oracle Linux 10.2 Podman container environment above (copying from code-server terminal to outside the browser) |
+| Authentication (device code login via a separate browser) | Verified | Oracle Linux 10.2 Podman container environment above |
 | Authentication (retaining authentication after credential expiry) | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`). About 24 hours after signing in to Copilot CLI 1.0.123 with a device code, `copilot -p "hello"` answered through the client HTTP proxy of backscratcher v20261208.1.0 alone, without asking to sign in again |
-| Inference (responses arriving only through the bridge with direct target egress blocked) | Verified | Same |
-| Built-in Web Fetch (target without DNS together with [remote-dns](remote-dns.md)) | Verified | Same |
-| Operations (file creation/editing after approval, read-only commands) | Verified | Same (direct `podman exec -i` connection, code-server terminal in remote-dns patched-copy mode) |
-| Shutdown (MCP disconnect terminates and removes target `backscratcher`, code-server tree, terminal shells, Copilot CLI, listening ports, and DNS/proxy temp dirs; installed files, credentials, and work files remain) | Verified | Same |
+| Inference (responses arriving only through the bridge with direct target egress blocked) | Verified | Oracle Linux 10.2 Podman container environment above |
+| Built-in Web Fetch (target without DNS together with [remote-dns](remote-dns.md)) | Verified | Oracle Linux 10.2 Podman container environment above |
+| Operations (file creation/editing after approval, read-only commands) | Verified | Oracle Linux 10.2 Podman container environment above (direct `podman exec -i` connection, code-server terminal in remote-dns patched-copy mode) |
+| Shutdown (MCP disconnect terminates and removes target `backscratcher`, code-server tree, terminal shells, Copilot CLI, listening ports, and DNS/proxy temp dirs; installed files, credentials, and work files remain) | Verified | Oracle Linux 10.2 Podman container environment above |
 | SSH connections over ordinary TCP | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`), connected with `ssh`. Copilot CLI 1.0.123 in the code-server terminal signed in with a device code and answered through the client HTTP proxy alone |
 | Multiple connections (startup, authentication state, disconnect effects across connections) | Verified | A second connection to the same container (through the sshd of the VS Code skill) used the signed-in state, and answers still came after the first connection ended with `session stop` |
 

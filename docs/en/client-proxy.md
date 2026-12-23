@@ -7,6 +7,8 @@ When a target machine cannot reach external networks directly, HTTP proxy-aware 
 
 Because this feature does not use `sshd` forwarding, `sshd` settings such as `no-port-forwarding` and `AllowTcpForwarding no` do not block it. It is available only when the target is started with `--permit-proxy`.
 
+In this document, the *internet proxy* (or upstream proxy) is the proxy that `bridge` uses to reach the internet, and the *target relay proxy* is the proxy that listens on `127.0.0.1` of the target and relays to `bridge` ([Three proxies](ssh-proxy.md#three-proxies)). `the upstream proxy` in a `reason` means the internet proxy.
+
 ## Startup
 
 Enable the feature explicitly on both ends and specify destination allow rules on `bridge`:
@@ -17,10 +19,10 @@ backscratcher bridge --proxy --proxy-allow-host 'packages.example.com:443' -- \
 ```
 
 - Pass `--proxy` and one or more `--proxy-allow-host` flags (repeatable) on `bridge`, and `--permit-proxy` on the target.
-- Enabling only one side, running mismatched versions on the two ends, or passing an invalid allow rule causes startup to fail.
+- Enabling only one side, running different channel protocol versions on the two ends, or passing an invalid allow rule causes startup to fail. When only the `backscratcher` versions differ, a warning is printed and startup continues.
 - `--no-transfer` can be used alongside `--proxy`.
 - Repeatable `--proxy-deny-host HOST[:PORT]` supplies explicit deny rules.
-- `--proxy-deny-private` (no value, requires `--proxy`, off by default) pins loopback, link-local, private, and unspecified addresses into the deny rules. `proxy_rules_update` cannot remove the pin.
+- `--proxy-deny-private` (no value, requires `--proxy`, off by default) pins loopback, link-local, private, and unspecified addresses (`0.0.0.0/8`, `::/128`) into the deny rules. `proxy_rules_update` cannot remove the pin.
 - `--proxy-deny-unresolved` (no value, requires `--proxy`, off by default) refuses an upstream-proxied destination whose name cannot be resolved locally when a deny range is set. `proxy_rules_update` cannot remove it. See [Destination allow and deny rules](#destination-allow-and-deny-rules).
 - `--proxy-idle-timeout DURATION` (for example `30m`, requires `--proxy`) sets the idle timeout for `CONNECT` tunnels and plain HTTP bodies. Default is `5m`; `0` disables it. Positive values below 1 second and negative values are startup errors. See [Limits and shutdown](#limits-and-shutdown).
 - Add `--proxy-allow-rule-updates` to permit session-local rule changes over MCP. Without it, the update tool is not exposed.
@@ -52,11 +54,19 @@ Both standard HTTP proxy requests and `CONNECT` tunnels are supported. TLS traff
 
 Like `--allow-host` on the target, `--proxy-allow-host` and `--proxy-deny-host` accept a host name glob or a CIDR range with an optional port (for example, `packages.example.com:443`, `*.example.com:443`, or `10.0.0.0/8:443`), with several rules separated by commas.
 
-- **Normalization**: Deny takes precedence when both lists match. Rules and hosts are compared regardless of letter case, a trailing dot (`example.com.`), and the spelling of an IP address (IPv6 shorthand, the IPv4-mapped form `::ffff:127.0.0.1`, and so on). Because destinations are TCP, `unix:` rules are refused with the reason.
-- **Host name and CIDR checks**: A host name rule checks the requested host name. An allow CIDR rule permits a destination given as an IP address and a host name whose every address, resolved on the `bridge` machine, lies in the range. A deny CIDR rule denies a name when any resolved IP address lies in the range. Several allow rules that only together cover the addresses do not permit them; one rule must cover all of them. The decision for one request (deny, allow, and the check for a name that cannot be resolved locally) resolves the destination name once and judges the same set of addresses. The result is not kept across connections: later requests and the re-check at connection time resolve again.
+- **Precedence**: A destination that matches both an allow rule and a deny rule is denied.
+- **Normalization**: Rules and hosts are compared regardless of letter case, a trailing dot (`example.com.`), and the spelling of an IP address (IPv6 shorthand, the IPv4-mapped form `::ffff:127.0.0.1`, and so on).
+- **`unix:` rules**: Because destinations are TCP, they are refused with the reason.
+- **Host name rules**: Check the requested host name.
+- **Allow CIDR rules**: Permit a destination when every IP address of the destination lies in the range of one rule. Several rules that only together cover all the addresses do not permit it. For a host name, the addresses resolved on the `bridge` machine are judged.
+- **Deny CIDR rules**: Deny a destination when any of its IP addresses lies in the range. For a host name, the addresses resolved on the `bridge` machine are judged, as for the allow CIDR rules.
+- **Number of name resolutions**: The decision for one request (deny, allow, and the check for a name that cannot be resolved locally) resolves the destination name once and judges the same set of addresses. The result is not kept across connections: later requests and the re-check at connection time resolve again.
 - **Direct connections and upstream proxies**: The address actually connected to is checked only when `bridge` connects directly. Through an upstream proxy (`HTTP_PROXY`, `HTTPS_PROXY`; a destination matching `NO_PROXY` is connected to directly), the destination name is checked against local resolution, and the address the upstream proxy resolves and connects to is not checked.
-- **`--proxy-deny-private`**: Left unset, loopback, link-local, private, and unspecified addresses and static addresses on a closed network stay reachable. When set, it pins the ten CIDRs in [Network destinations](reference.md#network-destinations---allow-host) into the deny rules, lists them in `deny_hosts`, and refuses even a permitted host name if any resolved address or the address actually connected to lies in those ranges. `proxy_status` includes `deny_private` as `true`, and omits the field when the option is off.
-- **`--proxy-deny-unresolved`**: Applies when a deny range is set (a CIDR deny rule, or `--proxy-deny-private`) and an upstream-proxied destination name cannot be resolved locally (lookup failure or empty address list). When set, it returns the same HTTP `403` as other denied destinations (body `Forbidden`; `CONNECT` is refused too), with `proxy_status` `reason` set to `cannot resolve <host> locally to check it against the denied ranges (--proxy-deny-unresolved); the upstream proxy would resolve it`. When omitted, the request is sent on and the target audit log records `proxy_connect` with `result` `allowed` and `reason` `unresolved: denied ranges not checked`. It does nothing for literal IP addresses, name-only deny rules with no CIDR, or configurations with no deny range.
+- **`--proxy-deny-private`**: Left unset, loopback, link-local, private, and unspecified addresses (`0.0.0.0/8`, `::/128`) and static addresses on a closed network stay reachable. When set, it pins the ten CIDRs in [Network destinations](reference.md#network-destinations---allow-host) into the deny rules, lists them in `deny_hosts`, and refuses even a permitted host name if any resolved address or the address actually connected to lies in those ranges. `proxy_status` includes `deny_private` as `true`, and omits the field when the option is off.
+- **`--proxy-deny-unresolved`**: Refuses a request that goes through the upstream proxy when a deny range is set (a CIDR deny rule, or `--proxy-deny-private`) and the destination name cannot be resolved locally. This covers a lookup failure and an empty address list.
+    - **When set**: It returns the same HTTP `403` as other denied destinations (body `Forbidden`). `CONNECT` is refused too. `proxy_status` records `cannot resolve <host> locally to check it against the denied ranges (--proxy-deny-unresolved); the upstream proxy would resolve it` as `reason`.
+    - **When omitted**: The request is sent on. The target audit log records `proxy_connect` with `result` `allowed` and `reason` `unresolved: denied ranges not checked`.
+    - **Not covered**: It does nothing for literal IP addresses, name-only deny rules with no CIDR, or configurations with no deny range.
 
 ### Environment variables and scope
 
@@ -101,7 +111,7 @@ The target relay proxy binds only to an ephemeral port on IPv4 loopback (`127.0.
 
 - Other processes running under the same OS user can read the authenticated proxy URL from the file path reported in `proxy_url_file` of `sys_get_info`. Do not paste the contents of that file into conversations or general logs.
 - The URL file is created with user-only permissions and removed on normal exit or disconnection (startup fails if user-only permissions cannot be set). Even if a file remains after a forced termination, its token is invalid in subsequent sessions.
-- Session tokens are masked automatically in tool results, audit logs, and progress notifications.
+- Session tokens are masked in tool results, audit logs, and progress notifications, whether or not `--redact` is given.
 
 ### proxy_status (bridge)
 
@@ -112,21 +122,53 @@ Use the read-only `proxy_status` tool on `bridge` to inspect the proxy state and
 ```
 
 - **Inputs**: `after_seq` (non-negative integer, default `0`) and `max_events` (1–100, default `20`).
-- **Outputs**: `enabled`, `state`, `idle_timeout_ms` (idle timeout in milliseconds; `0` when disabled), `allow_hosts`, `deny_hosts`, `deny_private` (`true` when `--proxy-deny-private` is set; omitted when off), `deny_unresolved` (`true` when `--proxy-deny-unresolved` is set; omitted when off), `rules_revision`, `connections`, `active_connections`, `events`, `next_seq`, and `truncated`.
+- **Outputs**: The fields in the following table.
+
+Table: proxy_status output
+
+| Field | Meaning | Omitted when |
+| --- | --- | --- |
+| `enabled` | Whether the proxy is enabled (always `true`) | Never |
+| `state` | State of the session (`ready` or `disconnected`) | Never |
+| `idle_timeout_ms` | Idle timeout in milliseconds; `0` when disabled | Never |
+| `allow_hosts` | Destination allow rules | Never |
+| `deny_hosts` | Destination deny rules, including the ranges pinned by `--proxy-deny-private` | Never |
+| `deny_private` | `true` when `--proxy-deny-private` is set | Off |
+| `deny_unresolved` | `true` when `--proxy-deny-unresolved` is set | Off |
+| `rules_revision` | Revision number of the rules | Never |
+| `connections` | Open established connections | Never |
+| `active_connections` | Number of open streams of the session (other features such as port forwarding included) | Never |
+| `events` | History of connection events | Never |
+| `next_seq` | Value to pass as `after_seq` to fetch what follows | Never |
+| `truncated` | Whether there are dropped or unreturned events | Never |
 
 `connections` is the array of open established connections (HTTP request streams and `CONNECT`) in ascending `connection_id` order. It never exceeds the non-DNS concurrent connection limit (56), so it is never truncated. Each entry contains:
 
 - `connection_id` (matching `connection_id` in events), destination `host` and `port`, `opened` (RFC 3339), `age_ms` (milliseconds since establishment), and `idle_ms` (milliseconds since data last flowed in either direction).
 - `bytes_to_destination` and `bytes_from_destination`. For an HTTP request stream, these are the request bytes read from the stream and response bytes written to the stream by `bridge` (headers included), totaled over every request on the stream.
 
-`events` retains up to the latest 100 entries in ascending `seq` order, each containing `seq`, `time`, `connection_id`, `side`, `host`, `port`, `result` (`allowed` / `denied` / `failed` / `closed`), `reason`, and `count` (for aggregated consecutive authentication failures). Pass `next_seq` as `after_seq` on subsequent calls to fetch new events; `truncated` indicates dropped or unreturned events.
+`events` retains up to the latest 100 entries in ascending `seq` order, each containing `seq`, `time`, `connection_id`, `side`, `host`, `port`, `result` (`allowed` / `denied` / `failed` / `closed`), `reason`, and `count` (normally `1`; the number of failures in an event that merges consecutive authentication failures). Pass `next_seq` as `after_seq` on subsequent calls to fetch new events; `truncated` indicates dropped or unreturned events.
 
 - Each connection attempt (HTTP request stream or `CONNECT`) produces one established (`allowed`) or failed (`denied` / `failed`) event. For an HTTP request stream, `allowed` is determined when the response to the first request arrives.
 - When an established connection ends, one `closed` event is recorded with the same `connection_id`, `host`, and `port`, plus `reason`, `duration_ms` (milliseconds), `bytes_to_destination`, and `bytes_from_destination`. Passing the established event's `seq` as `after_seq` reads only subsequent events (including `closed`). Failed and denied connections have no `closed` event.
 - If a later request on an HTTP request stream is denied by destination rules, one `denied` event is recorded with a new `connection_id`, and the stream is closed ([Plain HTTP connection reuse](#plain-http-connection-reuse)).
 - `connection_id` is assigned at attempt start from a counter shared with port forwarding, including for limit refusals and authentication failures. `side` identifies where a denial or failure was decided (`bridge` or `target`) and is omitted for `allowed` and `closed`.
 
-`reason` is a fixed string, except that refusals by `--proxy-deny-unresolved` record `cannot resolve <host> locally to check it against the denied ranges (--proxy-deny-unresolved); the upstream proxy would resolve it` (when allowed through, the established `reason` on `bridge` stays `connection established`). Other attempt events use `connection established`, `destination not allowed`, `connection limit reached`, `authentication` (`count` holds consecutive failures), `connection refused`, `host unreachable`, `name not resolved`, `connection timeout`, or `connection failed`. `closed` events use one of the following:
+The `reason` of a connection attempt event (`allowed`, `denied`, `failed`) is one of the following fixed strings.
+
+Table: Connection attempt event reasons
+
+| `reason` | Meaning |
+| --- | --- |
+| `connection established` | The connection was established (`allowed`) |
+| `destination not allowed` | The destination matches no allow rule, or matches a deny rule (`denied`) |
+| `connection limit reached` | The concurrent connection limit was reached (`denied`) |
+| `authentication` | Authentication to the target relay proxy failed (`failed`). `count` holds consecutive failures |
+| `connection refused`, `host unreachable`, `name not resolved`, `connection timeout`, `connection failed` | The connection to the destination failed (`failed`) |
+
+Only the `reason` of an attempt refused by `--proxy-deny-unresolved` (`denied`) contains the destination name: `cannot resolve <host> locally to check it against the denied ranges (--proxy-deny-unresolved); the upstream proxy would resolve it`. When the same destination is allowed through, the established `reason` on `bridge` stays `connection established`.
+
+The `reason` of a `closed` event is one of the following.
 
 Table: closed event reasons
 
@@ -166,7 +208,11 @@ Starting `bridge` with `--proxy --proxy-allow-rule-updates` exposes `proxy_rules
 
 The target's audit log records the following entries:
 
-- `proxy_connect`: Recorded for each HTTP request or `CONNECT` tunnel with the request kind (`http` / `connect`), destination host and port, result (`allowed` / `denied` / `failed`), and reason. HTTP requests also carry `stream_reused` (`true` for a reused held stream) and inherit the reason of the request that opened the stream. URL paths and queries, headers, bodies, and credentials are omitted. Because the result reflects opening the relay stream to `bridge`, an HTTP request whose connection from `bridge` later fails (HTTP `502`) is still logged as `allowed`. When an upstream-proxied name could not be resolved locally and passed without checking deny ranges, `reason` is `unresolved: denied ranges not checked` (`result` is `allowed`); when `--proxy-deny-unresolved` refuses it, `reason` is `destination not allowed`.
+- `proxy_connect`: Recorded for each HTTP request or `CONNECT` tunnel.
+    - **Recorded**: The request kind (`http` / `connect`), destination host and port, result (`allowed` / `denied` / `failed`), and reason. HTTP requests also carry `stream_reused` (`true` for a reused held stream) and inherit the reason of the request that opened the stream.
+    - **Not recorded**: URL paths and queries, headers, bodies, and credentials.
+    - **`allowed` for an HTTP request**: `allowed` means that the relay stream to `bridge` was opened, not that the connection to the destination succeeded. A request whose connection from `bridge` later fails (HTTP `502`) is still logged as `allowed`.
+    - **Destination name that cannot be resolved locally**: When an upstream-proxied name could not be resolved locally and passed without checking deny ranges, `reason` is `unresolved: denied ranges not checked` (`result` is `allowed`). When `--proxy-deny-unresolved` refuses it, `reason` is `destination not allowed`.
 - `proxy_auth_failed`: Counts proxy authentication failures (HTTP `407`). The first failure is logged immediately with count 1; subsequent failures are aggregated and logged once per minute, with any remainder flushed when the session ends. Destination hosts of unauthenticated requests are not logged.
 
 ## Plain HTTP connection reuse
@@ -178,7 +224,7 @@ User's app -- (1 connection) -- target proxy -- (stream) -- bridge -- (destinati
 ```
 
 - **Target**: For each connection from a user's app, the target holds at most one stream, to the destination (host and port) of the last request. Subsequent requests to the same destination reuse that stream; a different destination closes the held stream and opens a new one. There is at most one plain HTTP stream per user connection, and different connections never share streams.
-- **`bridge`**: Within one stream, the connection to the destination (or upstream proxy) is kept alive and reused. It closes when the stream closes. The address is checked on every new connection.
+- **`bridge`**: Within one stream, the connection to the destination (or upstream proxy) is kept alive and reused. It closes when the stream closes. The address actually connected to is checked on every new direct connection to the destination.
 - **Destination check**: `bridge` checks the destination allow and deny rules and `--proxy-deny-unresolved` again before sending every later request on a stream. A refused request gets `403` with `Connection: close`, and the stream is closed.
 - **End of the hold**: The held stream closes on client disconnect, a request or response with `Connection: close`, waiting longer than 90 seconds for the next request (or `--proxy-idle-timeout` when shorter), rule changes via `proxy_rules_update` (only streams waiting between requests), a communication error, or session end.
 - **Request right after a close**: When `bridge` has just closed the held stream, a request without a body is resent once on a new stream. A request with a body is not resent and gets `502`.

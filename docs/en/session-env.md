@@ -36,7 +36,7 @@ The baseline is captured after shell startup and immediately before the setup co
 
 First check `session_env` in `sys_get_info`. If it is already initialized, inspect the shell and variable names instead of proposing the same setup again. Ask the user which setup script to run before calling `env_init`; do not guess its path.
 
-Pass `command`, which runs in the selected shell, and optionally `shell`, `cwd`, `timeout_sec`, and `output_charset` to `env_init`. For a typical MSVC installation, call the batch file through `cmd`:
+Pass `command`, which does the setup, to `env_init`. Optionally pass the `shell` that runs it (default: the default shell), `cwd`, `timeout_sec`, and `output_charset`. For a typical MSVC installation, call the batch file through `cmd`:
 
 ```json
 {"shell":"cmd","command":"call \"C:\\BuildTools\\VC\\Auxiliary\\Build\\vcvars64.bat\"","cwd":"C:\\src","timeout_sec":120}
@@ -58,11 +58,11 @@ To set up MSVC from PowerShell, check for a PowerShell initialization method suc
 
 On success, the result has `applied: true` and the names of added, changed, and removed variables (`added`, `changed`, and `removed`). Values are not included in the response or `sys_get_info`. To inspect a value, read it individually with `exec_run`.
 
-Later `exec_run` and `job_start` calls use the session environment. The working directory, shell functions, aliases, and shell options do not carry over; pass `cwd` to each call as needed. The environment is shared by the whole connection.
+Later `exec_run` and `job_start` calls use the session environment. Pass `cwd` to each call as needed. For what does not carry over and for how the environment is shared, see [Limitations](#limitations).
 
 ### CLI
 
-Keep a connection open with `backscratcher session start`, then call `env_init` through `backscratcher call` using that same session. To avoid PowerShell quoting rules breaking JSON, use `--json -` with standard input.
+Keep a connection open with `backscratcher session start`, then call `env_init` through `backscratcher call` using that same session. PowerShell quoting rules can drop the double quotes of JSON passed as an argument. To avoid this, use `--json -` with standard input.
 
 ```powershell
 @'
@@ -93,7 +93,7 @@ Table: Startup initialization options
 backscratcher --mcp --init-shell cmd --init-command "call C:\tools\setup-msvc.cmd" --init-timeout 2m
 ```
 
-Pass values that contain spaces or quotes with `--args-b64`, made by `backscratcher args encode`. The value of `--args-b64` consists of letters, digits, `-`, and `_` only, so it arrives as the same value through every shell on the way to the target's `backscratcher` (each `ssh -T` hop and the target's login shell), regardless of shell type (for the rules, see [Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64)).
+Pass values that contain spaces or quotes with `--args-b64`, made by `backscratcher args encode`. For how it works and the rules, see [Passing options in Base64 (--args-b64)](reference.md#passing-options-in-base64---args-b64).
 
 On the local machine, run `backscratcher args encode` with the options after `--`. Quote the values by the rules of the local shell.
 
@@ -104,7 +104,7 @@ WyItLWluaXQtc2hlbGwiLCJjbWQiLCItLWluaXQtY29tbWFuZCIsImNhbGwgXCJDOlxcdG9vbHNcXHNl
 
 Use the printed line as the value of `--args-b64` on the target's command line. Options that need no quoting (such as `--init-timeout 2m`) can be written as they are next to `--args-b64`. In the JSON configuration of an MCP client, give them as elements of `args`.
 
-```{.json caption=".vscode/mcp.json"}
+```json
 {
   "servers": {
     "backscratcher": {
@@ -115,6 +115,8 @@ Use the printed line as the value of `--args-b64` on the target's command line. 
   }
 }
 ```
+
+CodeBlock: `.vscode/mcp.json`
 
 `backscratcher args decode` prints each option of a value as a JSON string, one per line, so you can check that the value is what you intended.
 
@@ -128,7 +130,7 @@ The initialization starts in the background after the client connects and its fi
 - On success, the result is stored in the same single session environment as `env_init`. A later `env_init` replaces it and `env_clear` removes it.
 - On failure (non-zero exit, timeout, or capture failure), the connection stays open. `exec_run` and `job_start` run no command and return an error with the reason, including a summary of standard error with `--redact` applied. A successful `env_init`, or `env_clear`, recovers (a failing `env_init` changes nothing).
 - If the connection closes before initialization finishes, its process tree is stopped and its temporary directory removed.
-- Initialization runs once per start. It is not retried automatically.
+- Initialization is not retried automatically.
 
 `session_env` in `sys_get_info` shows the state:
 
@@ -139,6 +141,9 @@ Table: Fields of session_env in sys_get_info
 | `state` | `initializing` (startup initialization running), `failed` (startup initialization failed and has not been recovered), `ready` (otherwise) |
 | `source` | Where the current state comes from: `startup` or `env_init`. Omitted before any initialization and after `env_clear` |
 | `initialized` | `true` when the session environment is not empty |
+| `shell` | Shell used for the setup. Returned only when `initialized` is `true` |
+| `initialized_at` | Initialization time (RFC 3339). Returned only when `initialized` is `true` |
+| `added`, `changed`, `removed` | Names of the added, changed, and removed environment variables. Returned only when `initialized` is `true` |
 
 ## Behavior
 
@@ -146,7 +151,7 @@ Table: Fields of session_env in sys_get_info
 - If setup exits non-zero, times out, is cancelled, or its environment cannot be captured, the previous session environment is unchanged, and the result includes the exit code, standard output, standard error, and reason.
 - A setup command that reports an error but exits with code 0 is treated as successful.
 - `env_clear` discards the stored diff. Processes already running keep the environment they started with.
-- When `env_init` is exposed, or startup initialization is configured, `sys_get_info` returns `session_env` with the state (`state`, `source`), initialization status, shell, initialization time (RFC 3339), and added, changed, and removed variable names.
+- When `env_init` is exposed, or startup initialization is configured, `sys_get_info` returns `session_env`. For its fields, see the table in [Startup initialization](#startup-initialization).
 
 Child process environments are composed in this order:
 
@@ -172,7 +177,7 @@ Startup initialization is administrator configuration given at startup: tool-cal
 
 While `--allow-command` is set, `env_init` returns an error and leaves the session environment unchanged if its setup command adds, changes, or removes a variable that affects how executables are found and loaded, such as `PATH`, `PATHEXT`, `LD_PRELOAD`, or `LD_LIBRARY_PATH` (the list is in [Allowed commands and environment variables](operations.md#allowed-commands-and-environment-variables)). A call to `exec_run` or `job_start` that sets the same variables in `env` is rejected too.
 
-Startup initialization (`--init-command`) is trusted as administrator configuration, and its `PATH` changes are used as the baseline `PATH`. A program started with `argv` is rejected unless it is the same file as the executable that the baseline `PATH` resolves the same name to. `--allow-command` is not an OS permission boundary; if a shell is allowed, `PATH` can be changed inside the shell.
+Startup initialization (`--init-command`) is trusted as administrator configuration, and its `PATH` changes are used as the baseline `PATH`. While `--allow-command` is set, a program started with `argv` can only be the executable that the baseline `PATH` resolves its name to. Any other file is rejected. `--allow-command` is not an OS permission boundary; if a shell is allowed, `PATH` can be changed inside the shell.
 
 The audit log records `session_env_init` and `session_env_clear`. Initialization records include the origin (`source`: `startup` or `env_init`), shell, result, and variable names or failure reason. Environment variable values and the startup initialization command are not recorded. However, the `env_init` command is recorded as an ordinary `tool_call` argument, so do not put secrets in its command text.
 
@@ -201,7 +206,6 @@ Table: Verified scope of the session environment
 
 - Only environment variables carry over. The working directory, functions, aliases, shell options, and unexported shell variables do not.
 - The session environment is shared by the connection and is not isolated per caller.
-- It does not apply to `exec_sudo` or admin tools.
 - If `backscratcher` is forcibly terminated, its temporary directory may remain. The directory is created with owner-only access.
 - `--init-command` is a startup argument of `backscratcher`, so other users of the same target may see it in the process list (`ps`, Task Manager, and so on). Do not put secrets (passwords, tokens) directly in `--init-command`; reference them from inside the script or from a file only the owner can read.
 - When the default read-only mode (no `--allow-write`) or `--tools` hides `env_init` and `env_clear`, a failed startup initialization cannot be recovered during the connection: `exec_run` and `job_start` keep returning errors. Fix the setup or the options and restart `backscratcher --mcp`. In such configurations, check after connecting that `session_env.state` is not `failed`.
