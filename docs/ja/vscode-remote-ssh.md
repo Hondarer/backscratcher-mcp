@@ -308,10 +308,11 @@ agent host の supervisor (`code-<COMMIT> ... agent host`) は、このあとも
 
 - **セッションの終了時**: セッションを終える前に `cleanup.sh` を実行します。`start.sh` も、起動時に前のセッションの VS Code Server を止めます。
 - **`cleanup.sh` の対象**:
-    - コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから `bash --init-file` の形で起動したターミナルのシェルのうち、スキルの印があるもの ([普段の接続との見分け](#普段の接続との見分け))。TERM を送り、残ったものに KILL を送ります。ほかの形で起動したシェル (zsh など) は検出しません。
+    - コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェル (zsh など、bash 以外も含む) のうち、スキルの印があるもの ([普段の接続との見分け](#普段の接続との見分け))。TERM を送り、残ったものに KILL を送ります。
     - 一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の、接続先のユーザーが所有する `code-*` と `vscode-*`。`$HOME/.vscode-server` のプロセスが、印の有無にかかわらず 1 つも残っていないときだけ削除します。
 - **`cleanup.sh` の対象外**:
     - 印のないプロセス (普段の Remote - SSH の接続のサーバー)。残る場合は、その数を表示します。
+    - ターミナルで起動した `tmux` と `screen` と、その中のシェル。
     - 同じユーザーの別の VS Code (別の HOME の Remote - WSL など) のプロセス。
     - Copilot Chat の拡張機能が Copilot CLI との連携用に作る `/tmp/mcp-<ランダム>/mcp.sock`。名前で、MCP を使うほかのソフトウェアと区別できないため、削除しません。接続を繰り返すと増えるので、必要に応じて利用者が削除してください。
 - **削除**:
@@ -325,7 +326,7 @@ agent host の supervisor (`code-<COMMIT> ... agent host`) は、このあとも
 同じ利用者が、このスキルを使わずに、普段の Remote - SSH で同じ接続先へ接続することがあります。  
 そのサーバーも同じ `~/.vscode-server` を使うため、スキルのスクリプトは、次の方法で自分のものと見分けます。
 
-- **プロセス**: スキルの sshd は、`SetEnv` でセッションに `BACKSCRATCHER_VSCODE_SKILL=1` を渡します。この変数は、そのセッションから起動した VS Code Server、agent host、ターミナルのシェルに引き継がれ、接続が切れた後も残ります。スクリプトは、`/proc/<PID>/environ` にこの印があるプロセスをスキルのものとして扱います。VS Code Server は接続が切れた後も残るように親プロセスから切り離されるため、親プロセスでは見分けられません。
+- **プロセス**: スキルの sshd は、`SetEnv` でセッションに `BACKSCRATCHER_VSCODE_SKILL=1` を渡します。この変数は、そのセッションから起動した VS Code Server、agent host、ターミナルのシェルに引き継がれ、接続が切れた後も残ります。スクリプトは、`/proc/<PID>/environ` にこの印があるプロセスをスキルのものとして扱います。VS Code Server は接続が切れた後も残るように親プロセスから切り離されるため、親プロセスでは見分けられません。`bash --init-file` 以外の形で起動したターミナルのシェルは、この印に加えて、VS Code がターミナルに設定する `TERM_PROGRAM=vscode` があり、制御端末を持つセッションの先頭であるプロセスとして検出します。
 - **版**: `place.sh` が書いたラッパー `~/.vscode-server/code-<COMMIT>` がある版を、スキルが配置した版として扱います。
 
 各スクリプトは、印のないプロセスとラッパーのない版に、次のように対応します。
@@ -386,6 +387,8 @@ Table: 検証済みの範囲
 | sftp と SFTP 方式の scp | 検証済 | `subsystem request failed` で拒否された |
 | 従来方式の scp (`scp -O`) | 検証済 | 制限の挙動 (シェルを経由するため拒否できず、送信と受信の両方が成功すること) を確認 |
 | 普段の接続との見分け (ssh からの起動とスクリプトの動作) | 検証済 | Oracle Linux 8.10 のコンテナー (OpenSSH 8.0p1、VS Code 1.149.0 の配布物) で、スキルの sshd とシステムの sshd (普段の接続の代わり) の両方から ssh で CLI (`code-<COMMIT> command-shell`)、VS Code Server、シェルを起動して確認。印はスキルの sshd から起動したものにだけ付き、切断後も残る。`start.sh` は何も止めずに終了し、`cleanup.sh` は印のあるものだけを止め、`place.sh --prune` と `cleanup.sh --purge` は普段の接続の版とデータを残す。自動試験 (CI の Oracle Linux 8、9、10 のコンテナー) でも確認 |
+| bash 以外のターミナルのシェルの検出 (`cleanup.sh` と `status.sh`) | 検証済 | 自動試験 (CI の Oracle Linux 8、9、10 のコンテナー)。疑似端末で起動した zsh という名前の偽のシェルで、ターミナルのシェルだけを止め、スキルの sshd のログイン シェル、`tmux` の中のシェル、印のないターミナルを残すことを確認 |
+| VS Code から開いた zsh などのターミナルの検出 | 未検証 | なし |
 | 普段の接続との見分け (VS Code からの接続とターミナルのシェルへの引き継ぎ) | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。統合ターミナルの `echo $BACKSCRATCHER_VSCODE_SKILL` が `1`。VS Code Server、agent host、拡張ホスト、ptyHost、`copilot-runtime`、CLI (`command-shell`)、ターミナルの bash の `/proc/<PID>/environ` に印があった |
 | `status.sh` の agent host の supervisor の検査 (supervisor がない状態) | 検証済 | Windows 11 の VS Code 1.149.0 (x64) から Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続。Copilot Chat のエージェントのセッションと Copilot CLI のセッションのどちらでも、supervisor (`code-<COMMIT> ... agent host`) は起動しなかった (エージェントは agent host の下の `copilot-runtime`、Copilot CLI は ptyHost の下の `copilot` で動いた)。`status.sh` は警告なしで終了コード 0 |
 | `status.sh` の agent host の supervisor の検査 (supervisor がある状態) | 検証済 | Windows 11 の VS Code 1.150.0 (x64) の Agents ウィンドウから Oracle Linux 9.8 のコンテナー (Podman、OpenSSH 9.9p1) へ接続し、接続先に supervisor (`code-<COMMIT> ... agent host`) が起動した。supervisor とその下のプロセスに `BACKSCRATCHER_VSCODE_SKILL=1` があり、`status.sh` は supervisor の行 (`agent host supervisor: code-<COMMIT> (pid ...) runs: <COMMIT>`) を出し、警告なし、終了コード 0 |

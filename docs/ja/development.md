@@ -1045,7 +1045,7 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 `.agents/skills/backscratcher-vscode-remote-ssh/` のスクリプトは、接続元用 (`scripts/client/`、sh と PowerShell) と接続先用 (`scripts/linux/`、POSIX sh) に分かれます。コメントと出力は英語とし、ファイル内容は ASCII 文字のみで構成します。
 
 - 停止と削除の対象を、次の範囲より広げないでください。同じユーザーのほかの VS Code (普段の Remote - SSH、Remote - WSL など) を巻き込まないためです。
-    - 止めるプロセス: コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `BACKSCRATCHER_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。
+    - 止めるプロセス: コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `BACKSCRATCHER_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。ターミナルのシェルは、`bash --init-file` の形のほか、`TERM_PROGRAM=vscode` と制御端末を持つセッションの先頭であることで見分け、`tmux` と `screen` の中のもの (`TMUX` か `STY` があるもの) を除きます (`skill_terminals`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。
     - 削除する版: `place.sh` のラッパー `code-<commit>` があるものに限ります。
     - 一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*`: `$HOME/.vscode-server` のプロセスが 1 つも残っていないときだけ削除します。
 - 版の固定は、`place.sh` が書くラッパー `~/.vscode-server/code-<commit>` の環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。VS Code の更新で効かなくなった場合は、`status.sh` が警告します。

@@ -33,7 +33,7 @@ BSVR_PLACE_MIB=${BSVR_PLACE_MIB:-768}
 BSVR_TMP_DIR=${TMPDIR:-/tmp}
 
 # Programs under this user's ~/.vscode-server and the terminal shells they start as
-# "bash --init-file ~/.vscode-server/..."; other terminal shells (such as zsh) do not match. Matching the
+# "bash --init-file ~/.vscode-server/..."; skill_terminals finds the other terminal shells. Matching the
 # start of the command line keeps a caller whose arguments merely mention the path out of the
 # match, and naming $HOME keeps other VS Code installations of the same user (such as a
 # Remote - WSL server with a different HOME) out of it.
@@ -49,7 +49,7 @@ check_commit() {
 }
 
 vscode_running() {
-  proc_pids "$BSVR_PROC_PATTERN" >/dev/null
+  proc_pids "$BSVR_PROC_PATTERN" >/dev/null || [ -n "$(skill_terminals)" ]
 }
 
 # The inner sshd of this skill passes BACKSCRATCHER_VSCODE_SKILL=1 to its sessions (start.sh, SetEnv).
@@ -64,13 +64,36 @@ marked() {
   tr '\000' '\n' <"/proc/$1/environ" 2>/dev/null | grep -qx "$BSVR_MARK"
 }
 
-# skill_pids and other_pids print the PIDs of this user's VS Code processes (BSVR_PROC_PATTERN) that
-# this skill started, and of the others. A process that ended meanwhile is in neither list.
-skill_pids() {
-  for p in $(proc_pids "$BSVR_PROC_PATTERN"); do
-    [ -r "/proc/$p/environ" ] || continue
-    if marked "$p"; then echo "$p"; fi
+# skill_terminals prints the PIDs of the terminal shells of this skill's VS Code Server, whatever the
+# shell is: a process with the mark and TERM_PROGRAM=vscode, which VS Code sets in its terminals, that
+# leads a session with a controlling terminal. Programs run in the terminal inherit both variables but
+# do not lead its session, and a program that detached from the terminal has no controlling terminal.
+# A shell in tmux or screen (TMUX or STY is set) is left alone: it is meant to outlive the terminal.
+skill_terminals() {
+  for d in /proc/[0-9]*; do
+    p=${d#/proc/}
+    [ -r "$d/environ" ] || continue
+    # After the name in parentheses, stat has: state ppid pgrp session tty_nr ...
+    # shellcheck disable=SC2046 # split the fields
+    set -- $(sed 's/^.*) //' "$d/stat" 2>/dev/null)
+    [ "${4:-}" = "$p" ] && [ "${5:-0}" != 0 ] || continue
+    marked "$p" || continue
+    vars=$(tr '\000' '\n' <"$d/environ" 2>/dev/null | grep -E '^(TERM_PROGRAM|TMUX|STY)=' || true)
+    if [ "$vars" = TERM_PROGRAM=vscode ]; then echo "$p"; fi
   done
+}
+
+# skill_pids and other_pids print the PIDs of this user's VS Code processes (BSVR_PROC_PATTERN) that
+# this skill started, with its terminal shells, and of the others. A process that ended meanwhile is in
+# neither list.
+skill_pids() {
+  {
+    for p in $(proc_pids "$BSVR_PROC_PATTERN"); do
+      [ -r "/proc/$p/environ" ] || continue
+      if marked "$p"; then echo "$p"; fi
+    done
+    skill_terminals
+  } | sort -un
 }
 other_pids() {
   for p in $(proc_pids "$BSVR_PROC_PATTERN"); do
