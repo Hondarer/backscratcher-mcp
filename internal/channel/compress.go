@@ -7,7 +7,7 @@ import (
 	"github.com/klauspost/compress/zstd"
 )
 
-// Compression of frame payloads (see docs/ja/development.md, "チャネルの圧縮").
+// Compression of frame payloads (see docs/ja/development.md, "チャネルの圧縮と量の数え方").
 //
 // Each payload of an MCP, MCP_PART or DATA frame is compressed on its own with zstd, so that no
 // context is shared between frames: what an attacker can infer from a compressed size is limited

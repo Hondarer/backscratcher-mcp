@@ -219,9 +219,10 @@ func CloseWrite(c net.Conn) bool {
 }
 
 // abortive reports whether a copy error shows that a connection was cut off, rather than closed on
-// this side or ended by a deadline.
+// this side, ended by a deadline or canceled.
 func abortive(err error) bool {
-	return !errors.Is(err, os.ErrDeadlineExceeded) && !errors.Is(err, net.ErrClosed) && !errors.Is(err, io.ErrClosedPipe)
+	return !errors.Is(err, os.ErrDeadlineExceeded) && !errors.Is(err, net.ErrClosed) && !errors.Is(err, io.ErrClosedPipe) &&
+		!errors.Is(err, context.Canceled)
 }
 
 // Abort closes c so that its peer sees the connection cut off: a channel stream sends a close with

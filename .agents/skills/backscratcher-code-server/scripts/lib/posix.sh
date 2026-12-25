@@ -33,8 +33,9 @@ plain_word() {
 
 # hop_quote TEXT prints TEXT for the command line of a jump host, as one argument of ssh there. Text
 # made only of plain words (see plain_word) and spaces is printed as it is: ssh joins its arguments
-# with spaces, so the next host receives the same text, and every shell of the jump host (cmd too)
-# leaves the words unchanged. Other text is single-quoted for a POSIX shell (sh_quote).
+# with spaces, so the next host receives the same words in the same order (repeated, leading and
+# trailing spaces may be lost), and every shell of the jump host (cmd too) leaves the words unchanged.
+# Other text, and text that is empty or only spaces, is single-quoted for a POSIX shell (sh_quote).
 hop_quote() {
   case $1 in
     *[!\ ]*) ;;

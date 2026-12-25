@@ -2,7 +2,8 @@
 # End-to-end test of the skill's scripts over SSH to a Windows user whose name contains a space, run from Git
 # for Windows bash against the OpenSSH server of this machine (127.0.0.1). The script creates the local user
 # "BS Test" (with its profile), authorizes the test key for it, and runs detect.sh, deploy.sh, status.sh,
-# probe.sh and uninstall.sh as that user, with the default locations and with --persistent. The profile path
+# probe.sh and uninstall.sh as that user, with the default locations and with --persistent. In between, it checks
+# the process names of the socket lists, as this user is not an administrator. The profile path
 # C:\Users\BS Test has a space, so deploy.sh must use its 8.3 short name (C:/Users/BSTEST~1/...).
 # The script skips (exit 0, with a "SKIPPED" line that says why) when the user or its profile cannot be
 # created, or when the volume has no short name for the profile: the part is then unverified, not failed.
@@ -74,6 +75,10 @@ out=$T/out
 err=$T/err
 created=
 sid=
+# The session of check_names. Its files stay in the directory of this test.
+sess=bsw-space
+BACKSCRATCHER_SESSION_DIR=$Tm/sessions
+export BACKSCRATCHER_SESSION_DIR
 
 # run_ps SCRIPT runs a PowerShell script on this machine (Windows PowerShell 5.1) and prints its output.
 run_ps() {
@@ -88,6 +93,7 @@ run_ps() {
 # The single-quoted text is PowerShell: $ must reach it unexpanded.
 # shellcheck disable=SC2016
 cleanup() {
+	"$client" session stop --session "$sess" >/dev/null 2>&1 || true
 	if [ -n "$created" ]; then
 		BS_TEST_SID=$sid
 		export BS_TEST_SID
@@ -261,7 +267,26 @@ echo "ok   ssh login as $test_user"
 [ "$(tr -d '\r' <"$out" | head -n 1)" = "windows-$goarch" ] || fail "detect.sh: expected windows-$goarch"
 echo "ok   detect.sh: windows-$goarch"
 
-# check_flow LABEL [--persistent]: deploy.sh, status.sh, probe.sh and uninstall.sh with the default locations.
+# check_names PATH: as this user, net_list_listeners and net_list_connections name the owning processes. It
+# also prints whether tasklist is refused in this logon, which is the case that the check is for.
+check_names() {
+	if ssh -F "$T/ssh_config" -T "$host_alias" 'tasklist /nh' >"$out" 2>"$err" </dev/null; then
+		echo "note: tasklist works in this logon"
+	else
+		# Lines that start with ** are warnings of ssh.
+		echo "note: tasklist fails in this logon: $(tr -d '\r' <"$err" | grep -v '^\*\*' | tr '\n' ' ')"
+	fi
+	"$client" session start --detach --session "$sess" -- ssh -F "$Tm/ssh_config" -T "$host_alias" "$1" --mcp >"$out" 2>"$err" || fail "session start"
+	for t in net_list_listeners net_list_connections; do
+		"$client" call "$t" --session "$sess" --quiet >"$out" 2>"$err" || fail "$t"
+		grep -E "\"(local_)?port\":$port,[^}]*\"process\":\"sshd" "$out" >/dev/null || fail "$t: no process name for port $port"
+		echo "ok   $t: process names"
+	done
+	"$client" session stop --session "$sess" >"$out" 2>"$err" || fail "session stop"
+}
+
+# check_flow LABEL [--persistent]: deploy.sh, status.sh and uninstall.sh without a destination path (the
+# default locations, or only the persistent one with --persistent), and probe.sh on the deployed path.
 check_flow() {
 	label=$1
 	shift
@@ -279,6 +304,7 @@ check_flow() {
 	BACKSCRATCHER_BRIDGE=$client "$scripts/status.sh" "$@" "$host_alias" >"$out" 2>"$err" || fail "status.sh $label"
 	has 'status: consistent' "status.sh $label"
 	echo "ok   status.sh $label"
+	[ $# -gt 0 ] || check_names "$deployed"
 	"$scripts/probe.sh" "$host_alias" "$deployed" >"$out" 2>"$err" || fail "probe.sh $label"
 	has 'OK: ' "probe.sh $label"
 	echo "ok   probe.sh $label"

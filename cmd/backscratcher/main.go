@@ -69,7 +69,7 @@ func main() {
 	}
 
 	// ssh starts this binary as SSH_ASKPASS (set by bridge or the ssh wrapper) to get a stored
-	// login password. This comes first: SSH_ASKPASS may name a wrapper link (ssh).
+	// login password. This runs before WrapperTool: SSH_ASKPASS may name a wrapper link (ssh).
 	if ran, code := sshpass.Serve(os.Args, os.Stdout, os.Stderr); ran {
 		os.Exit(code)
 	}

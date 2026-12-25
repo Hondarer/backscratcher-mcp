@@ -18,7 +18,7 @@ For target startup options, restrictions (policy), MCP server behavior, and the 
 
 ## Transfer with the local machine (bridge)
 
-`backscratcher bridge` is a client-side relay subcommand. It acts as an MCP server toward the agent, spawns the command that connects to `backscratcher` on the target, and adds tools for file transfer, port forwarding, and HTTP proxying between the local machine and the target.
+`backscratcher bridge` is a client-side relay subcommand. It acts as an MCP server toward the agent, spawns the command that connects to `backscratcher` on the target, and, depending on its options, adds tools for file transfer, port forwarding, the HTTP proxy through the client, and remote-dns (`dns_status`).
 
 ```mermaid
 ---
@@ -72,8 +72,10 @@ Table: Options of bridge
 | `--proxy-allow-rule-updates` | None | Expose `proxy_rules_update` for replacing session-local rules without restarting ([details](client-proxy.md#proxy_rules_update-bridge)) |
 | `--forward-local`, `--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` (repeatable) | Persistent local and remote forwards ([Port forwarding](port-forward.md)) |
 | `--forward-socks` | `[BIND:]PORT` (repeatable) | Persistent SOCKS5 proxy (requires `--forward-local-allow-host`) |
-| `--forward-local-allow-host`, `--forward-remote-allow-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations allowed for `forward_open` and SOCKS5 |
-| `--forward-local-deny-host`, `--forward-remote-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations denied for `forward_open` and SOCKS5; takes precedence over allow |
+| `--forward-local-allow-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations allowed for local forwards opened with `forward_open` and for SOCKS5 |
+| `--forward-remote-allow-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations allowed for remote forwards opened with `forward_open` |
+| `--forward-local-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations denied for local forwards opened with `forward_open` and for SOCKS5; takes precedence over allow. CIDR rules also apply to persistent local forwards |
+| `--forward-remote-deny-host` | `HOST[:PORT]` or `CIDR[:PORT]` (comma-separated, repeatable) | Destinations denied for remote forwards opened with `forward_open`; takes precedence over allow |
 | `--forward-local-deny-private` | None | Refuse local-forward and SOCKS5 destinations that are loopback, link-local, private, or unspecified (`0.0.0.0/8`, `::/128`), including an address the target resolves, and enforce that when the target connects |
 | `--reconnect` | None | When the connection to the target is lost after it was established (`COMMAND` exits, the channel closes, or the keepalive times out), start `COMMAND` again and restore the state ([Reconnect](#reconnect---reconnect)). Without it, a loss ends with exit code 4 |
 | `--reconnect-timeout` | Duration (default `5m`) | Exit with code 4 when the connection is not back this long after the first loss. Positive values only. Requires `--reconnect` |
@@ -90,7 +92,7 @@ Table: Options of bridge
     - Resource Templates: the `resources/templates/list` list (`backscratcher://file/{path}`) is published, and `resources/read` of a URI that matches a template is sent to the target.
     - Completions (`completions`): `completion/complete` is sent to the target.
     - Logging (`logging`): after connecting and after each reconnect, `bridge` sends `logging/setLevel` (`info`) to the target. The target's `notifications/message` goes to every local session, and each session filters it by the level its client set with `logging/setLevel` (a session without a level gets none). For the events and levels the target reports, see [Log notifications in the Reference](reference.md#log-notifications).
-- `instructions` in the `initialize` response combines the target's guidance with instructions for the `bridge` tools.
+- `instructions` in the `initialize` response combines the target's guidance with instructions for the enabled `bridge` tools (file transfer, the HTTP proxy through the client, port forwarding, and remote-dns).
 - `bridge` connects to the target with the client name `backscratcher-bridge`.
 - `fs_read` with `content_encoding: base64` is subject to `--redact` and `--max-output` whichever way the call arrived (directly, through `bridge`, or through `session`). Transfer bytes do not pass through `fs_read`, so `--redact` and `--max-output` do not apply to them.
 - When the target session disconnects and `--reconnect` is not set, `bridge` also exits.
@@ -151,7 +153,7 @@ Each file is transferred as follows:
 
 1. The SHA-256 of any existing target file is checked with the transfer `manifest` operation; if it matches, the file is skipped (`unchanged`), and if it differs while `overwrite` is `false`, the file is skipped (`exists`). The target drops entries that match `exclude` before it walks or hashes them. `bridge` applies the same exclusion locally.
 2. The same listing shows whether the partial file `<destination>.backscratcher-part` exists on the target (a single-file transfer lists that partial file on its own). When the partial file is not empty, is not larger than the local file, and the SHA-256 the target computed matches the SHA-256 of the same length at the start of the local file, sending continues from that position (resume). When the prefix does not match, or there is no partial file, or it is empty or larger than the local file, the file is sent from the start. When a nonempty partial file matches the whole local file, no content is sent again.
-3. One `push` stream sends raw chunks of 256 KiB to `<destination>.backscratcher-part`. The modification time is `mod_time` on the request (RFC 3339); the target sets it after verification. On Linux the executable bit is `mode` on the request (it is not sent on Windows). Parent directories are created by `make_dirs` on the request; their mode follows the target's umask, not the local directories.
+3. One `push` stream sends raw chunks of 256 KiB to `<destination>.backscratcher-part`. The modification time is `mod_time` on the request (RFC 3339); the target sets it after verification. When the local machine is not Windows, the file's permission bits (the 9 `rwx` bits) are `mode` on the request. A target other than Windows sets them on the partial file, or `0644` when there is no `mode`; a Windows target ignores them. Parent directories are created by `make_dirs` on the request; their mode follows the target's umask, not the local directories.
 4. The target verifies the SHA-256 of the whole partial file against the value on the request and, when they match, renames it to the final path. A resumed file is also verified as a whole.
 
 When a transfer fails because the call is cancelled or the session with the target is lost (the channel or `ssh` ends), the partial file is kept, and the next transfer of the same file continues it in step 2. Other failures (write or read errors, a verification mismatch, a failed rename) remove the partial file.
@@ -325,12 +327,12 @@ Table: Measurement through sshd (1 MiB/s)
 
 | `--compress` | `link` (bytes) | `fwdbytes` (bytes) | Transfer time (s) | `sent_bytes` and `sent_wire_bytes` of `session status` |
 | --- | --- | --- | --- | --- |
-| `off` | 41,451,520 | 24,536,064 | 37.7 | 46,402,872 and 46,402,872 |
-| `default` | 24,133,632 | 31,248,979 | 21.0 | 68,332,215 and 28,445,402 |
+| `off` | 40,431,616 | 23,663,616 | 37.7 | 45,407,544 and 45,407,544 |
+| `default` | 22,921,216 | 27,524,096 | 21.0 | 64,194,872 and 27,500,017 |
 
 The random file does not shrink, so with `default` more text passes in the same time and the transfer of the random file ends sooner (37.7 s down to 21.0 s).
 
-With an unlimited relay (rate `0`, a 64 MiB random file and a text port forward), `link` was 638,568,888 bytes (1.1 s) with `off` and 128,888,056 bytes (0.7 s) with `default`. The relay is a Python `ProxyCommand`, so the limit of the unlimited case is the speed of the relay.
+With an unlimited relay (rate `0`, a 64 MiB random file and a text port forward), `link` was 459,355,088 bytes (1.0 s) with `off` and 108,267,420 bytes (0.6 s) with `default`. The relay is a Python `ProxyCommand`, so the limit of the unlimited case is the speed of the relay.
 
 ### Client HTTP proxy, port forwarding, and name resolution
 
@@ -380,7 +382,7 @@ backscratcher session stop [--session NAME]
 backscratcher session list
 backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 backscratcher session approve [--session NAME]
-backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
+backscratcher call TOOL [--session NAME]... [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
 backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
@@ -446,7 +448,7 @@ Table: Options of session logs
 
 ### Calling tools (call)
 
-Put `TOOL` right after `call`. Pass the arguments in the following forms. For the details of each form, see [Calling tools](cli-without-mcp.md#calling-tools).
+Put `TOOL` right after `call`. Giving `--session` more than once calls a read-only tool in several sessions (for the exit codes and other details, see [Calling in several sessions](cli-without-mcp.md#calling-in-several-sessions)). Pass the arguments in the following forms. For the details of each form, see [Calling tools](cli-without-mcp.md#calling-tools).
 
 Table: Forms of the arguments of call
 
@@ -545,7 +547,7 @@ A profile is one JSON file that names how `bridge` is started for a target (the 
 
 ```text
 backscratcher bridge --profile NAME [OPTIONS] [-- COMMAND]
-backscratcher session start --profile NAME [OPTIONS]
+backscratcher session start --profile NAME [OPTIONS] [-- COMMAND]
 backscratcher profile list
 backscratcher profile show NAME
 backscratcher profile dir
@@ -604,7 +606,7 @@ Table: register --agent
 - With `--profile`, it prints the form that registers `bridge --profile PROFILE`. It reads the profile and checks that it exists and passes the checks (name, file permissions, content). `BRIDGE_OPTIONS` and `-- COMMAND`, if given, are added to the registered command line as they are, in order.
 - `COMMAND` ends at the first `--mcp`, and what follows is read as target options. When any target option contains a character other than letters, digits and `_ @ % + = : . / -` (a space, a quote, `$`, `\`, `,` and the like), all the target options become one `--args-b64` value, because an option and its value cannot be separated. The value is the same as `backscratcher args encode` makes.
 - Strings in JSON and TOML are escaped by the rules of each. In a shell command, a word with a space or a special character is enclosed in single quotes (a `'` in the word is written `'\''` in POSIX shells and `''` in PowerShell). In PowerShell, a quoted first word is preceded by `&`.
-- The formats of `claude` and `vscode` match the examples of [Using coding agents](coding-agents.md) and of the `backscratcher-connect` skill. The formats of `codex`, `copilot` and `agy` follow the settings that each agent publishes and have no example in these documents ([Verified scope](#verified-scope)).
+- The formats of `claude` and `vscode` match the examples of the [User Guide](user-guide.md) and of the `backscratcher-connect` skill. The formats of `codex`, `copilot` and `agy` follow the settings that each agent publishes and have no example in these documents ([Verified scope](#verified-scope)).
 
 ## Verified scope
 
@@ -614,7 +616,7 @@ Table: Verified scope
 | --- | --- | --- |
 | Local audit log: the fields of each operation, masking of secret values, `--no-log`, `--log-file`, continuing after a write failure, not recording relayed calls, recording the answer of `session approve` | Verified | Automated tests (`internal/bridge`, `internal/session`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | Channel compression: negotiation at each level, `--compress off`, the target's `--no-compress`, an older target that returns no `compression` and an older `bridge` that sends none, an unknown level and no common method, round trips of `MCP`, `MCP_PART` and `DATA`, the threshold and frames that do not shrink, invalid `flagCompressed` (not negotiated, a frame type that cannot carry it, the decompressed limit, a corrupt payload), the counting of wire bytes and of decompressed bytes, the line on standard error, `compression` in `session status` (including the total after a reconnect), checking of the `--compress` value | Verified | Automated tests (`internal/channel`, `internal/bridge`, `internal/session`, `cmd/backscratcher`, including a connection between real `backscratcher` processes). Linux (WSL2, amd64, Go 1.27.5) |
-| Omission of transfer result rows (501 would-delete rows giving `truncated: true`, 500 rows, and `deleted` of 501) | Verified | Automated test (`internal/bridge`). Linux (amd64), Go 1.27.5 |
+| Omission of transfer result rows (501 `would-delete` rows giving `truncated: true`, 500 rows, and `deleted` of 501) | Verified | Automated test (`internal/bridge`). Linux (amd64), Go 1.27.5 |
 | Running the channel compression tests on Windows, macOS and arm64 | Unverified | None |
 | Measurements of channel compression (in process on a 1 MiB/s link and on a link without a limit; through sshd at 1 MiB/s and without a limit) | Verified | Linux (WSL2, amd64, Intel Xeon Gold 6254, Go 1.27.5). Through sshd: an Oracle Linux 10 container in Podman (OpenSSH 9.9p1) |
 | Measurements of channel compression on Windows, macOS, arm64 and a real WAN | Unverified | None |
@@ -625,10 +627,10 @@ Table: Verified scope
 | Reconnect over a route that needs multi-factor authentication or password input | Unverified | None |
 | Reconnect over a multi-hop SSH route in a real environment | Unverified | None |
 | Reconnect over sshd from a Windows or macOS local machine | Unverified | None (the automated tests use an in-process target) |
-| Loading profiles (unknown keys, name checks, the required `command`, refusing `--` and `--profile` in `bridge`, the file permission check), merging and priority of options, overriding with `-- COMMAND`, `--args-b64` of `target`, `profile list`, `show` and `dir`, exit codes of errors of `bridge --profile` and `session start --profile` | Verified | Automated tests (`internal/profile`, `cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). The file permission check is skipped on Windows |
+| Loading profiles (unknown keys, name checks, the required `command`, refusing `--` and `--profile` in `bridge`, the file permission check), merging and priority of options, overriding with `-- COMMAND`, `--args-b64` of `target`, `profile list`, `show` and `dir`, exit codes of errors of `bridge --profile` and `session start --profile` | Verified | Automated tests (`internal/profile`, `cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). The tests of the file permission check are skipped on Windows |
 | `bridge --profile` with a real `backscratcher --mcp` as the target (starting `command`, the target options of `target` taking effect, with the target read-only without `--allow-write`, `--no-transfer` of `bridge` taking effect, replacement by `-- COMMAND`) | Verified | Automated test (`cmd/backscratcher`; the built `backscratcher` is started in place of the target). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | Starting a real session with `session start --detach --profile` | Unverified | None (the arguments are expanded by the same code as `bridge`; only the exit codes of errors are tested) |
-| The file permission check (DACL) of profiles on Windows | Unverified | None (it uses the check shared with `ssh-pass`, which is not tested for profiles) |
+| The file permission check (DACL) of profiles on Windows | Unverified | None (the check uses `ownerdir.OpenTrusted`, which the automated tests of `internal/ownerdir` cover, but it is not tested through profiles) |
 | Output of each `register --agent` (golden files), `--profile`, `--args-b64` of target options with spaces, quotes, `$` and `\`, quoting for POSIX shells and PowerShell, escaping for JSON and TOML, usage errors, matching the skill examples (`claude`, `vscode`) | Verified | Automated test (`cmd/backscratcher`). CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), `windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5). The PowerShell quoting is checked as generated strings only |
 | Registering the generated commands and settings in each agent (Claude Code, Codex, Copilot CLI, VS Code, Antigravity) and running them | Unverified | None |
 | `--` of `claude mcp add NAME -- ...` reaching the command as an argument in PowerShell | Unverified | None |

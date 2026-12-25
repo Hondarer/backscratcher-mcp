@@ -29,7 +29,7 @@ var (
 
 // toolPrefixes are the first words of the tool names; a backticked word with another first word is not
 // taken as a tool name.
-var toolPrefixes = []string{"help", "exec", "env", "job", "fs", "search", "archive", "sys", "net", "proc", "svc", "log", "disk", "reg", "transfer", "proxy", "forward"}
+var toolPrefixes = []string{"help", "exec", "env", "job", "fs", "search", "archive", "sys", "net", "proc", "svc", "log", "disk", "reg", "transfer", "proxy", "forward", "data", "sqlite", "container", "sched", "batch", "dns"}
 
 // externalOptions are options of other programs (ssh, claude, copilot, code-server, curl, podman) and of
 // the skills' own scripts; the reference does not describe them.

@@ -90,7 +90,7 @@ func TestFsDuDepthTopTotal(t *testing.T) {
 	if len(out.Entries) != 2 || out.Entries[1].Path != filepath.Join(out.Path, "a") {
 		t.Errorf("top 2: %+v", out.Entries)
 	}
-	// Blocks used: on a Unix file system a non-empty file takes whole blocks, never more than a multiple of 512.
+	// Blocks used: on a Unix file system a non-empty file takes whole blocks, so the total is a non-zero multiple of 512.
 	_, out, _ = d.fsDu(t.Context(), nil, FsDuInput{Path: root})
 	if runtime.GOOS == "windows" {
 		if !out.Apparent {

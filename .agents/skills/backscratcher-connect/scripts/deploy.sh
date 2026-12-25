@@ -233,7 +233,7 @@ linux_try() {
 	if [ "$have_lib" != yes ]; then
 		ad_msg="dns adapter unavailable: no $(basename "$lib") in bin/ (build it with 'make dns-lib' or use a release archive)"
 	elif [ "$glibc" != yes ]; then
-		ad_msg="dns adapter unavailable: the target has no glibc ($loader); --remote-dns is not supported there"
+		ad_msg="dns adapter unavailable: the target has no glibc ($loader); use --remote-dns with --remote-dns-listen there"
 	elif [ "$ad_sum" = "$lib_sum" ]; then
 		ad_there=yes
 	else

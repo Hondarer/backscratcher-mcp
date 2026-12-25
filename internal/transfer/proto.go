@@ -9,7 +9,7 @@
 //
 // Operations (see Request):
 //
-//	manifest  request, header, entry frames (one per file, directory, link or other), trailer
+//	manifest  request, header, entry frames (one per file, directory, link, excluded or other), trailer
 //	pull      request, header, data frames from offset to the end of the file, trailer (SHA-256 of the whole file)
 //	push      request, header, then the bridge sends data frames and a trailer, then the target's trailer
 //	stat, mkdir, symlink, remove  request, header (stat carries the result), trailer
@@ -109,8 +109,8 @@ type Header struct {
 	Error string `json:"error,omitempty"`
 	// manifest: absolute path of the root.
 	Root string `json:"root,omitempty"`
-	// pull: size, permission bits (octal) and modification time of the file as opened. push: the
-	// offset the target continues from.
+	// pull: size, permission bits (octal) and modification time of the file as opened, and the offset
+	// of the request. push: the offset the target continues from.
 	Size    int64  `json:"size,omitempty"`
 	Mode    string `json:"mode,omitempty"`
 	ModTime string `json:"mod_time,omitempty"`
@@ -177,8 +177,8 @@ func IsConnError(err error) bool {
 
 var errProtocol = errors.New("protocol error")
 
-// frameWriter writes frames to a stream. Control frames are flushed at once; entries and data
-// frames are buffered only to the extent that they are written in one piece.
+// frameWriter writes frames to a stream. Control frames and data frames are flushed at once; only the
+// entries of a manifest stay in the buffer, until it is full or the next control frame is written.
 type frameWriter struct {
 	w   *bufio.Writer
 	hdr [5]byte

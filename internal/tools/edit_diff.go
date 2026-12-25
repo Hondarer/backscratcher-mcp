@@ -81,6 +81,7 @@ func unifiedDiff(name, before, after string, budget int) string {
 }
 
 // editHunkRange formats the start,length part of a hunk header (a length of 1 is left out).
+// An empty range starts at the line before it (0 at the start of the file) and has the length 0.
 func editHunkRange(start, n int) string {
 	switch n {
 	case 1:

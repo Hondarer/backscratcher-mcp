@@ -5,7 +5,7 @@ description: Prepare deployment and validation of CLI coding agents such as Copi
 
 # CLI coding agents on backscratcher targets
 
-This is an initial workflow scaffold, not a verified installer. No CLI archives or provider-specific installation scripts are bundled. Only Copilot CLI has been validated on a target (an isolated Linux x86_64 container with code-server); other CLIs have only local version checks. See the guide's verified scope for verified and unverified stages, and report stages separately.
+This is a workflow scaffold, not an installer. No CLI archives or provider-specific installation scripts are bundled. See the [guide's verified scope](../../../docs/en/coding-agents.md#verified-scope) for the CLIs, versions, environments, and stages verified on a target, and report stages separately.
 
 The target needs an SSH stdio route (or container exec), and the client needs access to the authentication and AI services. The steps name `backscratcher` MCP tools; without MCP, run each tool as `backscratcher call TOOL` with the same arguments, and add the registration options this skill asks for to `backscratcher session start` instead (see the `backscratcher-cli` skill). Direct target internet access is optional. Do not change target service configuration for this workflow.
 
@@ -80,4 +80,4 @@ Include:
 - Authentication method (without secrets) and allowed destinations
 - Verified stages, failures, and any pending remote verification
 
-Add provider-specific recipes after observing them work on the stated platform. When updating documents, follow `AGENTS.md`: put results in the guide's verified scope and the history in `docs/prompts/past/`.
+Add provider-specific recipes after observing them work on the stated platform. When updating documents, follow `AGENTS.md`: put results in the guide's verified scope and the history in `docs/prompts/current/` (moved to `docs/prompts/past/` once every backlog item is resolved or carried over).

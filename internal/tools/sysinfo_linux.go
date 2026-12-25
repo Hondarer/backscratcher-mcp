@@ -124,8 +124,9 @@ func parseMeminfo(s string) *SysMemory {
 	}
 }
 
-// readCgroupMemoryLimit returns the memory limit of the cgroup of this process when it is finite and
-// below the host memory, or 0. It checks cgroup v2 first and then v1.
+// readCgroupMemoryLimit returns the memory limit at the top of /sys/fs/cgroup (in a container, usually
+// the cgroup of the container) when it is finite and below the host memory, or 0. It checks cgroup v2
+// first and then v1. The limit of the cgroup of this process is in readCgroupInfo.
 func readCgroupMemoryLimit(mem *SysMemory) int64 {
 	for _, p := range []string{"/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"} {
 		b, err := os.ReadFile(p)

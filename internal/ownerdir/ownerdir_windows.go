@@ -72,9 +72,9 @@ func AccountName(sid *windows.SID) string {
 	}
 }
 
-// check verifies that path is a real directory owned by the current user whose DACL allows nobody
-// else. Access for SYSTEM, administrators and the creator owner is accepted, as in a user's own
-// profile. It changes nothing.
+// check verifies that path is a real directory owned by the current user (or Administrators) whose
+// DACL allows nobody else. Access for SYSTEM, administrators and the creator owner is accepted, as
+// in a user's own profile. It changes nothing.
 func check(path string) error {
 	fi, err := os.Lstat(path)
 	if err != nil {

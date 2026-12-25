@@ -65,7 +65,8 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 		defer cleanup()
 		argv = []string{"sudo", "-A"}
 	}
-	// The timeout and cancellation kill the root command through sudo the same way.
+	// The timeout and cancellation kill the command through sudo the same way, but always as root:
+	// this argv is copied before -u is added.
 	elevate := &proc.Elevation{Argv: slices.Clone(argv), Env: env, Password: in.Password}
 	if in.User != "" {
 		argv = append(argv, "-u", in.User)
@@ -169,7 +170,7 @@ type SysGetInfoOutput struct {
 	Timezone               string      `json:"timezone,omitempty" jsonschema:"local time zone name and UTC offset, e.g. JST (+09:00)"`
 	LoadAvg                []float64   `json:"load_avg,omitempty" jsonschema:"Linux: 1, 5 and 15 minute load averages"`
 	Memory                 *SysMemory  `json:"memory,omitempty" jsonschema:"physical memory and swap of the host (Linux, Windows)"`
-	CgroupMemoryLimitBytes int64       `json:"cgroup_memory_limit_bytes,omitempty" jsonschema:"Linux: memory limit of the container (cgroup) when finite and below the host memory"`
+	CgroupMemoryLimitBytes int64       `json:"cgroup_memory_limit_bytes,omitempty" jsonschema:"Linux: memory limit at the top of /sys/fs/cgroup (in a container, usually that of the container) when finite and below the host memory; the limit of the cgroup of this process is cgroup.memory_max_bytes"`
 	CPUUsage               *CPUUsage   `json:"cpu_usage,omitempty" jsonschema:"CPU time by kind over sample_ms, in percent of all CPUs; only with sample_ms (Linux, Windows)"`
 	SampledMS              int64       `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only when cpu_usage was measured"`
 	Cgroup                 *CgroupInfo `json:"cgroup,omitempty" jsonschema:"Linux: cgroup of this process (usage, OOM counts, CPU and pids limits); each item is omitted when unreadable"`
@@ -330,8 +331,8 @@ func (d *Deps) sysGetInfo(ctx context.Context, _ *mcp.CallToolRequest, in SysGet
 func (d *Deps) enabledGroups() []string {
 	var out []string
 	for _, g := range groups {
-		if d.groupEnabled(g[0]) {
-			out = append(out, g[0])
+		if d.groupEnabled(g) {
+			out = append(out, g)
 		}
 	}
 	return out
@@ -381,7 +382,8 @@ type ProcListOutput struct {
 	SampledMS  int64     `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only with sample_ms"`
 }
 
-// procList lists processes from /proc on Linux and the Windows API on Windows, ordered by pid.
+// procList lists processes from /proc on Linux, the Windows API on Windows and ps on other systems,
+// ordered by sort (by default by pid).
 func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcListInput) (*mcp.CallToolResult, ProcListOutput, error) {
 	// max_processes has no cap of its own: the output limit bounds the result.
 	for name, v := range map[string]int{"max_processes": in.MaxProcesses, "offset": in.Offset, "pid": in.PID} {
@@ -468,7 +470,7 @@ func sortProcesses(all []Process, key string) error {
 			return cmp.Compare(*b.CPUPercent, *a.CPUPercent)
 		})
 	case "start_time":
-		// RFC 3339 strings in one zone order lexically; processes without a start time go last.
+		// Compared as times, or as strings when one does not parse; processes without a start time go last.
 		slices.SortStableFunc(all, func(a, b Process) int {
 			switch {
 			case a.StartTime == b.StartTime:

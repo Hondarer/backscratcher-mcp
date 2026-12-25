@@ -62,7 +62,7 @@ func TestPromptsNeedTheirTools(t *testing.T) {
 	}
 	// Read-only keeps them: the procedures use read-only tools only.
 	if got := promptNames(t, connectWith(t, policy.Options{ReadOnly: true}, nil)); len(got) != 4 {
-		t.Errorf("--read-only: %d prompts, want 4", len(got))
+		t.Errorf("read-only mode: %d prompts, want 4", len(got))
 	}
 	if got := promptNames(t, connectWith(t, policy.Options{Tools: "-all,help_get"}, nil)); len(got) != 0 {
 		t.Errorf("only help_get: %d prompts, want 0", len(got))

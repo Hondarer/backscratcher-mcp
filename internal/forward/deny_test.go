@@ -48,7 +48,7 @@ func TestForwardOpenDeny(t *testing.T) {
 				t.Errorf("%+v: %v, want the allow rule error", in, err)
 			}
 		}
-		// Another port of the same host is not denied, although '*' allows everything.
+		// Another port of the same host is not denied, so '*' allows it.
 		f, err := s.manager.Open(ctx, OpenInput{Direction: dir, Host: "127.0.0.1", Port: port})
 		if err != nil {
 			t.Fatalf("%s: %v", dir, err)
@@ -108,7 +108,9 @@ func TestSOCKSDeny(t *testing.T) {
 	roundTrip(t, c)
 }
 
-// Persistent forwards are not checked against the deny rules.
+// The bridge does not check persistent forwards against the deny rules, and host rules such as these
+// are not sent to the target. The target checks CIDR deny rules for persistent local forwards (see
+// TestPersistentForwardPrivateDenyOnTarget).
 func TestPersistentForwardsIgnoreDeny(t *testing.T) {
 	port := echoServer(t, "tcp4", "127.0.0.1:0")
 	s := start(t, sessionOptions{

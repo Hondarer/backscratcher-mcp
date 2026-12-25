@@ -155,10 +155,13 @@ func (g *Gateway) record(name string, o outcome, d time.Duration) {
 	})
 }
 
+// Notice returns the target's report that its preload adapter is not in use, or "".
+func (g *Gateway) Notice() string { return g.peer.Conn().PeerNotice() }
+
 // Status returns the state of the session and the lookups after in.AfterSeq.
 func (g *Gateway) Status(in StatusInput) (Status, error) {
 	state, recent, err := channel.Snapshot(&g.history, &g.peer, in)
-	return Status{State: state, Notice: g.peer.Conn().PeerNotice(), AllowHosts: hostRuleSpecs(g.allow), DenyHosts: hostRuleSpecs(g.deny), Recent: recent}, err
+	return Status{State: state, Notice: g.Notice(), AllowHosts: hostRuleSpecs(g.allow), DenyHosts: hostRuleSpecs(g.deny), Recent: recent}, err
 }
 
 // hostRuleSpecs returns the rules, or nil when there are none, so status omits an unset list.

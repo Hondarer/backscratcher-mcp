@@ -22,7 +22,7 @@ type RegValue struct {
 	Data     any    `json:"data" jsonschema:"string, string array (REG_MULTI_SZ), number (REG_DWORD, REG_QWORD) or base64 (binary)"`
 	Expanded string `json:"expanded,omitempty" jsonschema:"REG_EXPAND_SZ with environment variables expanded"`
 	// DataTruncated is set when the data exceeded half the output limit and was cut.
-	DataTruncated bool `json:"data_truncated,omitempty" jsonschema:"data longer than half the output limit was cut (strings at a character boundary, REG_MULTI_SZ by dropping trailing strings, binary before encoding)"`
+	DataTruncated bool `json:"data_truncated,omitempty" jsonschema:"data longer than half the output limit was cut (strings at a character boundary, REG_MULTI_SZ by dropping trailing strings and, when the first string alone is too long, cutting it at a character boundary, binary before encoding)"`
 }
 
 // RegReadOutput is the output of reg_read.

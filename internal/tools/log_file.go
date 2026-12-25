@@ -49,7 +49,7 @@ func registerLogFile(r *Registry, d *Deps) {
 
 // LogReadFileInput is the input of log_read_file.
 type LogReadFileInput struct {
-	Path          string   `json:"path,omitempty" jsonschema:"log file or glob (e.g. /var/log/app.log*); at least one of path and paths is required"`
+	Path          string   `json:"path,omitempty" jsonschema:"log file or glob (e.g. /var/log/app.log*); at least one of path and paths is required unless cursor is set"`
 	Paths         []string `json:"paths,omitempty" jsonschema:"more files or globs, read after path in the given order"`
 	TailLines     int      `json:"tail_lines,omitempty" jsonschema:"keep only the last N lines of each file (max 10000; larger values are an error); grep then selects within them"`
 	Grep          string   `json:"grep,omitempty" jsonschema:"Go RE2 regular expression selecting lines (no lookaround or backreferences)"`
@@ -89,9 +89,9 @@ func (in LogReadFileInput) PathArgs() (read, write []string) {
 type LogReadFileOutput struct {
 	Matches      []LogMatch     `json:"matches" jsonschema:"selected lines in file order (in time order with merge): path, 1-based line, text, before and after context, time (with merge, since or until)"`
 	FilesScanned int            `json:"files_scanned" jsonschema:"files read as text"`
-	Skipped      int            `json:"skipped,omitempty" jsonschema:"files not scanned (binary, unreadable or corrupt); see warnings"`
+	Skipped      int            `json:"skipped,omitempty" jsonschema:"files not scanned (binary, unreadable, corrupt, without a time that can be read, or that cannot be followed); see warnings and events"`
 	Warnings     []string       `json:"warnings,omitempty"`
-	Truncated    bool           `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset"`
+	Truncated    bool           `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset, or with the returned cursor when cursor was set"`
 	NextOffset   int            `json:"next_offset,omitempty" jsonschema:"offset of the first line not returned (only when truncated)"`
 	Cursor       string         `json:"cursor,omitempty" jsonschema:"with follow or cursor: pass it as cursor to read the lines appended after this result (after the last returned line when truncated with cursor)"`
 	Events       []LogFileEvent `json:"events,omitempty" jsonschema:"with follow or cursor: rotated, truncated or error of a file"`

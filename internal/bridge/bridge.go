@@ -1,9 +1,10 @@
 // Package bridge implements a local MCP server that relays to a remote backscratcher over SSH.
 //
-// It forwards all remote tools, resources, progress notifications, cancellations,
-// elicitations, and log messages, and adds transfer_push and transfer_pull to copy
-// files and directories directly between the local machine and the target without
-// passing file contents through the agent's context.
+// It forwards all remote tools, resources, resource templates, prompts, completions,
+// progress notifications, cancellations, elicitations, and log messages, and adds
+// transfer_push and transfer_pull to copy files and directories directly between the
+// local machine and the target without passing file contents through the agent's context.
+// Options add the tools of the client proxy, remote-dns, and port forwards.
 package bridge
 
 import (
@@ -441,6 +442,7 @@ type Relay struct {
 
 	mu       sync.Mutex
 	sessions map[*mcp.ServerSession]bool
+	noticed  map[*mcp.ServerSession]bool // sessions that were sent the remote-dns notice
 	routes   map[string]progressRoute
 	nextID   uint64
 	closed   bool
@@ -489,7 +491,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	r := &Relay{local: local, opt: opt, cancel: cancel, audit: opt.Audit, started: time.Now(), sessions: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
+	r := &Relay{local: local, opt: opt, cancel: cancel, audit: opt.Audit, started: time.Now(), sessions: map[*mcp.ServerSession]bool{}, noticed: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
 	if local.Confirm != nil {
 		r.local.Confirm = r.auditedConfirm(local.Confirm)
 	}
@@ -562,7 +564,8 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		return nil, err
 	}
 
-	// Local sessions connect after the remote session; no remote notifications arrive before tool calls.
+	// Local sessions connect after the remote session. Notifications of the target can arrive from here
+	// on; log messages that arrive before a local session connects are dropped.
 	cs, err := r.newRemoteClient().Connect(ctx, remote, nil)
 	if err != nil {
 		return nil, fmt.Errorf("connect to remote backscratcher: %w", err)
@@ -582,18 +585,23 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}
 	r.srv = mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Title: "backscratcher (bridge)", Version: remoteVersion(init)}, sopt)
 
+	// Held from before the list is fetched, so that a tools/list_changed that arrives meanwhile drops
+	// this list and is not lost.
+	r.toolsMu.Lock()
 	tools, err := r.relayTools(ctx, cs)
+	if err == nil {
+		r.toolsFetched(tools)
+	}
+	r.toolsMu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	r.toolsMu.Lock()
-	r.toolsFetched(tools)
-	r.toolsMu.Unlock()
 	r.srv.AddReceivingMiddleware(r.toolsListMiddleware)
 	registerProxyTools(r.srv, gateway, opt.ProxyAllowRuleUpdates, r.audit)
 
 	if dns != nil {
 		registerDNSTools(r.srv, dns)
+		r.srv.AddReceivingMiddleware(r.dnsNoticeMiddleware)
 	}
 	if r.forwards.Enabled() {
 		registerForwardTools(r.srv, r.forwards, r.audit)
@@ -634,6 +642,7 @@ func (r *Relay) Connect(ctx context.Context, t mcp.Transport) (*mcp.ServerSessio
 		_ = ss.Wait()
 		r.mu.Lock()
 		delete(r.sessions, ss)
+		delete(r.noticed, ss)
 		r.mu.Unlock()
 	}()
 	return ss, nil
@@ -729,7 +738,7 @@ func (r *Relay) route(ss *mcp.ServerSession, token any) (string, func()) {
 	}
 }
 
-// newGateway creates the client proxy gateway when --proxy is set and registers it on o.
+// newGateway creates the client proxy gateway when --proxy is set and registers it on channelOpt.
 func newGateway(opt Options, channelOpt *channel.Options) (*clientproxy.Gateway, error) {
 	if !opt.Proxy {
 		if len(opt.ProxyAllowHosts) > 0 || len(opt.ProxyDenyHosts) > 0 || opt.ProxyAllowRuleUpdates || opt.ProxyDenyPrivate || opt.ProxyDenyUnresolved || opt.proxyIdleSpecified() {

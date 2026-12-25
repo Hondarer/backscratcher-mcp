@@ -112,3 +112,26 @@ func TestParseEventsFields(t *testing.T) {
 		t.Errorf("named fields: %v", got)
 	}
 }
+
+// log_query starts wevtutil, so --allow-command and --deny-command apply to it.
+func TestLogQueryFollowsCommandPolicy(t *testing.T) {
+	for _, c := range []struct {
+		opts policy.Options
+		in   LogQueryInput
+		ok   bool
+	}{
+		{policy.Options{AllowCommands: []string{"git"}}, LogQueryInput{}, false},
+		{policy.Options{AllowCommands: []string{"git"}}, LogQueryInput{Priority: "loud"}, false},
+		{policy.Options{AllowCommands: []string{"wevtutil"}}, LogQueryInput{}, true},
+		{policy.Options{DenyCommands: []string{`wevtutil qe Security`}}, LogQueryInput{Log: "Security"}, false},
+		{policy.Options{DenyCommands: []string{`wevtutil qe Security`}}, LogQueryInput{}, true},
+	} {
+		pol, err := policy.New(c.opts, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := (&Deps{Policy: pol}).checkPolicy(c.in); (err == nil) != c.ok {
+			t.Errorf("%+v with %+v: %v, want allowed %v", c.in, c.opts, err, c.ok)
+		}
+	}
+}

@@ -13,7 +13,7 @@ Table: Development environment
 |---|---|
 | Go | 1.26 or later (`go` directive in `go.mod`). The version used to build is the `toolchain` line ([Dependencies](#dependencies)) |
 | make | GNU make. On Windows, `sh` (Git for Windows or MSYS2) must be on PATH (the `Makefile` recipes assume a POSIX shell; without `sh`, GNU make falls back to cmd.exe and `make build` and others fail) |
-| Optional | node (skill Node.js tests), shellcheck (static check of skill shell scripts), and python3 and ruff (checks of the Python scripts). `make check` skips a check when its tool is missing. govulncheck needs no separate install, as it runs with `go tool govulncheck` from the `tool` directive in `go.mod` |
+| Optional | bash (the shell completion check), node (skill Node.js tests), shellcheck (static check of skill shell scripts), and python3 and ruff (checks of the Python scripts and the version range table test). `make check` skips a check when its tool is missing. govulncheck needs no separate install, as it runs with `go tool govulncheck` from the `tool` directive in `go.mod` |
 | OS | Linux, macOS, or Windows (cross-compilation builds all targets on a single machine) |
 
 Builds have no external C library dependencies and are always statically linked with `CGO_ENABLED=0`.
@@ -30,7 +30,7 @@ Table: make targets
 | `make size` | Builds the linux/amd64 binary `dist/backscratcher-linux-amd64` with the release flags (`CGO_ENABLED=0`, `-trimpath`, `-ldflags "-s -w"`), prints its size, then builds an unstripped binary (in `dist/size/`) and prints a table of the symbol size per module aggregated with `go tool nm -size` ([Binary size](#binary-size)) |
 | `make dns-lib` | Builds the remote DNS adapter `dist/libbackscratcher_dns-linux-<arch>.so` for the host architecture (Linux only; fails if it requires glibc symbols newer than 2.17) |
 | `make release` | Builds Release archives in `dist/release/` ([Releases](#releases)) |
-| `make check` | Runs the same checks as the Linux jobs of CI ([Checks run by make check](#checks-run-by-make-check)) |
+| `make check` | Runs the checks shared with the Linux jobs of CI ([Checks run by make check](#checks-run-by-make-check)) |
 | `make test` | Runs tests across all packages |
 | `make test-race` | Runs tests across all packages with the race detector (`go test -race`) |
 | `make cover` | Runs tests across all packages with `go test -coverprofile=dist/coverage.out`, writes a Markdown table of statement coverage per package and in total to `dist/coverage.md`, and prints it. Package rates are weighted by statements (the same as the `coverage:` line of `go test`); the total is the `total:` line of `go tool cover -func`. There is no minimum rate |
@@ -57,9 +57,11 @@ Table: Checks run by make check
 | `check-node` | Skill Node.js tests |
 | `check-shellcheck` | `shellcheck` |
 | `check-python` | The Python script checks (`python3 -m py_compile` and `ruff check`) |
+| `check-engine-range` | The version range table test (`engine-range.test.py`) |
+| `check-completion` | The shell completion check (`scripts/check-completion.sh`; zsh and fish only when they are installed) |
 | `check-vulncheck` | `govulncheck` (`go tool govulncheck ./...`) |
 
-When node, shellcheck, python3, or ruff is missing, it prints that the check was skipped and continues (all of them are required in CI). Container-based skill tests and `sudo` tests are not included.
+When bash, node, shellcheck, python3, or ruff is missing, it prints that the check was skipped and continues (all of them are required in CI). Of the checks that the Linux jobs of CI run, it does not include the coverage measurement (`make cover`), the container-based skill tests, and the `sudo` tests.
 
 ### Binary size
 
@@ -97,8 +99,10 @@ The distribution stays a single binary with all features. No lightweight edition
 
 ## Source layout
 
+The following list is an excerpt. For `internal/tools/`, it names only the files that implement tools and the main shared code.
+
 ```text
-cmd/backscratcher/        Entry point (early handling of the group watcher, the sudo and SSH askpass, the environment writer and the ssh and scp names, dispatch by the subcommand table (root()), --mcp flag parsing, audit log init, stdio server startup)
+cmd/backscratcher/        Entry point (early handling of the group watcher, the watcher that cleans up remote-dns settings, the sudo and SSH askpass, the environment writer and the ssh and scp names, dispatch by the subcommand table (root()), --mcp flag parsing, audit log init, stdio server startup)
 internal/sessionenv/   Capturing setup command environment diffs, snapshots, and storing the session environment and startup initialization state
 internal/server/       MCP server construction (policy resolution, passing runtime components (Session), tool registration, initialization guidance)
 internal/policy/       Policy parsing and checks (tool selection, allowed paths, allowed/denied commands, destination hosts, env var filtering, confirmation, redaction), remote forward listen port ranges
@@ -116,6 +120,9 @@ internal/tools/        Tool implementations
   files_read.go        fs_read
   files_write.go       fs_write
   edit.go              fs_edit
+  diff.go              fs_diff
+  archive.go           archive_list, archive_read
+  batch.go             batch_call
   data_query.go        data_query (jq queries)
   sqlite_query.go      sqlite_query (read-only SQLite)
   fs_du*.go            fs_du (OS-specific stat reading)
@@ -127,12 +134,17 @@ internal/tools/        Tool implementations
   glob.go              Glob matching (**, {a,b})
   system.go            exec_sudo, sys_get_info, proc_list
   processes_*.go       OS-specific proc_list implementations (/proc, Windows API)
-  net*.go              net_request_http, net_exchange, net_check, net_list_listeners, net_list_interfaces
+  net*.go              net_request_http, net_exchange, net_check, net_list_listeners, net_list_interfaces, net_list_connections, net_get_config
   listen_*.go          OS-specific net_list_listeners implementations (/proc/net, netstat)
   admin.go             Input/output types and shared logic for proc_kill, svc_*, log_query, disk_list
   admin_*.go           OS-specific administration (systemd / journald, Service Control Manager / Event Log)
   registry*.go         reg_read, reg_write, reg_delete (Windows)
-internal/bridge/       backscratcher bridge (local relay (Relay: one target shared by several clients), transfer_push, transfer_pull, proxy and forward tools)
+  log_*.go             log_read_file
+  container*.go        container_list, container_logs
+  sched*.go            sched_list
+  proc_inspect*.go     proc_inspect
+  register_sysinfo.go  registration of net_list_connections, net_get_config, proc_inspect
+internal/bridge/       backscratcher bridge (local relay (Relay: one target shared by several clients), transfer_push, transfer_pull, proxy and forward tools, dns_status)
 internal/session/      backscratcher session (resident relay, Unix domain socket, detaching, confirmation in the terminal, status, stop, list)
 internal/cli/          backscratcher call and backscratcher tools (argument conversion by the input schema, output)
 internal/cmdline/      Command-line conventions (exit codes, subcommand tables and help, option parsing)
@@ -246,7 +258,7 @@ Follow these rules when modifying the codebase.
     - A cancelled request does not return a partial result as a success but returns the error of `ctx`. The wait for one OS call that has already started is not interrupted.
 - **Keep code comments in English**: Write comments in Go files, shell scripts, Makefiles, workflows, and `SKILL.md` in English (preserve Japanese strings in test data).
 - **Maintain Japanese documentation as the single source of truth (SSOT)**: `docs/ja/` is the SSOT and `docs/en/` contains English translations. Update `docs/ja/` first and reflect changes in `docs/en/` in the same change. If they differ, the Japanese version takes precedence. `README.md` and `docs/README.md` include both English and Japanese in that order.
-- **Write documents as the final specification**: Documents describe use cases, procedures, verified scope, and limitations. Work history (dates, who confirmed what, investigation steps, log excerpts) goes to `docs/prompts/past/` instead. See [AGENTS.md](../../AGENTS.md#documentation-policy) for details.
+- **Write documents as the final specification**: Documents describe use cases, procedures, verified scope, and limitations. Work history (dates, who confirmed what, investigation steps, log excerpts) goes to `docs/prompts/` instead. See [AGENTS.md](../../AGENTS.md#documentation-policy) for details.
 - **Captions**: Place a single line `Table: <description>` on the line before each table, separated by a blank line. Place a single line `Figure: <description>` on the line after each Mermaid code block, separated by a blank line. When a code block needs a caption, place a single line `CodeBlock: <description>` on the line after it, separated by a blank line, and write file paths in it as inline code. A code fence holds only the name of the language (GitHub does not show attributes such as `{.json caption="..."}`).
 - **Heading numbers**: Do not number document headings. As an exception, procedure headings in `SKILL.md` are numbered because the body text refers to them by number (such as "step 5.2").
 
@@ -414,7 +426,7 @@ Table: CI jobs
 
 Additional notes on the jobs:
 
-- **Ubuntu checks and `Makefile`**: The checks shared with `make check` are defined in the `Makefile`, and CI calls targets such as `make check-modes`. The exceptions are `go vet` for the runner's own OS and `go test`, which CI runs directly without a target. `make check` runs the same checks on a development machine ([Checks run by make check](#checks-run-by-make-check)). `govulncheck` runs at the version from the `tool` directive in `go.mod` ([Pinned versions](#pinned-versions)).
+- **Ubuntu checks and `Makefile`**: The checks shared with `make check` are defined in the `Makefile`, and CI calls targets such as `make check-modes`. The exceptions are `go vet` for the runner's own OS and `go test`, which CI runs directly without a target. `make check` runs the shared checks on a development machine ([Checks run by make check](#checks-run-by-make-check)). `govulncheck` runs at the version from the `tool` directive in `go.mod` ([Pinned versions](#pinned-versions)).
 - **`sudo` job verification**: Password-authenticated `sudo` tests run on `ubuntu-latest` (sudo-rs) and `ubuntu-24.04` (traditional sudo).
     - The sudoers file for `bstest` (`timestamp_timeout=0`) gets `Defaults:bstest !use_pty` on the first run and `Defaults:bstest use_pty` (replacing that line) on the second run.
     - Before each run's tests, the job verifies both settings by behavior and prints one line (`timestamp_timeout=0: applied`, `use_pty=off`, etc.): `timestamp_timeout=0` is confirmed when `sudo -n true` fails right after `sudo -A true`, and `use_pty` is checked inside a pseudo-terminal created by `script` by comparing `tty` outside `sudo` with `tty` inside a `sudo`-launched command (same = disabled, different = enabled). Any unexpected result fails the job.
@@ -462,7 +474,7 @@ The `ssh-windows` job uses the OpenSSH server of the `windows-latest` runner its
 1. Enables and starts the OpenSSH server and prints its version. It installs the server with `Add-WindowsCapability` when missing.
 2. Registers the test key. For an administrator user, it uses `administrators_authorized_keys` and sets its ACL.
 3. Checks deployment and a session over SSH from Git for Windows bash to `127.0.0.1` for each default shell of sshd (unset (cmd), Windows PowerShell 5.1, PowerShell 7, Git for Windows bash). It also checks `probe.sh` over a nested route through the same sshd twice with that shell as the jump host (`ssh-windows.test.sh`).
-4. Creates a local user whose name contains a space and checks deployment over SSH as that user (`ssh-windows-space.test.sh`). It skips with a warning when the user or a short name cannot be prepared.
+4. Creates a local user whose name contains a space and checks deployment over SSH as that user (`ssh-windows-space.test.sh`). It skips with a warning when the user or a short name cannot be prepared. It also checks that `net_list_listeners` and `net_list_connections` return process names over the connection of this user, who is not an administrator.
 
 ### Link check of the documents
 
@@ -618,9 +630,9 @@ Figure: Dependencies of the multiplexed channel and related packages
 - **`internal/sshpass/`**: Implements storing SSH passwords and answering the prompts of `ssh`.
     - `backscratcher ssh-pass`: Manages the store (DPAPI and a user-only DACL on Windows).
     - `backscratcher ssh` and `backscratcher scp`, including wrappers under the names `ssh` and `scp`: Check the version with `ssh -V`, set `SSH_ASKPASS`, and run the other `ssh` or `scp` in `PATH` (exec on Linux and macOS, a child in a Job Object on Windows).
-    - `Serve`: Answers when `ssh` invokes it. It is checked first in `main` because `SSH_ASKPASS` may point to a link named `ssh`. It answers only `ssh`-formatted prompts (`USER@HOST's password:`, and `(USER@HOST) Password:` from 8.5 on). A second prompt from the same `ssh` process means that the stored password was rejected. The process is identified by PID and start time (using the outermost consecutive `ssh.exe` ancestor on Windows to account for Git for Windows fork emulation).
+    - `Serve`: Answers when `ssh` invokes it. `main` checks it before the `ssh` and `scp` names because `SSH_ASKPASS` may point to a link named `ssh`. It answers only `ssh`-formatted prompts (`USER@HOST's password:`, and `(USER@HOST) Password:` from 8.5 on). A second prompt from the same `ssh` process means that the stored password was rejected. The process is identified by PID and start time (using the outermost consecutive `ssh.exe` ancestor on Windows to account for Git for Windows fork emulation).
     - `Env`: `bridge` uses it to build the environment before starting `ssh`.
-- **`internal/remotedns/`**: Implements the target-side UNIX domain socket listener, remote DNS adapter (`preload.c`) placement, the loopback DNS server (`stub.go`, used on Windows targets), Windows resolver configuration (`osconfig_windows.go`, `--remote-dns-configure`), and `bridge`-side name resolution on top of `internal/channel/`.
+- **`internal/remotedns/`**: Implements the target-side UNIX domain socket listener, remote DNS adapter (`preload.c`) placement, the loopback DNS server (`stub.go`, used with `--remote-dns-listen`), changing and restoring the resolver configuration of Windows and Linux (`osconfig_windows.go`, `osconfig_linux.go`, `--remote-dns-configure`), and `bridge`-side name resolution on top of `internal/channel/`.
 
 ### Protocol v3 (internal/channel/)
 
@@ -630,6 +642,7 @@ Both directions start with an 8-byte preamble (`\x00BSCH\x03\x00\x00`), followed
 
 - **High-frequency (raw binary)**: `DATA` (up to 32 KiB), `MCP`, `MCP_PART` (splitting MCP messages above 64 KiB into 32 KiB chunks), 4-byte `WINDOW`, 8-byte `ACK`, and 8-byte `PING`/`PONG` nonces.
 - **Low-frequency control (JSON)**: `HELLO`, `OPEN`, `OPEN_RESULT`, `CLOSE`, `LISTEN`, `LISTEN_RESULT`, `UNLISTEN`, and `REPORT`.
+- **No payload**: `READY` and `HALF_CLOSE` (the end of sending in one direction of a stream).
 
 The target peeks the first incoming byte: `0x00` enters the v3 binary handshake, while any other byte is replayed into plain JSON-RPC to inspect the first message. Legacy v2/v1 notifications (`backscratcher/channel/*` and `backscratcher/proxy/*`) fail with an error that asks to update both ends. Standard MCP traffic passes through unchanged unless the target has `--permit-proxy` or `--remote-dns` (the options that permit port forwarding alone do not prevent it).
 
@@ -643,7 +656,7 @@ Either side can open streams (`bridge` uses odd IDs, the target uses even IDs). 
 - Reserved exclusively for `KindDNS`: `ReservedDNSStreams = 8` (`MaxNonDNSStreams = 56` for non-DNS kinds combined; `KindDNS` may also use idle shared slots up to 64)
 - `KindTransfer` limit: `MaxTransferStreams = 16`
 
-Streams opened from the target side are restricted to negotiated features: port forwarding (`forward`) accepts only incoming connections for remote forwards registered by `bridge` via `listen`, proxy streams (`http`, `connect`) accept only destinations allowed by `bridge`'s `--proxy-allow-host` / `--proxy-deny-host` rules, and name resolution streams (`dns`) perform only name resolution via `bridge`'s resolver.
+Streams opened from the target side are restricted to negotiated features: port forwarding (`forward`) accepts only incoming connections for remote forwards registered by `bridge` via `listen`, proxy streams (`http`, `connect`) accept only destinations allowed by `bridge`'s [destination rules](client-proxy.md#destination-allow-and-deny-rules) (`--proxy-allow-host`, `--proxy-deny-host`, and others), and name resolution streams (`dns`) perform only name resolution via `bridge`'s resolver.
 
 #### Scheduling, flow control, and keepalive
 
@@ -1024,7 +1037,7 @@ When connecting to the Windows host via Remote Desktop (`mstsc`), WSLg windows m
 
 ### Shell helpers shared by the skills
 
-The POSIX sh helpers shared by three skills (`backscratcher-connect`, `backscratcher-code-server` and `backscratcher-vscode-remote-ssh`) are `die`, `require_cmd`, `sh_quote`, `sha256_of`, `sha256_verify`, `free_kib`, `free_mib`, `require_proc` and `proc_pids`. Their source of truth is `scripts/skill-lib/posix.sh` in the repository root.
+The POSIX sh helpers shared by three skills (`backscratcher-connect`, `backscratcher-code-server` and `backscratcher-vscode-remote-ssh`) are `die`, `require_cmd`, `sh_quote`, `plain_word`, `hop_quote`, `sha256_of`, `sha256_verify`, `free_kib`, `free_mib`, `require_proc` and `proc_pids`. Their source of truth is `scripts/skill-lib/posix.sh` in the repository root.
 
 - **Copies**: A skill is distributed on its own, so each skill carries a copy with the same content as `scripts/lib/posix.sh`, and its scripts source that copy. Do not edit a copy: edit the source and copy it to the three skills.
 - **Check**: `go test ./internal/skilllib` checks that every copy is byte-identical to the source and that the list of skills that carry a copy (`skills` in the test) is complete; CI runs it with `go test`.
@@ -1035,7 +1048,7 @@ The POSIX sh helpers shared by three skills (`backscratcher-connect`, `backscrat
 The scripts in `.agents/skills/backscratcher-vscode-remote-ssh/` are split into client scripts (`scripts/client/`, sh and PowerShell) and target scripts (`scripts/linux/`, POSIX sh). Keep comments and output in English using ASCII characters only.
 
 - Do not widen the scope of what is stopped and deleted beyond the following, so that other VS Code installations of the same user (an ordinary Remote - SSH connection, Remote - WSL and so on) are left alone.
-    - Processes to stop: Only processes whose command line starts with `$HOME/.vscode-server`, and the terminal shells started from them, that have the environment variable mark `BACKSCRATCHER_VSCODE_SKILL=1` (passed by the skill's sshd with `SetEnv`) in `/proc/<PID>/environ` (`skill_pids` in `common.sh`). Processes without the mark (`other_pids`) are treated as a server the user started with an ordinary Remote - SSH connection and are never stopped.
+    - Processes to stop: Only processes whose command line starts with `$HOME/.vscode-server`, and the terminal shells started from them, that have the environment variable mark `BACKSCRATCHER_VSCODE_SKILL=1` (passed by the skill's sshd with `SetEnv`) in `/proc/<PID>/environ` (`skill_pids` in `common.sh`). A terminal shell is told by the form `bash --init-file`, or by having `TERM_PROGRAM=vscode` and leading a session with a controlling terminal, except in `tmux` or `screen` (`TMUX` or `STY` is set) (`skill_terminals`). Processes without the mark (`other_pids`) are treated as a server the user started with an ordinary Remote - SSH connection and are never stopped.
     - Versions to delete: Only those that have the `place.sh` wrapper `code-<commit>`.
     - `code-*` and `vscode-*` in the temporary directory (`TMPDIR`, default `/tmp`): Removed only when no process of `$HOME/.vscode-server` remains.
 - Version pinning relies on the environment variable `VSCODE_CLI_INITIAL_AH_VERSION` in the wrapper `~/.vscode-server/code-<commit>` written by `place.sh`. If a VS Code update stops honoring it, `status.sh` warns.

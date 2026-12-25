@@ -443,14 +443,20 @@ func (c *copier) tree(src, dst string, info fs.FileInfo) error {
 	})
 }
 
-// dir creates the directory dst, or accepts one that already exists. An existing file or symbolic
-// link (even one to a directory) is an error: files written below it would land wherever the link points.
+// dir creates the directory dst with perm, whatever the umask is, or accepts one that already
+// exists and leaves its permissions as they are. An existing file or symbolic link (even one to a
+// directory) is an error: files written below it would land wherever the link points.
 func (c *copier) dir(dst string, perm fs.FileMode) error {
 	if err := guard(c.ctx, dst); err != nil {
 		return err
 	}
 	err := os.Mkdir(dst, perm)
 	if err == nil {
+		if made, err := os.Lstat(dst); err == nil && runtime.GOOS != "windows" {
+			// Give back the bits that the umask removed, and keep a setgid bit inherited from the
+			// parent. Not every file system has permissions, so a failure is no error.
+			_ = os.Chmod(dst, perm|made.Mode()&fs.ModeSetgid)
+		}
 		c.created = append(c.created, dst)
 		c.st.dirs++
 		return nil
@@ -466,7 +472,7 @@ func (c *copier) dir(dst string, perm fs.FileMode) error {
 
 // file copies a regular file. A new file is written in place; an existing one (with overwrite) is
 // written to a temporary file beside it and renamed over it, which also replaces a symbolic link
-// instead of writing through it.
+// instead of writing through it. The copy gets the permissions of the source, whatever the umask is.
 func (c *copier) file(src, dst string, info fs.FileInfo) error {
 	if err := c.ctx.Err(); err != nil {
 		return err
@@ -500,6 +506,9 @@ func (c *copier) file(src, dst string, info fs.FileInfo) error {
 		w = progressWriter{w: out, cp: c.progress, name: filepath.Base(src)}
 	}
 	n, err := copyContext(c.ctx, w, in)
+	if err == nil && runtime.GOOS != "windows" {
+		_ = out.Chmod(info.Mode().Perm()) // the bits that the umask removed; not every file system has them
+	}
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}

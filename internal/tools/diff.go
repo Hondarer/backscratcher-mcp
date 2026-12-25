@@ -43,7 +43,7 @@ type FsDiffInput struct {
 	ContextLines     *int   `json:"context_lines,omitempty" jsonschema:"context lines around each change (default 3, max 50; larger or negative values are an error)"`
 	IgnoreWhitespace bool   `json:"ignore_whitespace,omitempty" jsonschema:"ignore differences in spaces, tabs, line endings, and a missing final newline (leading, trailing and repeated whitespace)"`
 	Charset          string `json:"charset,omitempty" jsonschema:"encoding of both files: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
-	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes of diff to return (default and max: the server output limit; larger values are an error); a longer diff is cut at a hunk boundary and truncated is set"`
+	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes of diff to return (default and max: the server output limit; larger values are an error); a longer diff is cut at a hunk boundary (at a line boundary when the first hunk alone is longer) and truncated is set"`
 }
 
 // PathArgs passes both files to the policy check as read targets.
@@ -294,7 +294,8 @@ func backtrack(trace [][]int32, n, m int) []diffEdit {
 }
 
 // formatUnified renders the blocks as a unified diff of at most limit bytes. It cuts at a hunk
-// boundary when it can; a first hunk over the limit is cut at a line.
+// boundary when it can; a first hunk over the limit is cut at a line, and left out (hunks is 0) when
+// no line fits after its header. The two file name lines are always returned, even over the limit.
 func formatUnified(nameA, nameB string, a, b []diffLine, blocks []diffBlock, ctxLines, limit int) (diff string, hunks int, truncated bool) {
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "--- %s\n+++ %s\n", nameA, nameB)
@@ -342,13 +343,11 @@ func formatUnified(nameA, nameB string, a, b []diffLine, blocks []diffBlock, ctx
 				s := h.String()
 				if room := limit - sb.Len(); room > 0 {
 					s = s[:room]
-					if cut := strings.LastIndexByte(s, '\n'); cut >= 0 {
-						s = s[:cut+1]
-					} else {
-						s = ""
+					s = s[:strings.LastIndexByte(s, '\n')+1]
+					if strings.Count(s, "\n") > 1 { // more than the @@ line
+						sb.WriteString(s)
+						hunks++
 					}
-					sb.WriteString(s)
-					hunks++
 				}
 			}
 			return sb.String(), hunks, true

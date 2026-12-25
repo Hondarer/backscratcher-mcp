@@ -47,7 +47,7 @@ backscratcher bridge --proxy \
     --proxy-allow-host 'auth.vendor.example:443' \
     --forward-local-allow-host '127.0.0.1:80[0-7]?' -- \
     ssh -T target /path/to/backscratcher --mcp \
-    --permit-proxy --permit-forward-local
+    --allow-write --permit-proxy --permit-forward-local
 ```
 
 code-server launched through `job_start` receives `HTTP_PROXY`, `HTTPS_PROXY`, and their lowercase variants, which terminal children normally inherit.  
@@ -55,7 +55,8 @@ Enable the proxy before starting code-server.
 Check that the CLI supports an authenticated HTTP proxy and that shell configuration does not override these variables.  
 Proxy URLs contain credentials: do not print them with `env` or `printenv`.
 
-`NO_PROXY` is inherited as is.  
+`backscratcher` does not change `NO_PROXY` and passes it on as is.  
+When `HTTP_PROXY` or `HTTPS_PROXY` is set, `start` of code-server keeps the existing entries of `NO_PROXY` and adds those of `127.0.0.1`, `localhost`, and `::1` that are missing ([Installing additional extensions](code-server.md#installing-additional-extensions)).  
 If an external API matches `NO_PROXY`, the CLI attempts a direct connection without using the proxy, so review `NO_PROXY` for the target.  
 Allow destinations for login, token refresh, and required additional features as well as inference.  
 Use `proxy_status` to investigate denials.
@@ -165,11 +166,11 @@ The `backscratcher-connect` skill deploys the shared library for name resolution
 
 Table: Copilot destinations
 
-| Purpose | Destinations | Status |
+| Purpose | Destinations | Notes |
 | --- | --- | --- |
-| Login, API, and inference | `github.com:443`, `api.github.com:443`, `*.githubcopilot.com:443`, `copilot-proxy.githubusercontent.com:443` | Authentication and conversational responses verified with this set |
-| Copilot Chat BYOK model catalog (`https://main.vscode-cdn.net/extensions/copilotChat.json`) | `main.vscode-cdn.net:443` | Retrieval verified after allowing it |
-| Installing Copilot CLI on the target for a VS Code "New Copilot CLI Session" | `gh.io:443`, `raw.githubusercontent.com:443`, `release-assets.githubusercontent.com:443` | Installation and session start verified with the three allowed. Without them the installation fails with `403` |
+| Login, API, and inference | `github.com:443`, `api.github.com:443`, `*.githubcopilot.com:443`, `copilot-proxy.githubusercontent.com:443` | Needed to use Copilot |
+| Copilot Chat BYOK model catalog (`https://main.vscode-cdn.net/extensions/copilotChat.json`) | `main.vscode-cdn.net:443` | Needed only to fetch the catalog |
+| Installing Copilot CLI on the target for a VS Code "New Copilot CLI Session" | `gh.io:443`, `raw.githubusercontent.com:443`, `release-assets.githubusercontent.com:443` | When not allowed, the installation fails with `403` |
 | Copilot CLI auto-update | `release-assets.githubusercontent.com:443` | When not allowed, the CLI shows `Error auto updating: TypeError: fetch failed` at startup and the proxy history records a denial of this destination. CLI use is unaffected |
 
 At startup, the in-editor Copilot Chat fetches the known-model catalog for [BYOK](#byok-models-the-user-provides) from `main.vscode-cdn.net` ([fetching implementation](https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/byok/vscode-node/byokContribution.ts)).  
@@ -301,6 +302,9 @@ Table: Copilot CLI verified scope
 | Shutdown (MCP disconnect terminates and removes target `backscratcher`, code-server tree, terminal shells, Copilot CLI, listening ports, and DNS/proxy temp dirs; installed files, credentials, and work files remain) | Verified | Oracle Linux 10.2 Podman container environment above |
 | SSH connections over ordinary TCP | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`), connected with `ssh`. Copilot CLI 1.0.123 in the code-server terminal signed in with a device code and answered through the client HTTP proxy alone |
 | Multiple connections (startup, authentication state, disconnect effects across connections) | Verified | A second connection to the same container (through the sshd of the VS Code skill) used the signed-in state, and answers still came after the first connection ended with `session stop` |
+| Authentication and conversational responses with only the four "Login, API, and inference" [destinations](#copilot-destinations) allowed | Verified | Oracle Linux 10.2 Podman container environment above |
+| Fetching the BYOK model catalog (`copilotChat.json`) | Verified | Oracle Linux 10.2 Podman container environment above. Fetched directly from the target after allowing `main.vscode-cdn.net:443` |
+| Installing Copilot CLI on the target through a VS Code "New Copilot CLI Session" | Verified | See the [verified scope of the VS Code Remote - SSH connection](vscode-remote-ssh.md#verified-scope) |
 
 ### BYOK
 
@@ -334,7 +338,7 @@ Table: Other CLIs verified scope
 | Target | Status | Method and environment |
 | --- | --- | --- |
 | Startup (`--version`) of agy 1.4.12, Claude Code 2.1.316, Codex 0.166.0, Grok 1.0.70 | Verified | Local Linux x86_64, both standalone and through local `backscratcher` PTY `job_start` (on a read-only file system Codex warns that it cannot create its PATH alias, without affecting version output) |
-| Source verification, target deployment, authentication, and inference of agy 1.5.26, Claude Code 2.1.332, Codex 0.174.0, and Grok 1.0.106 | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`). The distributions, fetched and checked locally, were placed in `~/.local/share/backscratcher-coding-agents/<CLI>/<version>/`, their SHA-256 checked again on the target, and `--version` confirmed. Each signed in and answered through the client HTTP proxy of backscratcher v20261208.1.0 alone |
+| Source verification (except Grok), target deployment, authentication, and inference of agy 1.5.26, Claude Code 2.1.332, Codex 0.174.0, and Grok 1.0.106 | Verified | An Oracle Linux 9.8 container attached only to an internal network with no route outside (Podman, reached through a jump container with `ProxyCommand` and `ssh -W`). The distributions, fetched locally (and, except Grok, checked against the hash of the source), were placed in `~/.local/share/backscratcher-coding-agents/<CLI>/<version>/`, their SHA-256 checked again on the target, and `--version` confirmed. Each signed in and answered through the client HTTP proxy of backscratcher v20261208.1.0 alone |
 
 Sources, checks, authentication methods, and allowed destinations are as follows.  
 The allowed destinations are those `proxy_status` recorded as allowed.
@@ -346,7 +350,7 @@ Table: Other CLIs sources and allowed destinations
 | agy 1.5.26 | The URL in `linux_amd64.json` read by `https://antigravity.google/cli/install.sh` (`cli_linux_x64.tar.gz`) | Matches the SHA-512 in the manifest | Google sign-in in a browser | `oauth2.googleapis.com`, `www.googleapis.com`, `daily-cloudcode-pa.googleapis.com`, `aicode.googleapis.com`, `play.googleapis.com` |
 | Claude Code 2.1.332 | `claude-code-releases/2.1.332/linux-x64/claude` (the version `stable` points to) | Matches the `linux-x64` SHA-256 in `manifest.json` at the same location | Pasting a URL and a code | Not recorded (beyond the number of events `proxy_status` keeps) |
 | Codex 0.174.0 | `codex-package-x86_64-unknown-linux-musl.tar.gz` of `rust-v0.174.0` in GitHub `openai/codex` | Matches the GitHub digest | `codex login --device-auth` | `auth.openai.com`, `chatgpt.com`, `ab.chatgpt.com` |
-| Grok 1.0.106 | `https://x.ai/cli/grok-1.0.106-linux-x86_64` (the version `https://x.ai/cli/stable` points to) | No official hash is published; the SHA-256 of the downloaded file was recorded | Device sign-in | `auth.x.ai`, `cli-chat-proxy.grok.com`, `grok.com`, `storage.googleapis.com` |
+| Grok 1.0.106 | `https://x.ai/cli/grok-1.0.106-linux-x86_64` (the version `https://x.ai/cli/stable` points to) | Not checked against the source, because no official hash is published | Device sign-in | `auth.x.ai`, `cli-chat-proxy.grok.com`, `grok.com`, `storage.googleapis.com` |
 
 ### Recording validation
 

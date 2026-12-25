@@ -111,7 +111,7 @@ func TestSearchGrepCursorTreeChanges(t *testing.T) {
 	if len(first.Matches) != 4 || first.NextCursor == "" {
 		t.Fatalf("first page = %+v", first)
 	}
-	// The cursor ends in a.txt (after hit b2 or in a/x.txt). Add files before and after, delete one after.
+	// The cursor ends in a.txt (after hit b2). Add files before and after, delete one after.
 	os.WriteFile(filepath.Join(root, "a", "new.txt"), []byte("hit early\n"), 0o644)
 	os.WriteFile(filepath.Join(root, "e.txt"), []byte("hit late\n"), 0o644)
 	os.Remove(filepath.Join(root, "c.txt"))

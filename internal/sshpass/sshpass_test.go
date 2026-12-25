@@ -212,7 +212,6 @@ func TestServeNext(t *testing.T) {
 	}
 }
 
-// storeDir returns an empty password directory that only the user can use (a test directory is mode 0755).
 // storeDir returns a password directory that Set creates for the user alone (ownerdir.Ensure), so
 // that it passes the check on Windows too, where the temporary directory may allow others.
 func storeDir(t *testing.T) string {

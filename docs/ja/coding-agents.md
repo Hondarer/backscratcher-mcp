@@ -48,7 +48,7 @@ backscratcher bridge --proxy \
     --proxy-allow-host 'auth.vendor.example:443' \
     --forward-local-allow-host '127.0.0.1:80[0-7]?' -- \
     ssh -T target /path/to/backscratcher --mcp \
-    --permit-proxy --permit-forward-local
+    --allow-write --permit-proxy --permit-forward-local
 ```
 
 `job_start` で起動する code-server には `HTTP_PROXY`、`HTTPS_PROXY` と小文字版が設定され、ターミナルの子プロセスにも通常は継承されます。  
@@ -56,7 +56,8 @@ backscratcher bridge --proxy \
 CLI が認証付き HTTP プロキシに対応しているか、シェル設定が環境変数を上書きしていないかを確認してください。  
 プロキシ URL には認証情報が含まれるため、`env` や `printenv` で出力しないでください。
 
-`NO_PROXY` はそのまま継承されます。  
+`backscratcher` は `NO_PROXY` を変えず、そのまま引き継ぎます。  
+code-server の `start` は、`HTTP_PROXY` か `HTTPS_PROXY` が設定されている場合、既存の項目を残したまま、`127.0.0.1`、`localhost`、`::1` のうち足りないものを `NO_PROXY` に加えます ([個別の拡張機能の追加導入](code-server.md#個別の拡張機能の追加導入))。  
 外部 API が `NO_PROXY` に含まれているとプロキシを通さず直接通信を試みるため、接続先に合わせて見直してください。  
 許可先には推論 API だけでなく、ログイン、トークン更新、必要な追加機能の宛先も含めてください。  
 拒否の調査には `proxy_status` を使用してください。
@@ -166,11 +167,11 @@ Copilot CLI の内蔵 Web Fetch も接続前に名前解決を行うため、`We
 
 Table: Copilot の許可先
 
-| 用途 | 許可先 | 状態 |
+| 用途 | 許可先 | 備考 |
 | --- | --- | --- |
-| ログイン、API、推論 | `github.com:443`、`api.github.com:443`、`*.githubcopilot.com:443`、`copilot-proxy.githubusercontent.com:443` | この組み合わせで認証と対話応答を検証済 |
-| Copilot Chat の BYOK モデル一覧 (`https://main.vscode-cdn.net/extensions/copilotChat.json`) | `main.vscode-cdn.net:443` | 許可後の取得を検証済 |
-| VS Code の「新しい Copilot CLI セッション」による接続先への Copilot CLI の導入 | `gh.io:443`、`raw.githubusercontent.com:443`、`release-assets.githubusercontent.com:443` | 3 つを許可して導入とセッションの開始を検証済。許可しない場合は導入が `403` で失敗する |
+| ログイン、API、推論 | `github.com:443`、`api.github.com:443`、`*.githubcopilot.com:443`、`copilot-proxy.githubusercontent.com:443` | Copilot の利用に必要 |
+| Copilot Chat の BYOK モデル一覧 (`https://main.vscode-cdn.net/extensions/copilotChat.json`) | `main.vscode-cdn.net:443` | 一覧を取得する場合だけ必要 |
+| VS Code の「新しい Copilot CLI セッション」による接続先への Copilot CLI の導入 | `gh.io:443`、`raw.githubusercontent.com:443`、`release-assets.githubusercontent.com:443` | 許可しない場合は導入が `403` で失敗する |
 | Copilot CLI の自動更新 | `release-assets.githubusercontent.com:443` | 未許可では起動時に `Error auto updating: TypeError: fetch failed` と表示され、プロキシ履歴にこの宛先の拒否が記録される。CLI の利用には影響しない |
 
 画面内の Copilot Chat は、起動時に [BYOK](#byok-利用者が用意するモデル) の既知モデル一覧を `main.vscode-cdn.net` から取得します ([取得処理の実装](https://github.com/microsoft/vscode/blob/main/extensions/copilot/src/extension/byok/vscode-node/byokContribution.ts))。  
@@ -305,6 +306,9 @@ Table: Copilot CLI の検証済みの範囲
 | 終了 (MCP 切断による `backscratcher`・code-server・ターミナル・Copilot CLI・待ち受けポート・一時ディレクトリの終了と削除。配置物・認証情報・作業ファイルは残存) | 検証済 | 上記の Oracle Linux 10.2 の Podman コンテナー環境 |
 | 通常の TCP による SSH 接続経路 | 検証済 | 外部への経路がない内部ネットワークだけにつながる Oracle Linux 9.8 のコンテナー (Podman。踏み台のコンテナーを `ProxyCommand` の `ssh -W` で経由) へ `ssh` で接続し、code-server のターミナルから Copilot CLI 1.0.123 にデバイス コードでサインインして、クライアント経由 HTTP プロキシだけを通して応答が返った |
 | 複数接続 (別接続の起動・認証状態・切断の影響) | 検証済 | 同じコンテナーへの 2 つ目の接続 (VS Code スキルの sshd を経由) でサインインの状態が使え、1 つ目の接続を `session stop` で終えた後も応答が返った |
+| [許可先](#copilot-の許可先) の「ログイン、API、推論」の 4 つだけを許可した認証と対話応答 | 検証済 | 上記の Oracle Linux 10.2 の Podman コンテナー環境 |
+| BYOK モデル一覧 (`copilotChat.json`) の取得 | 検証済 | 上記の Oracle Linux 10.2 の Podman コンテナー環境。`main.vscode-cdn.net:443` の許可後に、接続先から直接取得した |
+| VS Code の「新しい Copilot CLI セッション」による接続先への Copilot CLI の導入 | 検証済 | [VS Code の Remote - SSH での接続の検証済みの範囲](vscode-remote-ssh.md#検証済みの範囲) に記載 |
 
 ### BYOK
 
@@ -338,7 +342,7 @@ Table: その他の CLI の検証済みの範囲
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
 | agy 1.4.12、Claude Code 2.1.316、Codex 0.166.0、Grok 1.0.70 の `--version` 起動 | 検証済 | 接続元の Linux x86_64 で、単体実行と、同じマシンの `backscratcher` の PTY 付き `job_start` を確認 (Codex は読み取り専用ファイル システムで PATH 用エイリアス作成不可の警告を出すが、バージョン表示には影響しない) |
-| agy 1.5.26、Claude Code 2.1.332、Codex 0.174.0、Grok 1.0.106 の配布元照合、接続先への配置、認証、推論 | 検証済 | 外部への経路がない内部ネットワークだけにつながる Oracle Linux 9.8 のコンテナー (Podman。踏み台のコンテナーを `ProxyCommand` の `ssh -W` で経由)。接続元で取得して照合した配布物を `~/.local/share/backscratcher-coding-agents/<CLI>/<版>/` に置き、接続先でも SHA-256 を照合して `--version` を確認。backscratcher v20261208.1.0 のクライアント経由 HTTP プロキシだけを通して、それぞれサインインと応答が成功 |
+| agy 1.5.26、Claude Code 2.1.332、Codex 0.174.0、Grok 1.0.106 の配布元照合 (Grok を除く)、接続先への配置、認証、推論 | 検証済 | 外部への経路がない内部ネットワークだけにつながる Oracle Linux 9.8 のコンテナー (Podman。踏み台のコンテナーを `ProxyCommand` の `ssh -W` で経由)。接続元で取得した配布物 (Grok 以外は配布元のハッシュと照合) を `~/.local/share/backscratcher-coding-agents/<CLI>/<版>/` に置き、接続先でも SHA-256 を照合して `--version` を確認。backscratcher v20261208.1.0 のクライアント経由 HTTP プロキシだけを通して、それぞれサインインと応答が成功 |
 
 配布元、照合、認証方式、許可先は次のとおりです。  
 許可先は、`proxy_status` で許可の記録が出た宛先です。
@@ -350,7 +354,7 @@ Table: その他の CLI の配布元と許可先
 | agy 1.5.26 | `https://antigravity.google/cli/install.sh` が読む `linux_amd64.json` の URL (`cli_linux_x64.tar.gz`) | manifest の SHA-512 と一致 | ブラウザーでの Google のサインイン | `oauth2.googleapis.com`、`www.googleapis.com`、`daily-cloudcode-pa.googleapis.com`、`aicode.googleapis.com`、`play.googleapis.com` |
 | Claude Code 2.1.332 | `claude-code-releases/2.1.332/linux-x64/claude` (`stable` が指す版) | 同じ場所の `manifest.json` の `linux-x64` の SHA-256 と一致 | URL とコードの貼り付け | 記録なし (`proxy_status` のイベントの保持件数を超えた) |
 | Codex 0.174.0 | GitHub `openai/codex` の `rust-v0.174.0` の `codex-package-x86_64-unknown-linux-musl.tar.gz` | GitHub の digest と一致 | `codex login --device-auth` | `auth.openai.com`、`chatgpt.com`、`ab.chatgpt.com` |
-| Grok 1.0.106 | `https://x.ai/cli/grok-1.0.106-linux-x86_64` (`https://x.ai/cli/stable` が指す版) | 公式のハッシュは公開されていない。取得したファイルの SHA-256 を記録した | デバイスのサインイン | `auth.x.ai`、`cli-chat-proxy.grok.com`、`grok.com`、`storage.googleapis.com` |
+| Grok 1.0.106 | `https://x.ai/cli/grok-1.0.106-linux-x86_64` (`https://x.ai/cli/stable` が指す版) | 公式のハッシュが公開されていないため、配布元との照合はしていない | デバイスのサインイン | `auth.x.ai`、`cli-chat-proxy.grok.com`、`grok.com`、`storage.googleapis.com` |
 
 ### 検証の記録
 

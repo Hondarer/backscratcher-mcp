@@ -24,7 +24,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-      # The checks are defined in the Makefile (make check runs the same ones locally).
+      # The checks shared with make check are defined in the Makefile. go vet for the runner's own OS and
+      # go test run directly here. make check does not include the coverage step.
       - name: Check skill script modes
         if: matrix.os == 'ubuntu-latest'
         run: make check-modes
@@ -58,9 +59,7 @@ jobs:
         shell: bash
         env:
           BACKSCRATCHER_COMPLETION_REQUIRE: ${{ runner.os == 'Linux' && 'bash,zsh,fish' || 'bash,zsh' }}
-        run: |
-          go build -o "$RUNNER_TEMP/backscratcher" ./cmd/backscratcher
-          scripts/check-completion.sh "$RUNNER_TEMP/backscratcher"
+        run: make check-completion
       - name: Shell completion (Git Bash)
         if: runner.os == 'Windows'
         shell: bash
@@ -270,7 +269,7 @@ jobs:
       # The same table (engine-range-cases.json) is checked for download.ps1 in the skills-windows job.
       - name: Engine range test (resolve_extensions.py)
         if: matrix.os == 'ubuntu-latest'
-        run: python3 .agents/skills/backscratcher-code-server/tests/engine-range.test.py
+        run: make check-engine-range
       # cleanup.sh stops processes, so the tests run in disposable containers (see docs/en/development.md).
       - name: VS Code Remote - SSH skill tests
         run: |
@@ -311,8 +310,8 @@ jobs:
             echo "::endgroup::"
           done
       # Docker Engine, not Podman's docker-compatible CLI. docker version prints the
-      # Server version into this step's log. The Linux amd64 build is the client and
-      # the binary copied into the container (docs/ja/container.md, docs/ja/cli-without-mcp.md).
+      # Server version into this step's log. The Linux build for the runner's architecture (amd64 or
+      # arm64) is the client and the binary copied into the container (docs/ja/container.md, docs/ja/cli-without-mcp.md).
       - name: Docker Engine connection
         run: |
           docker version

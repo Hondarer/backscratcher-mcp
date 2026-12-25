@@ -2,16 +2,16 @@ package tools
 
 import "context"
 
-// connections parses netstat -ano and resolves process names via tasklist.
+// connections parses netstat -ano and adds the names of the processes.
 func (d *Deps) connections(ctx context.Context) ([]Connection, string, error) {
 	res, err := d.runTool(ctx, []string{"netstat", "-ano"}, false)
 	if err != nil {
 		return nil, "", err
 	}
-	names := d.processNames(ctx)
+	names, note := socketProcessNames()
 	conns := parseNetstat(res.Stdout)
 	for i := range conns {
 		conns[i].Process = names[conns[i].PID]
 	}
-	return conns, "", nil
+	return conns, note, nil
 }

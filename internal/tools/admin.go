@@ -38,7 +38,7 @@ func registerAdmin(r *Registry, d *Deps) {
 		Name:  "svc_list",
 		Title: "List services",
 		Description: "List services with state and start mode: systemd units on Linux (user for --user units), Windows services on Windows. " +
-			"Filter by name/description substring and state (running, stopped, failed).",
+			"Filter by name/description substring and state (running, stopped, failed, starting, stopping, paused).",
 		Annotations: readOnly(),
 	}, d.svcList)
 	add(r, groupAdmin, &mcp.Tool{
@@ -149,10 +149,13 @@ func (d *Deps) procKill(ctx context.Context, _ *mcp.CallToolRequest, in ProcKill
 
 // ---- svc_list / svc_control ----
 
+// svcListStates are the values of the state argument of svc_list, on every OS.
+var svcListStates = []string{"running", "stopped", "failed", "starting", "stopping", "paused", "all"}
+
 // SvcListInput is the input of svc_list.
 type SvcListInput struct {
 	Filter string `json:"filter,omitempty" jsonschema:"case-insensitive name or description substring"`
-	State  string `json:"state,omitempty" jsonschema:"running, stopped, failed or all (default)"`
+	State  string `json:"state,omitempty" jsonschema:"running, stopped, failed, starting, stopping, paused (Windows) or all (default)"`
 	User   bool   `json:"user,omitempty" jsonschema:"Linux: list user systemd units (systemctl --user)"`
 	Offset int    `json:"offset,omitempty" jsonschema:"matching services to skip; pass next_offset to continue a truncated listing"`
 }
@@ -161,7 +164,7 @@ type SvcListInput struct {
 type Service struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
-	State       string `json:"state" jsonschema:"running, stopped, failed, starting, stopping or native state"`
+	State       string `json:"state" jsonschema:"running, stopped, failed, starting, stopping, paused (Windows) or native state"`
 	SubState    string `json:"sub_state,omitempty" jsonschema:"Linux: systemd sub-state (running, exited, dead, ...)"`
 	StartMode   string `json:"start_mode,omitempty" jsonschema:"Linux: enabled, disabled, static, masked, ...; Windows: auto, delayed-auto, manual, disabled"`
 	PID         int    `json:"pid,omitempty"`
@@ -178,6 +181,10 @@ func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListIn
 	if err := nonNegativeArg("offset", in.Offset); err != nil {
 		return nil, SvcListOutput{}, err
 	}
+	state := cmp.Or(in.State, "all")
+	if !slices.Contains(svcListStates, state) {
+		return nil, SvcListOutput{}, fmt.Errorf("unknown state %q (use one of %s)", in.State, strings.Join(svcListStates, ", "))
+	}
 	all, err := listServices(ctx, d, in.User)
 	if err != nil {
 		return nil, SvcListOutput{}, err
@@ -188,7 +195,7 @@ func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListIn
 		if filter != "" && !strings.Contains(strings.ToLower(s.Name+" "+s.Description), filter) {
 			continue
 		}
-		if st := cmp.Or(in.State, "all"); st != "all" && s.State != st {
+		if state != "all" && s.State != state {
 			continue
 		}
 		matched = append(matched, s)
@@ -229,7 +236,7 @@ type SvcControlInput struct {
 	Action  string `json:"action" jsonschema:"start, stop, restart, enable or disable; Linux also reload, mask, unmask, reset-failed and daemon-reload (without name); Windows also pause and continue"`
 	User    bool   `json:"user,omitempty" jsonschema:"Linux: user unit (systemctl --user)"`
 	Sudo    bool   `json:"sudo,omitempty" jsonschema:"Linux: run systemctl via sudo -n (needed for system units when not root; if sudo needs a password, use exec_sudo)"`
-	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait for the action to finish (default 30; max: the server's maximum timeout (--max-timeout), larger values are an error); when it runs out the result has in_progress"`
+	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait for the action to finish (default 30; max: the server's maximum timeout (--max-timeout), larger values are an error); when it runs out the result has in_progress; on Windows, a restart that has not stopped the service by then is an error and starts nothing"`
 }
 
 // SvcControlOutput is the output of svc_control.
@@ -287,7 +294,7 @@ type LogQueryInput struct {
 	Sudo          bool     `json:"sudo,omitempty" jsonschema:"Linux: run journalctl via sudo -n (to read system journal without journal group; if sudo needs a password, use exec_sudo)"`
 	Fields        []string `json:"fields,omitempty" jsonschema:"structured fields to return in each entry's fields (missing ones are left out); [\"*\"] returns all. Linux: journal field names (_COMM, _EXE, _BOOT_ID, _HOSTNAME, CONTAINER_NAME, _SYSTEMD_UNIT, ...; * leaves out __CURSOR, the timestamps and binary values). Windows: Computer, UserID, Task, Opcode, Keywords and the named EventData values (unnamed Data are Data1, Data2, ...)"`
 	CaseSensitive bool     `json:"case_sensitive,omitempty" jsonschema:"match grep case-sensitively (default false)"`
-	Cursor        string   `json:"cursor,omitempty" jsonschema:"next_cursor of the previous result: read the entries older than it. Pass the same unit, since, until, priority, log and grep again"`
+	Cursor        string   `json:"cursor,omitempty" jsonschema:"next_cursor of the previous result: read the entries older than it. Pass all arguments that select the log and its entries again unchanged (unit, log, event_id, grep, user and so on)"`
 }
 
 // LogEntry is one log entry.

@@ -189,7 +189,7 @@ Table: Proxy allow rules
 - The proxy URL contains a per-session token. A running VS Code Server keeps the URL it started with, so `start.sh` first stops the VS Code Server of the previous session.
 - Connections to the following destinations are denied without affecting operation: telemetry (`mobile.events.data.microsoft.com`, `default.exp-tas.com`, `copilot-telemetry.githubusercontent.com`, Application Insights) and cloud metadata (`169.254.169.254`, `metadata.google.internal`).
 - Extension signature verification also tries CRL and OCSP (`crl3.digicert.com:80`, `ocsp.digicert.com:80`). Verification succeeds without allowing them.
-- Name resolution on the target ([remote-dns](remote-dns.md)) is not used, because the VS Code Server removes `LD_PRELOAD` when it starts child processes. Features that resolve names on the target themselves (such as Copilot Chat's Web Fetch) fail.
+- Name resolution on the target ([remote-dns](remote-dns.md)) is not used, because `start.sh` does not pass the environment variables of the DNS adapter (`LD_PRELOAD` and `BACKSCRATCHER_DNS_*`) to SSH sessions, and the VS Code Server also removes `LD_PRELOAD` when it starts child processes. Features that resolve names on the target themselves (such as Copilot Chat's Web Fetch) fail.
 
 Without the proxy, Copilot Chat does not work. Extensions can still be installed by relaying them from the client ([Extensions and display language](#extensions-and-display-language)).
 
@@ -234,8 +234,8 @@ Place the client's version with `place.sh` and connect again (see [Updating VS C
 
 `status.sh` warns and exits with status 1 when, for processes of the skill (those with the mark, see [Telling ordinary connections apart](#telling-ordinary-connections-apart)):
 
-- a `Stable-*` version that they use has no wrapper (the agent host or Remote - SSH downloaded it);
-- `code-<COMMIT>` of a version that they use is not a `place.sh` wrapper;
+- a `Stable-*` version that they use has no CLI (`code-<COMMIT>`) (the agent host probably downloaded it);
+- `code-<COMMIT>` of a version that they use is not a `place.sh` wrapper, and `start.sh --commit` does not pin that version either;
 - the skill's agent host runs a server of a commit other than its own;
 - a server that they run is not a pinned version.
 
@@ -288,7 +288,7 @@ Table: Ways to install extensions
 - The VS Code terminal runs the target's shell. When the proxy is used, the terminal also receives `HTTPS_PROXY` and `NO_PROXY`.
 - Times shown in the terminal and Copilot CLI follow the target's time zone (`/etc/localtime` or `TZ`). The skill does not pass `TZ`.
 - Copilot Chat runs in `copilot-runtime` under the agent host on the target and uses the client's sign-in. No token file is created in `~/.copilot` on the target.
-- To use Copilot CLI in the terminal, place it at `~/.local/bin/copilot` as described in [Deploying CLI coding agents](coding-agents.md). The terminal PATH in VS Code 1.144 includes a `copilot` (`server/bin/copilot-shim`) that tries to install Copilot CLI from npm, so place the real one where PATH finds it first. Copilot CLI's credentials (`~/.copilot/config.json`) carry over when the server version is updated.
+- To use Copilot CLI in the terminal, transfer it to the target as described in [Deploying CLI coding agents](coding-agents.md), and also put the executable or a link to it at `~/.local/bin/copilot`. The terminal PATH in VS Code 1.144 includes a `copilot` (`server/bin/copilot-shim`) that tries to install Copilot CLI from npm, so place the real one where PATH finds it first. Copilot CLI's credentials (`~/.copilot/config.json`) carry over when the server version is updated.
 
 ## Ending and removal
 
@@ -305,10 +305,11 @@ The grace time is passed to the server as an argument (`--reconnection-grace-tim
 
 - **At the end of a session**: run `cleanup.sh` before the session ends. `start.sh` also stops the VS Code Server of the previous session when it starts.
 - **What `cleanup.sh` affects**:
-    - Processes whose command line starts with `$HOME/.vscode-server`, and the terminal shells started from them, that carry the skill's mark ([Telling ordinary connections apart](#telling-ordinary-connections-apart)). It sends TERM, then KILL to those that remain.
+    - Processes whose command line starts with `$HOME/.vscode-server`, and the terminal shells started from them (bash and others such as zsh), that carry the skill's mark ([Telling ordinary connections apart](#telling-ordinary-connections-apart)). It sends TERM, then KILL to those that remain.
     - `code-*` and `vscode-*` entries owned by the user in the temporary directory (`TMPDIR`, default `/tmp`). They are removed only when no process of `$HOME/.vscode-server` remains, with or without the mark.
 - **What `cleanup.sh` does not affect**:
     - Processes without the mark (the server of an ordinary Remote - SSH connection). When some remain, it prints their number.
+    - `tmux` and `screen` started in a terminal, and the shells in them.
     - Processes of other VS Code installations of the same user (such as a Remote - WSL server with another HOME).
     - `/tmp/mcp-<random>/mcp.sock`, which the Copilot Chat extension creates for Copilot CLI integration. It is not removed, because its name cannot be told apart from other software that uses MCP. They accumulate over repeated connections; the user removes them when needed.
 - **Removal**:
@@ -322,7 +323,7 @@ The grace time is passed to the server as an argument (`--reconnection-grace-tim
 The same user may also connect to the same target with an ordinary Remote - SSH connection, without this skill.  
 That server uses the same `~/.vscode-server`, so the skill's scripts tell their own processes and versions apart as follows.
 
-- **Processes**: the skill's sshd passes `BACKSCRATCHER_VSCODE_SKILL=1` to its sessions with `SetEnv`. The VS Code Server, the agent host and the terminal shells started from such a session inherit it and keep it after the connection ends. The scripts treat processes with this mark in `/proc/<PID>/environ` as the skill's. The parent process cannot tell them apart, because the VS Code Server detaches from it to outlive the connection.
+- **Processes**: the skill's sshd passes `BACKSCRATCHER_VSCODE_SKILL=1` to its sessions with `SetEnv`. The VS Code Server, the agent host and the terminal shells started from such a session inherit it and keep it after the connection ends. The scripts treat processes with this mark in `/proc/<PID>/environ` as the skill's. The parent process cannot tell them apart, because the VS Code Server detaches from it to outlive the connection. A terminal shell that was not started as `bash --init-file` is found as a process that has, besides this mark, `TERM_PROGRAM=vscode` (which VS Code sets in its terminals) and leads a session with a controlling terminal.
 - **Versions**: a version with the wrapper `~/.vscode-server/code-<COMMIT>` written by `place.sh` is treated as placed by the skill.
 
 The scripts handle processes without the mark and versions without a wrapper as follows.
@@ -335,7 +336,7 @@ Table: Handling of processes without the mark and versions without a wrapper
 | `cleanup.sh` | Stops only processes with the mark and leaves the others running |
 | `cleanup.sh --purge` | Deletes nothing if either exists |
 | `place.sh --prune` | Keeps versions without a wrapper. Deletes nothing while a process runs from a version to delete |
-| `status.sh` | Prints the numbers of processes with and without the mark separately. Warns about a version without a wrapper only when a process with the mark uses it |
+| `status.sh` | Prints the numbers of processes with and without the mark separately. Warns about a version without a wrapper only when a process with the mark uses it and it has no CLI or `start.sh --commit` does not pin it |
 
 If `start.sh` exits with `VS Code Server started outside this skill is running`, close the VS Code windows that use the listed processes (the ordinary Remote - SSH connection), wait until that server exits, and start `start.sh` again.  
 The server stays for the reconnection grace time after the window closes ([Ending and removal](#ending-and-removal)).  
@@ -345,9 +346,9 @@ A server that an earlier version of the skill, without the mark, started is trea
 
 ## Verified scope
 
-Verified in this environment:
+Rows of the table that name no environment were verified in this one:
 
-- **Target**: a Podman container (`--network none`), Oracle Linux 10.2 / x86_64 / glibc 2.39, OpenSSH 9.9p1. The bridge connected through the standard I/O of `podman exec -i`; connections through SSH standard I/O (`ssh -T`) are not part of this verification.
+- **Target**: a Podman container (`--network none`), Oracle Linux 10.2 / x86_64 / glibc 2.39, OpenSSH 9.9p1. The bridge connected through the standard I/O of `podman exec -i`; connections through SSH standard I/O (`ssh -T`) are not part of the verification in this environment.
 - **Client**: the agent and bridge on WSL2.
 - **VS Code**: VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) and 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`) on Windows, Remote - SSH 0.128.0, OpenSSH_for_Windows 9.5p2, Windows PowerShell 5.1.
 
@@ -383,6 +384,8 @@ Table: Verified scope
 | sftp and scp in SFTP mode | Verified | Refused with `subsystem request failed` |
 | Legacy scp (`scp -O`) | Verified | Confirmed limitation behavior (goes through the shell and cannot be refused; both upload and download succeed) |
 | Telling ordinary connections apart (launch over ssh and script behavior) | Verified | Verified in an Oracle Linux 8.10 container (OpenSSH 8.0p1, VS Code 1.149.0 distribution) by starting the CLI (`code-<COMMIT> command-shell`), the VS Code Server, and a shell over ssh, both through the skill's sshd and through the system sshd (standing in for an ordinary connection). Only those started through the skill's sshd have the mark, and they keep it after disconnecting. `start.sh` exits without stopping anything, `cleanup.sh` stops only marked processes, and `place.sh --prune` and `cleanup.sh --purge` keep the ordinary connection's version and data. Also verified by automated tests (Oracle Linux 8, 9, and 10 containers in CI) |
+| Detection of terminal shells other than bash (`cleanup.sh` and `status.sh`) | Verified | Automated tests (CI in Oracle Linux 8, 9 and 10 containers). With fake shells named zsh on pseudo-terminals, only the terminal shell is stopped; a login shell of the skill's sshd, a shell in `tmux` and a terminal without the mark are left |
+| Detection of zsh and other terminals opened from VS Code | Unverified | None |
 | Telling ordinary connections apart (VS Code client connection and inheritance by terminal shells) | Verified | From VS Code 1.149.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1). `echo $BACKSCRATCHER_VSCODE_SKILL` in the integrated terminal printed `1`. The mark was in `/proc/<PID>/environ` of the VS Code Server, the agent host, the extension host, the ptyHost, `copilot-runtime`, the CLI (`command-shell`), and the terminal's bash |
 | `status.sh` check of the agent host supervisor (no supervisor running) | Verified | From VS Code 1.149.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1). Neither a Copilot Chat agent session nor a Copilot CLI session started the supervisor (`code-<COMMIT> ... agent host`); the agent ran as `copilot-runtime` under the agent host, and Copilot CLI as `copilot` under the ptyHost. `status.sh` exited with code 0 and no warning |
 | `status.sh` check of the agent host supervisor (supervisor running) | Verified | From the Agents window of VS Code 1.150.0 (x64) on Windows 11 to an Oracle Linux 9.8 container (Podman, OpenSSH 9.9p1); the supervisor (`code-<COMMIT> ... agent host`) started on the target. The supervisor and the processes under it had `BACKSCRATCHER_VSCODE_SKILL=1`, and `status.sh` printed the supervisor line (`agent host supervisor: code-<COMMIT> (pid ...) runs: <COMMIT>`) with no warning and exit code 0 |

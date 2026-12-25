@@ -29,7 +29,7 @@ type Connection struct {
 	RemoteAddr string `json:"remote_addr"`
 	RemotePort int    `json:"remote_port"`
 	State      string `json:"state" jsonschema:"ESTABLISHED, SYN_SENT, SYN_RECV, FIN_WAIT1, FIN_WAIT2, TIME_WAIT, CLOSE, CLOSE_WAIT, LAST_ACK, LISTEN, CLOSING, or UNCONN for an unconnected UDP socket"`
-	PID        int    `json:"pid,omitempty"`
+	PID        int    `json:"pid,omitempty" jsonschema:"owning process (Linux: one of them when processes share the socket, not necessarily the lowest pid)"`
 	Process    string `json:"process,omitempty"`
 
 	inode string // Linux socket inode, used to find the owner

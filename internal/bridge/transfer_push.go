@@ -324,8 +324,8 @@ func (t *transfer) pushDirs(ctx context.Context, out *TransferOutput, dryRun boo
 	out.Dirs += len(created)
 }
 
-// resumablePart keeps the partial file's size and modification time only if its contents
-// match the start of the local file. A zero entry starts a fresh transfer.
+// resumablePart returns the partial file's entry, whose size is the resume offset, only if its
+// contents match the start of the local file. A zero entry starts a fresh transfer.
 func resumablePart(f localFile, part wire.ManifestEntry) wire.ManifestEntry {
 	if part.Size <= 0 || part.Size > f.size {
 		return wire.ManifestEntry{}

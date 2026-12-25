@@ -21,7 +21,7 @@ SSH 接続先と共通の仕様については [利用ガイド](user-guide.md) 
 
 - 対象は Linux コンテナー (Podman、Docker、Kubernetes Pod) です。Windows コンテナーには対応していません。
 - `backscratcher` は静的リンクされた単一バイナリであるため、glibc ベースのイメージでも musl ベースのイメージ (Alpine Linux など) でも動作します。
-- 配置・確認用スクリプト (`.agents/skills/backscratcher-connect/scripts/`) を使用する場合は、コンテナー内に `sh` および `uname`、`id`、`dirname`、`ls`、`sha256sum`、`mkdir`、`chmod`、`mv`、`cat`、`rm`、`cut`、`sed`、`df`、`tail`、`tr` が必要です。シェルを含まないコンテナーについては [シェルのないコンテナー](#シェルのないコンテナー) を参照してください。
+- 配置・確認用スクリプト (`.agents/skills/backscratcher-connect/scripts/`) を使用する場合は、コンテナー内に `sh` および `uname`、`id`、`dirname`、`basename`、`ls`、`sha256sum`、`mkdir`、`rmdir`、`chmod`、`mv`、`cat`、`rm`、`cut`、`sed`、`df`、`head`、`tail`、`tr` が必要です。シェルを含まないコンテナーについては [シェルのないコンテナー](#シェルのないコンテナー) を参照してください。
 
 ## 経路の指定
 
@@ -80,7 +80,7 @@ claude mcp add backscratcher-web -- ~/.local/bin/backscratcher bridge -- ssh -T 
 
 - **実行ユーザー**: `backscratcher` は `exec` の既定ユーザー (イメージの `USER`、多くの場合は `root`) の権限で動作します。権限を絞る場合は `--user` (`kubectl` ではコンテナーの `securityContext`) を指定してください。
 - **プロセスの寿命**: MCP セッションが終了すると、コンテナー内の `backscratcher` および `job_start` で起動した子プロセスも終了し、コンテナー内には残りません。
-- **Pod のネットワークと名前空間**: 同一 Pod 内のコンテナーはネットワーク名前空間を共有するため、`forward_open` で `127.0.0.1:<port>` へ転送すると同じ Pod 内の別コンテナーのサービスにも到達できます。一方、PID 名前空間は共有されないため、別コンテナーのプロセスは `proc_list` には表示されません。
+- **Pod のネットワークと名前空間**: 同一 Pod 内のコンテナーはネットワーク名前空間を共有するため、`forward_open` で `127.0.0.1:<port>` へ転送すると同じ Pod 内の別コンテナーのサービスにも到達できます。一方、PID 名前空間は既定では共有されないため、別コンテナーのプロセスは `proc_list` には表示されません。
 - **操作ログ**: 既定の操作ログはコンテナー内 (`~/.local/state/backscratcher/`) に出力されるため、コンテナーを再作成すると失われます。永続化する場合は `--log-file` でボリューム上のパスを指定してください。
 - **権限の範囲**: `podman exec` などを実行できる利用者は、もともとコンテナー内で任意のコマンドを実行する権限があります。`backscratcher` によって新たな権限が付与されることはありません。
 

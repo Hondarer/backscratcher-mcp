@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"unicode"
 )
 
 // privateCIDRs are the loopback, link-local (including the instance metadata
@@ -48,12 +49,13 @@ var privateRules = func() HostRules {
 func PrivateHostRules() HostRules { return privateRules }
 
 // HostRules are destination rules, as given to --allow-host on the target and to the destination
-// rules of the bridge (--proxy-allow-host, --proxy-deny-host, --forward-local-allow-host,
-// --forward-remote-allow-host, proxy_rules_update). Each rule is a host glob or a CIDR with an
-// optional port glob (HOST[:PORT], [IPv6]:PORT, CIDR[:PORT]), or, where Unix domain sockets are
+// rules of the bridge (the allow-host and deny-host options of --proxy, --forward-local,
+// --forward-remote and --remote-dns, and proxy_rules_update). Each rule is a host glob or a CIDR with
+// an optional port glob (HOST[:PORT], [IPv6]:PORT, CIDR[:PORT]), or, where Unix domain sockets are
 // destinations, unix:PATH-GLOB. Host names are compared case-insensitively in one spelling (see
-// normalizeHost). A CIDR rule matches an IP address given as the destination, and a name every
-// address of which (resolved on this machine) lies in the range.
+// normalizeHost). A CIDR rule matches an IP address given as the destination, and a name by its
+// addresses (resolved on this machine): an allow rule (Match) when all of them lie in the range, a
+// deny rule (Touches) when at least one does.
 type HostRules struct {
 	rules []hostRule
 }
@@ -72,7 +74,7 @@ func ParseHostRules(option string, values []string, unix bool) (HostRules, error
 	var rs HostRules
 	for _, v := range values {
 		for s := range strings.SplitSeq(v, ",") {
-			// Spaces around a comma are dropped; a control character is an error, not trimmed.
+			// Spaces around a comma are dropped; a control character anywhere is an error, not trimmed.
 			s = strings.Trim(s, " ")
 			r, err := parseHostRule(s, unix)
 			if err != nil {
@@ -86,6 +88,9 @@ func ParseHostRules(option string, values []string, unix bool) (HostRules, error
 
 func parseHostRule(s string, unix bool) (hostRule, error) {
 	r := hostRule{spec: s}
+	if strings.ContainsFunc(s, unicode.IsControl) {
+		return r, errors.New("a control character is not allowed")
+	}
 	if p, ok := strings.CutPrefix(s, "unix:"); ok {
 		if !unix {
 			return r, errors.New("unix: rules are not accepted here, the destinations are TCP host:port")
@@ -96,7 +101,7 @@ func parseHostRule(s string, unix bool) (hostRule, error) {
 		r.unix = p
 		return r, nil
 	}
-	if s == "" || strings.ContainsAny(s, "\r\n\t @") {
+	if s == "" || strings.ContainsAny(s, " @") {
 		return r, errors.New("give a host glob or CIDR with an optional :PORT")
 	}
 	host, port := s, ""

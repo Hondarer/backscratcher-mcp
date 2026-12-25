@@ -144,8 +144,9 @@ func FromPeer(err error) bool {
 	return errors.As(err, &e) && e.peer
 }
 
-// notAllowed is implemented by an error of a connection that destination rules refused when it
-// was connected (policy's Control functions).
+// notAllowed is implemented by an error of a connection that destination rules refused: when it was
+// connected (policy's Control functions), or before that because its name could not be resolved
+// (policy.UnresolvedDenyError, for --proxy-deny-unresolved).
 type notAllowed interface{ NotAllowed() bool }
 
 // DialCode classifies a failure to connect into a fixed code.

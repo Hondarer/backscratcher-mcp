@@ -68,13 +68,14 @@ func TestFsDiffNoNewlineAtEnd(t *testing.T) {
 
 func TestFsDiffEncodings(t *testing.T) {
 	dir := t.TempDir()
-	// "日本語" in Shift_JIS against the same text in UTF-8: identical once decoded.
+	// charset applies to both files: the same text in Shift_JIS and in UTF-8 differs when both are read
+	// as Shift_JIS.
 	sjis := []byte{0x93, 0xfa, 0x96, 0x7b, 0x8c, 0xea, '\n'}
 	a := writeTemp(t, dir, "sjis.txt", sjis)
 	b := writeTemp(t, dir, "utf8.txt", []byte("日本語\n"))
 	_, out, err := searchDeps().fsDiff(context.Background(), nil, FsDiffInput{PathA: a, PathB: b, Charset: "shift_jis"})
-	if err == nil && out.Identical {
-		t.Fatal("a UTF-8 file read as shift_jis must not be identical")
+	if err != nil || out.Identical || !strings.Contains(out.Diff, "-日本語\n") {
+		t.Fatalf("shift_jis against UTF-8, both read as shift_jis: %+v %v", out, err)
 	}
 	c := writeTemp(t, dir, "utf16.txt", append([]byte{0xff, 0xfe}, []byte{'a', 0, '\n', 0}...))
 	d := writeTemp(t, dir, "ascii.txt", []byte("a\n"))
@@ -206,5 +207,28 @@ func TestFsDiffPathArgs(t *testing.T) {
 	r, w := FsDiffInput{PathA: "a", PathB: "b"}.PathArgs()
 	if len(r) != 2 || r[0] != "a" || r[1] != "b" || w != nil {
 		t.Errorf("%v %v", r, w)
+	}
+}
+
+// A max_bytes too small for a changed line returns the file names only, and no hunk is counted.
+func TestFsDiffHunkThatDoesNotFit(t *testing.T) {
+	dir := t.TempDir()
+	a := writeTemp(t, dir, "a", []byte("old\n"))
+	b := writeTemp(t, dir, "b", []byte("new\n"))
+	names := "--- " + a + "\n+++ " + b + "\n"
+	for _, tc := range []struct {
+		max   int
+		diff  string
+		hunks int
+	}{
+		{1, names, 0},
+		{len(names), names, 0},
+		{len(names) + len("@@ -1 +1 @@\n"), names, 0},
+		{len(names) + len("@@ -1 +1 @@\n-old\n"), names + "@@ -1 +1 @@\n-old\n", 1},
+	} {
+		_, out, err := searchDeps().fsDiff(context.Background(), nil, FsDiffInput{PathA: a, PathB: b, MaxBytes: tc.max})
+		if err != nil || out.Diff != tc.diff || out.Hunks != tc.hunks || !out.Truncated || out.Identical {
+			t.Errorf("max_bytes %d: %+v (%v), want %d hunks and\n%s", tc.max, out, err, tc.hunks, tc.diff)
+		}
 	}
 }

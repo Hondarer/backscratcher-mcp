@@ -38,14 +38,14 @@ func (d *Deps) netConfig(ctx context.Context) (hostNetConfig, error) {
 	return cfg, nil
 }
 
-// routeFlags renders the RTF_* bits of a route. REJECT is 0x8 in /proc/net/route and 0x200 in
+// routeFlags renders the RTF_* bits of a route, which are the same in /proc/net/route and
 // /proc/net/ipv6_route.
-func routeFlags(flags uint64, reject uint64) string {
+func routeFlags(flags uint64) string {
 	var b strings.Builder
 	for _, f := range []struct {
 		bit uint64
 		c   byte
-	}{{0x1, 'U'}, {0x2, 'G'}, {0x4, 'H'}, {reject, '!'}, {0x10, 'D'}, {0x20, 'M'}} {
+	}{{0x1, 'U'}, {0x2, 'G'}, {0x4, 'H'}, {0x200, '!'}, {0x10, 'D'}, {0x20, 'M'}} {
 		if flags&f.bit != 0 {
 			b.WriteByte(f.c)
 		}
@@ -54,7 +54,7 @@ func routeFlags(flags uint64, reject uint64) string {
 }
 
 // parseProcRoute4 parses /proc/net/route:
-// "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT", with little-endian hex addresses.
+// "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT", with host-order hex addresses.
 func parseProcRoute4(r io.Reader) []Route {
 	var out []Route
 	sc := bufio.NewScanner(r)
@@ -74,7 +74,7 @@ func parseProcRoute4(r io.Reader) []Route {
 		}
 		ones, _ := net.IPMask(net.ParseIP(mask).To4()).Size()
 		out = append(out, Route{Family: "ipv4", Destination: dst, Gateway: gw, Mask: mask, PrefixLen: ones,
-			Interface: f[0], Metric: metric, Flags: routeFlags(flags, 0x8)})
+			Interface: f[0], Metric: metric, Flags: routeFlags(flags)})
 	}
 	return out
 }
@@ -114,7 +114,7 @@ func parseProcRoute6(r io.Reader) []Route {
 			gw = ""
 		}
 		out = append(out, Route{Family: "ipv6", Destination: dst, Gateway: gw, PrefixLen: int(plen),
-			Interface: f[9], Metric: int(metric), Flags: routeFlags(flags, 0x200)})
+			Interface: f[9], Metric: int(metric), Flags: routeFlags(flags)})
 	}
 	return out
 }

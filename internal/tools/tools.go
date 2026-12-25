@@ -77,14 +77,8 @@ const (
 	groupAdmin  = "admin"  // processes, services, logs, disks, registry
 )
 
-// groups are the group names and descriptions.
-var groups = [][2]string{
-	{groupFiles, "fs_* file reading, writing and file operations"},
-	{groupSearch, "search_grep, search_find"},
-	{groupExec, "exec_run, exec_sudo, job_*, env_init and env_clear (commands, background jobs, pseudo terminals, session environment)"},
-	{groupNet, "net_* HTTP requests, TCP connections, reachability, listening ports, interfaces"},
-	{groupAdmin, "processes, services, system logs, log_read_file, disks, containers, scheduled jobs, Windows registry"},
-}
+// groups are the names of the groups other than core, in the order help_get and sys_get_info show them.
+var groups = []string{groupFiles, groupSearch, groupExec, groupNet, groupAdmin}
 
 // readOnlyCapable are tools exposed in read-only mode (the default) too, limited to uses that change nothing.
 var readOnlyCapable = map[string]bool{"net_request_http": true, "net_exchange": true}

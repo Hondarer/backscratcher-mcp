@@ -12,7 +12,7 @@ import (
 
 func (c *Conn) limit() int { return cmp.Or(c.opt.inFlight, inFlightLimit) }
 
-// flightAdd records a message about to be written.
+// flightAdd records a frame of n bytes (not an ack, ping or pong) about to be written.
 func (c *Conn) flightAdd(n int) {
 	c.flightMu.Lock()
 	c.flight = append(c.flight, n)
@@ -21,7 +21,7 @@ func (c *Conn) flightAdd(n int) {
 	c.flightMu.Unlock()
 }
 
-// flightAck handles the peer's report that it has read n messages in all.
+// flightAck handles the peer's report that it has read n such frames in all.
 func (c *Conn) flightAck(n int64) error {
 	c.flightMu.Lock()
 	if n < c.ackedMsgs || n > c.sentMsgs {

@@ -7,7 +7,7 @@ This document explains how to connect to password-authenticated SSH servers (jum
 Store a password per `USER@HOST` with `backscratcher ssh-pass`, and `backscratcher` hands it to `ssh` through OpenSSH's standard `SSH_ASKPASS` mechanism.  
 There are three ways in, and they work the same on Linux, macOS, and Windows:
 
-- the `ssh` started by `backscratcher bridge` (MCP agents)
+- the `ssh` started by `backscratcher bridge` (MCP agents) and `backscratcher session start`
 - `backscratcher ssh` and `backscratcher scp` (wrappers used in place of `ssh` and `scp`; scripts and the `backscratcher-connect` skill)
 - `backscratcher` placed as `ssh` and `scp` in a directory of their own (`remote.SSH.path` of VS Code Remote - SSH)
 
@@ -195,7 +195,7 @@ Users do not need to set them.
 
 ### Environment
 
-`bridge`, `backscratcher ssh`, and `backscratcher scp` check the version with `ssh -V` and, for 8.5 or later, set `SSH_ASKPASS` (`backscratcher` itself) and `SSH_ASKPASS_REQUIRE=force`.  
+`bridge`, `session start`, `backscratcher ssh`, and `backscratcher scp` check the version with `ssh -V` and, for 8.5 or later, set `SSH_ASKPASS` (`backscratcher` itself) and `SSH_ASKPASS_REQUIRE=force`.  
 `bridge` checks the `ssh` given as `COMMAND` when it is `ssh`, and the `ssh` in `PATH` when it is a script or other program.
 
 An `SSH_ASKPASS` that is already set (by VS Code, for example) is kept as the next helper.  
@@ -258,7 +258,7 @@ Passwords are stored in one file per `USER@HOST`.
 - **Check when reading**: The directory and the file must belong to the user and grant nobody else access, and the file must be a regular file (not a link). The conditions differ by OS as follows.
     - On Linux and macOS, the group and other users must have no permission (for example `0700` for the directory and `0600` for the file).
     - On Windows, the owner must be the user or Administrators, and the DACL must allow only the user, SYSTEM, Administrators and the creator owner.
-- **When the conditions are not met**: An error is reported and the password is not used (on Linux and macOS, when the permissions are the cause, the error names `chmod`). This is stricter than the condition for the [password file of the route proxy](ssh-proxy.md#permission-check-of-the-password-file), which lets others read it. An existing directory with wide permissions is not accepted when storing either.
+- **When the conditions are not met**: An error is reported and the password is not used (on Linux and macOS, when the permissions are the cause, the error names `chmod`). The conditions for the file are the same as for the [password file of the route proxy](ssh-proxy.md#permission-check-of-the-password-file); `ssh-pass` also checks the storage directory. An existing directory with wide permissions is not accepted when storing either.
 - **Level of protection**: On Linux and macOS the password is stored unencrypted, so the protection equals that of a private key without a passphrase. On Windows, programs running as the same user can decrypt it, but the file alone, taken from a disk or a backup, cannot be decrypted.
 
 ## OpenSSH before 8.5

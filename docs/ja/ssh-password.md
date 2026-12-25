@@ -8,7 +8,7 @@
 パスワードは、次の 3 つのどの方法で起動した `ssh` にも渡されます。  
 操作は Linux、macOS、Windows で同じです。
 
-- `backscratcher bridge` が起動する `ssh` (MCP のエージェント)
+- `backscratcher bridge` と `backscratcher session start` が起動する `ssh` (MCP のエージェント)
 - `backscratcher ssh`、`backscratcher scp` (`ssh`、`scp` の代わりに使うラッパー。スクリプトや `backscratcher-connect` スキル)
 - 専用のフォルダーに `ssh`、`scp` という名前で置いた `backscratcher` (VS Code Remote - SSH の `remote.SSH.path`)
 
@@ -197,7 +197,7 @@ Table: 環境変数
 
 ### 環境の設定
 
-`bridge`、`backscratcher ssh`、`backscratcher scp` は、`ssh -V` で版を確かめ、8.5 以降であれば `SSH_ASKPASS` (`backscratcher` 自身) と `SSH_ASKPASS_REQUIRE=force` を設定します。  
+`bridge`、`session start`、`backscratcher ssh`、`backscratcher scp` は、`ssh -V` で版を確かめ、8.5 以降であれば `SSH_ASKPASS` (`backscratcher` 自身) と `SSH_ASKPASS_REQUIRE=force` を設定します。  
 `bridge` は、`COMMAND` が `ssh` であればその `ssh` の版を、スクリプトなどであれば `PATH` 上の `ssh` の版を確かめます。
 
 すでに `SSH_ASKPASS` が設定されている場合 (VS Code など) は、それを次の問い合わせ先として残します。  
@@ -260,7 +260,7 @@ Linux、macOS、Windows 以外では実行ファイルのパスを取得でき�
 - **読み取り時の確認**: ディレクトリとファイルが本人の所有で、本人以外に権限を与えていないこと、ファイルが通常のファイル (リンクではない) であることを確認します。条件は OS によって次のように異なります。
     - Linux・macOS では、グループとその他のユーザーに権限がないこと (ディレクトリは `0700`、ファイルは `0600` など) を条件とします。
     - Windows では、所有者が本人または Administrators で、DACL が許可する相手が本人、SYSTEM、Administrators、作成者所有者だけであることを条件とします。
-- **条件を満たさない場合**: エラーにしてパスワードを使いません (Linux・macOS で権限が原因の場合、エラーは `chmod` を示します)。この条件は、他者の読み取りを許す [経路プロキシのパスワード ファイル](ssh-proxy.md#パスワード-ファイルの権限の確認) の条件より厳しくなっています。保存時も、権限が広い既存のディレクトリは受け付けません。
+- **条件を満たさない場合**: エラーにしてパスワードを使いません (Linux・macOS で権限が原因の場合、エラーは `chmod` を示します)。ファイルの条件は [経路プロキシのパスワード ファイル](ssh-proxy.md#パスワード-ファイルの権限の確認) と同じで、`ssh-pass` は保存先のディレクトリも確認します。保存時も、権限が広い既存のディレクトリは受け付けません。
 - **保護の水準**: Linux・macOS ではパスワードを暗号化せずに保存するため、保護の水準はパスフレーズなしの秘密鍵と同等です。Windows では、同じユーザーとして動くプログラムは復号できますが、ディスクやバックアップから取り出したファイルだけでは復号できません。
 
 ## OpenSSH 8.5 より前

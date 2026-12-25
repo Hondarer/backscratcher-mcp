@@ -131,7 +131,7 @@ code-server はパスワード認証を有効にして起動します。
 
 ## 既定の設定と拡張機能
 
-スキルの `defaults/` ディレクトリにあるファイルが、初回導入時に接続先の code-server へ適用されます。  
+スキルの `defaults/` ディレクトリにあるファイルが、`install` の実行時に、次の表の条件に従って接続先の code-server へ適用されます。  
 これらのファイルは利用者が事前に編集できます。
 
 Table: 既定の設定と拡張機能
@@ -149,8 +149,8 @@ Table: 同梱されている設定
 | 設定項目 | 前提条件 |
 | --- | --- |
 | カラー テーマ `Visual Studio Dark - C++` | 拡張機能 `ms-vscode.cpptools-themes` (既定の拡張機能に含まれる) |
-| フォント `UDEV Gothic HSRFJPDOCEM` (15px) | 接続元のブラウザー環境で該当フォントが利用可能であること |
-| PlantUML JAR のパス (`plantuml.jar`、`markdown-preview-enhanced.plantumlJarPath`) | 接続先に該当 JAR ファイルが配置されていること |
+| フォント `UDEV Gothic HSRFJPDOCEM` (15px) | 既定ではコメント アウトされており、コメントを外すと有効になる。接続元のブラウザー環境で該当フォントが利用可能であること |
+| PlantUML JAR のパス (`plantuml.jar`、`markdown-preview-enhanced.plantumlJarPath`) | 既定では、設定と、それを使う拡張機能 (`defaults/extensions.txt` の `jebbs.plantuml` と `shd101wyy.markdown-preview-enhanced`) の両方がコメント アウトされており、コメントを外すと有効になる。接続先に該当 JAR ファイルが配置されていること |
 | ワークスペース信頼確認の無効化、Git 自動フェッチ、空白文字の表示、差分での行末空白比較 | なし |
 
 ### 表示言語
@@ -164,7 +164,7 @@ Table: 表示言語の指定
 
 | 項目 | 内容 |
 | --- | --- |
-| 指定できる言語 | `en` と、導入済みの Language Pack がある言語。既定の拡張機能には日本語 Language Pack (`MS-CEINTL.vscode-language-pack-ja`) が含まれる。ほかの言語は、その Language Pack を `defaults/extensions.txt` に加えて `download` からやり直す |
+| 指定できる言語 | `en` (`en-us` などの `en-*` を含む) と、導入済みの Language Pack がある言語。既定の拡張機能には日本語 Language Pack (`MS-CEINTL.vscode-language-pack-ja`) が含まれる。ほかの言語は、その Language Pack を `defaults/extensions.txt` に加えて `download` からやり直す |
 | Language Pack がない言語を指定した場合 | `no language pack for <言語> is installed` で停止し、表示言語は変わらない |
 | 指定しない場合 | 既存の設定を変えない。新規の導入では英語 |
 | 英語に戻す | `--locale en` を指定するか、`User/argv.json` を削除する |
@@ -331,7 +331,7 @@ Table: 検証済みの範囲
 | --- | --- | --- |
 | Linux x86_64 接続先での導入・起動・ポート転送・ブラウザー操作 | 検証済 | Linux x86_64 実機および Podman コンテナー (Oracle Linux 9・10.2、`debian:stable-slim`)、code-server 4.144.0 |
 | スキルのスクリプトの自動テスト (`tests/extensions.test.sh`、`tests/install-prune.test.sh`) | 検証済 | CI の Oracle Linux 8、9、10 のコンテナー (amd64 の `ubuntu-latest`、arm64 の `ubuntu-24.04-arm`) |
-| Linux arm64 (aarch64) 配布物の取得・照合・選択 | 検証済 | 接続元での取得・照合・選択 |
+| Linux arm64 (aarch64) の code-server 4.144.0 の配布物と既定の拡張機能の取得、SHA-256 の照合、`install.sh` が使う関数による選択 | 検証済 | 接続元の Oracle Linux 8.10 (WSL 2、x86_64) で `scripts/linux/download.sh linux-arm64` を実行し、`version.env` と GitHub のリリースの SHA-256 に一致することを確認。選択は、`uname -m` が `aarch64` を返す環境を模して、`install.sh` が使う `scripts/lib/common.sh` の関数で確認 |
 | Linux arm64 (aarch64) 接続先での実機動作 (表示言語を含む) | 未検証 | なし |
 | Windows amd64 接続先での導入・起動・ポート転送・ブラウザー操作 | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の Hyper-V 仮想マシン、Windows PowerShell 5.1、code-server 4.144.0 |
 | 同じ接続先ユーザーへの複数の MCP 接続 (ポート 8000・8001 での同時起動、片方の `job_stop` 後の継続応答、終了後に `node.exe` が残らないこと) | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64) の仮想マシン |

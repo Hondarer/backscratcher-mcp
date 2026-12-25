@@ -1,6 +1,6 @@
 #!/bin/sh
-# Shared helper for deploy.sh, status.sh and uninstall.sh; sourced, not run. Needs ps.sh and lib/posix.sh
-# to be sourced first, and $dir (the directory of the scripts).
+# Shared helper for deploy.sh, status.sh and uninstall.sh; sourced, not run. Needs ps.sh to be
+# sourced first, and $dir (the directory of the scripts).
 #
 # os_of_type TYPE        prints linux or windows for a platform from detect.sh (fails for others)
 # detect_os ROUTE        prints "TYPE OS" for the target of ROUTE (runs detect.sh)

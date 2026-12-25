@@ -22,7 +22,7 @@ const (
 )
 
 // errVolatileDelete is a failure to delete an empty volatile DnsPolicyConfig key.
-// cleanStale ignores it, matching the previous cleanup; the explicit cleanup reports it.
+// cleanStale ignores it; the explicit cleanup reports it.
 var errVolatileDelete = errors.New("remove volatile DnsPolicyConfig key")
 
 // flushDNSCache flushes the OS resolver cache. Tests replace it.
@@ -73,7 +73,7 @@ func classifyComment(comment, self string) (ruleClass, uint32) {
 }
 
 // listClassified reads every rule. A missing key is an empty list. A subkey that cannot be
-// opened is skipped, as cleanStale used to skip it.
+// opened is skipped.
 func listClassified(self string) ([]classifiedRule, error) {
 	parent, err := registry.OpenKey(nrptRoot, nrptPath, registry.ENUMERATE_SUB_KEYS|registry.QUERY_VALUE)
 	if errors.Is(err, registry.ErrNotExist) {

@@ -178,14 +178,15 @@ func networkBody(args map[string]string) (string, error) {
 	}
 	var sb strings.Builder
 	fmt.Fprintf(&sb, "Investigate why this host cannot reach %s. Use only the read-only tools below, in this order.\n\n", target)
-	sb.WriteString("1. Call `net_get_config` to read the DNS servers, search domains, routes and proxy settings.\n")
-	sb.WriteString("2. Call `net_list_interfaces` to check that an interface is up and has an address and a route to the destination.\n")
-	fmt.Fprintf(&sb, "3. Call `net_check` with targets=[%q] to check name resolution and the TCP connection (add tls=true for a TLS service). Read the failing step: DNS, connect or TLS.\n", target)
+	sb.WriteString("1. Call `net_get_config` to read the DNS servers, search domains, routes and hosts entries.\n")
+	sb.WriteString("2. Call `net_list_interfaces` to check that an interface is up and has an address. Check in the routes of step 1 that there is a route to the destination.\n")
 	if port > 0 {
-		fmt.Fprintf(&sb, "4. Call `net_list_connections` with port=%d to see the state of connections matching that local or remote port (SYN_SENT means no answer, many TIME_WAIT or CLOSE_WAIT means a connection leak).\n", port)
+		fmt.Fprintf(&sb, "3. Call `net_check` with targets=[%q] to check name resolution and the TCP connection (add tls=true for a TLS service). Read the failing step: DNS, connect or TLS.\n", target)
+		fmt.Fprintf(&sb, "4. Call `net_list_connections` with port=%d to see the state of connections matching that local or remote port (SYN_SENT means no answer, many CLOSE_WAIT means a program on this host does not close its connections, many TIME_WAIT means connections are opened and closed often, which can use up the local ports).\n", port)
 		fmt.Fprintf(&sb, "5. Call `net_list_listeners` with port=%d to see whether this host itself listens on that port (when the destination is this host).\n", port)
 	} else {
-		sb.WriteString("4. Call `net_list_connections` to see the state of connections (SYN_SENT means no answer, many TIME_WAIT or CLOSE_WAIT means a connection leak).\n")
+		fmt.Fprintf(&sb, "3. Call `net_check` with targets=[%q] to check name resolution. Without a port it does not connect: to check the TCP connection (and TLS with tls=true), pass the target as host:port.\n", target)
+		sb.WriteString("4. Call `net_list_connections` to see the state of connections (SYN_SENT means no answer, many CLOSE_WAIT means a program on this host does not close its connections, many TIME_WAIT means connections are opened and closed often, which can use up the local ports).\n")
 		sb.WriteString("5. Call `net_list_listeners` to see which ports this host listens on (when the destination is this host).\n")
 	}
 	sb.WriteString("6. Report the first step that fails and the likely cause (DNS, route, firewall, service not listening, TLS). Do not change settings unless the user asks.\n")

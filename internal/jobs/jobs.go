@@ -386,7 +386,8 @@ func (j *Job) startPTY(ctx context.Context, cmd *exec.Cmd, opt StartOptions) (fu
 	}, nil
 }
 
-// ptyInput writes to a PTY and sends the terminal EOF sequence (Ctrl-D, or Ctrl-Z on Windows) on Close.
+// ptyInput writes to a PTY and sends the terminal EOF sequence (Ctrl-D, or Ctrl-Z followed by CR on
+// Windows) on Close.
 type ptyInput struct{ t *pty.Terminal }
 
 func (p ptyInput) Write(b []byte) (int, error) { return p.t.Write(b) }
@@ -437,9 +438,9 @@ func (m *Manager) List() []Status {
 	return out
 }
 
-// StopAll terminates all running jobs (called on server exit or SSH disconnect). It starts
-// terminating every job before waiting, so jobs that are slow to end (a PTY job draining its
-// output on Windows) end together within one wait.
+// StopAll terminates all running jobs, and the processes that ended jobs left in their process
+// groups (called at the end of the session). It starts terminating every job before waiting, so jobs
+// that are slow to end (a PTY job draining its output on Windows) end together within one wait.
 func (m *Manager) StopAll(wait time.Duration) {
 	m.mu.Lock()
 	all := make([]*Job, 0, len(m.jobs))

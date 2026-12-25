@@ -184,7 +184,7 @@ Table: Bundled agent skills
 
 Steps 2 and 3 can be delegated to the `.agents/skills/backscratcher-connect` skill; `make dist` copies the built binaries into the skill's `bin/` directory.
 
-Prebuilt archives (`backscratcher-mcp-<tag>-bin.zip` and `.tar.gz`, keeping the leading `v` in `<tag>`) and `SHA256SUMS` are published on GitHub Releases and contain both `dist/` and `.agents/skills/backscratcher-connect/bin/`.
+Prebuilt archives (`backscratcher-mcp-<tag>-bin.zip` and `.tar.gz`, keeping the leading `v` in `<tag>`) and `SHA256SUMS` are published on GitHub Releases. The archives contain the prebuilt binaries and the remote DNS adapters in both `dist/` and `.agents/skills/backscratcher-connect/bin/`.
 
 Verify downloads with `sha256sum -c SHA256SUMS --ignore-missing` and `gh attestation verify <archive> --repo Hondarer/backscratcher-mcp` (see [Verifying downloaded archives](docs/en/development.md#verifying-downloaded-archives)).
 
@@ -202,7 +202,7 @@ Table: Documentation
 | [Operations Guide](docs/en/operations.md) | Security model, restriction options, dedicated user and key, pinning the startup command, sudo configuration, audit log management |
 | [Reference](docs/en/reference.md) | Startup options, policy restrictions, MCP specification, audit log format, limitations |
 | [Tools Reference](docs/en/tools.md) | Common specification of all tools, encodings and line endings, tool list, tool inputs and outputs |
-| [Client Subcommands Reference](docs/en/client.md) | Client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`) |
+| [Client Subcommands Reference](docs/en/client.md) | Client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`, `profile`, `register`) |
 | [Session environment](docs/en/session-env.md) | Importing setup-script environment variables into later commands, startup initialization, policy interactions |
 | [Development Guide](docs/en/development.md) | Building, source layout, design rules, adding tools, process management, testing, releases |
 | [Using backscratcher from agents without MCP](docs/en/cli-without-mcp.md) | Using the tools through shell commands when the agent cannot register MCP servers (`backscratcher session`, `backscratcher call`, `backscratcher tools`) |
@@ -430,7 +430,7 @@ Table: ドキュメント
 | [運用ガイド](docs/ja/operations.md) | セキュリティ設計、制限オプション、専用ユーザーと鍵、起動コマンドの固定、sudo 設定、操作ログ管理 |
 | [リファレンス](docs/ja/reference.md) | 起動オプション、ポリシーによる制限、MCP 仕様、操作ログ形式、制限事項 |
 | [ツール リファレンス](docs/ja/tools.md) | 全ツール共通の仕様、文字コードと改行、ツール一覧、各ツールの入出力 |
-| [クライアント サブコマンド リファレンス](docs/ja/client.md) | 接続元で使うサブコマンド (`bridge`、`connect`、`session`、`call`、`tools`) |
+| [クライアント サブコマンド リファレンス](docs/ja/client.md) | 接続元で使うサブコマンド (`bridge`、`connect`、`session`、`call`、`tools`、`profile`、`register`) |
 | [セッション環境](docs/ja/session-env.md) | セットアップ スクリプトの環境変数の取り込み、起動時の初期化、制限オプションとの関係 |
 | [開発ガイド](docs/ja/development.md) | ビルド、ソース構成、設計規約、ツールの追加手順、プロセス管理、テスト、リリース |
 | [MCP を登録できないエージェントからの CLI での利用](docs/ja/cli-without-mcp.md) | MCP サーバーを登録できないエージェントからのシェルのコマンドでの利用 (`backscratcher session`、`backscratcher call`、`backscratcher tools`) |

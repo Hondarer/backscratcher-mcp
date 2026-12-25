@@ -83,19 +83,3 @@ func TestParseRoutePrint(t *testing.T) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
 	}
 }
-
-const ipconfigFixture = "Windows IP Configuration\r\n\r\n   Host Name . . . . . . . . . . . . : HOST1\r\n   DNS Suffix Search List. . . . . . : corp.example\r\n" +
-	"                                       lab.example\r\n\r\nEthernet adapter Ethernet:\r\n\r\n   Connection-specific DNS Suffix  . : corp.example\r\n" +
-	"   IPv4 Address. . . . . . . . . . . : 192.168.1.10(Preferred)\r\n   Default Gateway . . . . . . . . . : 192.168.1.1\r\n" +
-	"   DNS Servers . . . . . . . . . . . : 192.168.1.1\r\n                                       fec0:0:0:ffff::1%1\r\n                                       192.168.1.1\r\n" +
-	"   NetBIOS over Tcpip. . . . . . . . : Enabled\r\n"
-
-func TestParseIpconfigDNS(t *testing.T) {
-	servers, search := parseIpconfigDNS(ipconfigFixture)
-	if !reflect.DeepEqual(servers, []string{"192.168.1.1", "fec0:0:0:ffff::1"}) {
-		t.Errorf("servers %v", servers)
-	}
-	if !reflect.DeepEqual(search, []string{"corp.example", "lab.example"}) {
-		t.Errorf("search %v", search)
-	}
-}

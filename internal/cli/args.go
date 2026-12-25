@@ -1,5 +1,6 @@
 // Package cli implements backscratcher call and backscratcher tools, which use the tools of a
-// running backscratcher session (package session) from the shell.
+// running backscratcher session (package session) from the shell, and backscratcher completion with
+// the hidden command __complete, which its scripts call for the candidates.
 package cli
 
 import (
@@ -239,10 +240,12 @@ func readArgsFile(name string, stdin func() ([]byte, error)) (map[string]any, er
 	}
 	v, err := decodeJSON(b)
 	args, ok := v.(map[string]any)
-	if err != nil || (!ok && v != nil) {
-		if err == nil {
-			err = fmt.Errorf("got %T", v)
-		}
+	if err == nil && v == nil {
+		err = errors.New("got null")
+	} else if err == nil && !ok {
+		err = fmt.Errorf("got %T", v)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("--json %s: not a JSON object: %w", name, err)
 	}
 	return args, nil

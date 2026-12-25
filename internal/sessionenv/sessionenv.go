@@ -3,7 +3,7 @@
 // changes; working directories, shell functions, aliases, and shell options remain process-local.
 // The helper requires both a capture environment variable and one fixed argument so a nested
 // backscratcher process cannot accidentally act as the writer. Its output directory and executable
-// path are passed in environment variables to avoid shell-specific path quoting rules. The diff
+// path are passed in environment variables to avoid shell-specific path quoting rules.
 // The diff ignores names starting with "=", PWD, OLDPWD, SHLVL, _,
 // BACKSCRATCHER_ENV_CAPTURE, BACKSCRATCHER_ENV_CAPTURE_EXE, PSModulePath, and
 // PSExecutionPolicyPreference so hidden or shell-maintained values do not carry over.

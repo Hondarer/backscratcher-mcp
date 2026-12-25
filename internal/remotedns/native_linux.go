@@ -77,9 +77,10 @@ func prepare(ctx context.Context, dir, library string) (string, error) {
 }
 
 // adapterMarker is the symbol of the adapter version this target speaks to. v2 added the fallback to
-// the target's own getaddrinfo (BACKSCRATCHER_DNS_FALLBACK); an adapter without the current marker,
-// such as one built from an older preload.c, is refused rather than loaded with the wrong behavior.
-const adapterMarker = "backscratcher_dns_adapter_v2"
+// the target's own getaddrinfo (BACKSCRATCHER_DNS_FALLBACK), and v3 traces a lookup before it is sent
+// and ignores an empty BACKSCRATCHER_DNS_TRACE. An adapter without the current marker, such as one
+// built from an older preload.c, is refused rather than loaded with the wrong behavior.
+const adapterMarker = "backscratcher_dns_adapter_v3"
 
 // Reject incompatible adapter versions and architectures before injection.
 func validateLibrary(b []byte) error {
@@ -109,7 +110,7 @@ func validateLibrary(b []byte) error {
 		}
 	}
 	if !hook || !marker {
-		return fmt.Errorf("remote DNS library must be built from internal/remotedns/assets/preload.c of this version (adapter v2)")
+		return fmt.Errorf("remote DNS library must be built from internal/remotedns/assets/preload.c of this version (adapter v3)")
 	}
 	return nil
 }

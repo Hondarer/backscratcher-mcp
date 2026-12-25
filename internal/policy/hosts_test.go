@@ -58,7 +58,7 @@ func TestParseHostRules(t *testing.T) {
 	if got := strings.Join(rs.Specs(), "|"); got != "a.example.com:443|10.0.0.0/8|*.internal" {
 		t.Errorf("specs: %s", got)
 	}
-	for _, bad := range []string{"unix:/run/*.sock", "", "a b", "user@host", "host:", "10.0.0.0/33", "ex[ample.com:80"} {
+	for _, bad := range []string{"unix:/run/*.sock", "", "a b", "user@host", "host:", "10.0.0.0/33", "ex[ample.com:80", "ho\x00st", "ho\x7fst"} {
 		_, err := ParseHostRules("--proxy-allow-host", []string{bad}, false)
 		if err == nil || !strings.Contains(err.Error(), "--proxy-allow-host") {
 			t.Errorf("%q: %v", bad, err)
@@ -69,6 +69,12 @@ func TestParseHostRules(t *testing.T) {
 	}
 	if rs, err := ParseHostRules("--allow-host", []string{"unix:/run/*.sock"}, true); err != nil || !rs.MatchUnix("/run/a.sock") {
 		t.Errorf("unix rule on --allow-host: %v", err)
+	}
+	// A control character is refused anywhere, also in a unix: rule.
+	for _, bad := range []string{"unix:/run/a\n.sock", "unix:/run/a\x00.sock", "unix:/run/a\x1b.sock"} {
+		if _, err := ParseHostRules("--allow-host", []string{bad}, true); err == nil || !strings.Contains(err.Error(), "control character") {
+			t.Errorf("%q: %v", bad, err)
+		}
 	}
 }
 

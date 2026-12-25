@@ -1,7 +1,7 @@
 #!/bin/sh
 # Offline tests for the backscratcher-vscode-remote-ssh scripts. They run the target and client
 # scripts against a temporary HOME and TMPDIR with fake VS Code archives and a fake sshd; no
-# network, real sshd or VS Code is used. Requires sh, tar, gzip, sha256sum, pgrep and ssh-keygen.
+# network, real sshd or VS Code is used. Requires sh, tar, gzip, sha256sum, pgrep, pkill, ps and ssh-keygen.
 # cleanup.sh stops processes, so run the tests in a disposable container, for example:
 #   podman run --rm -v "$PWD/.agents/skills/backscratcher-vscode-remote-ssh:/skill:ro" IMAGE \
 #     sh /skill/tests/scripts.test.sh
@@ -211,8 +211,18 @@ done
 BACKSCRATCHER_VSCODE_SKILL=1 "$V/fake/server" 61 >/dev/null 2>&1 &
 "$V/fake/server" 62 >/dev/null 2>&1 &
 BACKSCRATCHER_VSCODE_SKILL=1 "$T/other/.vscode-server/fake/server" 63 >/dev/null 2>&1 &
+# Fake shells named zsh, each leading a session on its own terminal (script makes one): a terminal shell
+# of this skill's server, and three to leave alone: a login shell of the skill's sshd (no TERM_PROGRAM),
+# a shell in tmux, and a terminal of an ordinary connection (no mark).
+ln -s "$(command -v sleep)" "$T/zsh"
+in_pty() { script -qc "exec env $*" /dev/null >/dev/null 2>&1 </dev/null & }
+in_pty BACKSCRATCHER_VSCODE_SKILL=1 TERM_PROGRAM=vscode "$T/zsh" 64
+in_pty BACKSCRATCHER_VSCODE_SKILL=1 "$T/zsh" 65
+in_pty BACKSCRATCHER_VSCODE_SKILL=1 TERM_PROGRAM=vscode TMUX=/tmp/tmux-0/default,1,0 "$T/zsh" 66
+in_pty TERM_PROGRAM=vscode "$T/zsh" 67
 sleep 1
-check "status counts the server of this skill" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes of this skill: 1'"
+check "the fake shells run" sh -c "for i in 64 65 66 67; do pgrep -f '^$T/zsh '\$i || exit 1; done"
+check "status counts the server and the terminal shell of this skill" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes of this skill: 2'"
 check "status counts the server started outside the skill" sh -c "sh '$L/status.sh' | grep -qx 'VS Code processes started outside this skill: 1'"
 rm -f "$HOME/sshd.calls"
 check_fails "start refuses while a server started outside the skill runs" "started outside this skill is running" env -u HTTPS_PROXY BSVR_SSHD="$T/sshd" sh "$L/start.sh"
@@ -224,6 +234,9 @@ check "a refused purge removes and stops nothing" sh -c "test -d '$V' && test -d
 check "cleanup runs" sh "$L/cleanup.sh"
 check "cleanup stops the server of this skill and reports the one it leaves" sh -c "grep -qx 'VS Code Server processes of this skill left: 0' '$T/last' && grep -qx 'VS Code Server processes started outside this skill (left running): 1' '$T/last'"
 check "cleanup leaves the server started outside the skill" pgrep -f "^$V/fake/server 62"
+check "cleanup stops a terminal shell other than bash" sh -c "! pgrep -f '^$T/zsh 64'"
+check "cleanup leaves login shells, tmux and other terminals" sh -c "for i in 65 66 67; do pgrep -f '^$T/zsh '\$i || exit 1; done"
+pkill -f "^$T/zsh " || true
 check "cleanup leaves another HOME alone" pgrep -f "^$T/other/\.vscode-server/fake/server"
 check "cleanup keeps TMPDIR entries while a server runs" test -d "$TMPDIR/vscode-ipc-test"
 pkill -f "^$V/fake/server 62" || true

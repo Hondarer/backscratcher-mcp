@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run code-server in the foreground on 127.0.0.1 (start it with backscratcher's job_start).
 # It listens on loopback only because it is reached through backscratcher's port forwarding.
-# CODE_SERVER_WORKSPACE selects the folder to open (default: the home directory);
+# CODE_SERVER_WORKSPACE selects the folder to open (default: the home directory).
 # It listens on the first free port from CODE_SERVER_PORT_FIRST to CODE_SERVER_PORT_LAST (version.env);
 # CODE_SERVER_PORT pins a single port instead. The agent reads the port from code-server's
 # "HTTP server listening on" line and forwards to it.
@@ -58,7 +58,8 @@ session_socket() {
     return 0
   fi
   dir="/tmp/${BSCS_NAME}-$(id -u)"
-  # Another user could replace or read a folder they own or can write to (same rule as backscratcher's deploy.sh).
+  # Another user could replace or read a folder they own or can write to. A folder that its group can
+  # write is always refused, even when the group is the user's private group.
   if [[ -L "${dir}" ]]; then
     echo "warning: unsafe directory (symbolic link): ${dir}; keeping the default session socket" >&2
     return 0

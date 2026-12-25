@@ -126,8 +126,8 @@ func putHeader(h *[frameHeaderSize]byte, f frame) {
 	binary.BigEndian.PutUint32(h[12:], uint32(len(f.payload)))
 }
 
-// writeWire writes f to w and flushes it, so that one frame is one write for a link that writes
-// through.
+// writeWire writes f to w and flushes it, so that a frame of at most ioBufferSize bytes, header
+// included, is one write for a link that writes through.
 func writeWire(w *bufio.Writer, f frame) error {
 	var h [frameHeaderSize]byte
 	putHeader(&h, f)

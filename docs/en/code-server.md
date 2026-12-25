@@ -131,7 +131,7 @@ A random 48-digit hexadecimal password is generated on the target during the fir
 
 ## Default settings and extensions
 
-Files under `defaults/` in the skill directory are applied to code-server on the target during the first installation.  
+Files under `defaults/` in the skill directory are applied to code-server on the target when `install` runs, under the conditions in the following table.  
 You can customize these files before running the skill.
 
 Table: Default settings and extensions
@@ -149,8 +149,8 @@ Table: Bundled settings
 | Setting | Prerequisite |
 | --- | --- |
 | Color theme `Visual Studio Dark - C++` | The `ms-vscode.cpptools-themes` extension (included in the default extensions) |
-| Font `UDEV Gothic HSRFJPDOCEM` (15px) | The font is installed on the client machine running the browser |
-| PlantUML JAR paths (`plantuml.jar`, `markdown-preview-enhanced.plantumlJarPath`) | The JAR file exists at that path on the target |
+| Font `UDEV Gothic HSRFJPDOCEM` (15px) | Commented out by default; uncomment it to use it. The font is installed on the client machine running the browser |
+| PlantUML JAR paths (`plantuml.jar`, `markdown-preview-enhanced.plantumlJarPath`) | Both the settings and the extensions that use them (`jebbs.plantuml` and `shd101wyy.markdown-preview-enhanced` in `defaults/extensions.txt`) are commented out by default; uncomment them to use them. The JAR file exists at that path on the target |
 | Workspace trust disabled, Git auto-fetch, visible whitespace, trailing whitespace in diffs | None |
 
 ### Display language
@@ -164,7 +164,7 @@ Table: Specifying the display language
 
 | Item | Behavior |
 | --- | --- |
-| Languages you can specify | `en` and languages with an installed Language Pack. The default extensions include the Japanese Language Pack (`MS-CEINTL.vscode-language-pack-ja`). For other languages, add their Language Pack to `defaults/extensions.txt` and start again from `download` |
+| Languages you can specify | `en` (including `en-*` such as `en-us`) and languages with an installed Language Pack. The default extensions include the Japanese Language Pack (`MS-CEINTL.vscode-language-pack-ja`). For other languages, add their Language Pack to `defaults/extensions.txt` and start again from `download` |
 | A language without a Language Pack | Stops with `no language pack for <language> is installed`; the display language is unchanged |
 | Not specified | Leaves the existing setting unchanged; a new installation starts in English |
 | Back to English | Pass `--locale en` or delete `User/argv.json` |
@@ -329,7 +329,7 @@ Table: Verified scope
 | --- | --- | --- |
 | Linux x86_64 targets (installation, startup, port forwarding, browser operation) | Verified | Linux x86_64 target machine and Podman containers (Oracle Linux 9 / 10.2, `debian:stable-slim`), code-server 4.144.0 |
 | Automated tests of the skill scripts (`tests/extensions.test.sh`, `tests/install-prune.test.sh`) | Verified | CI Oracle Linux 8, 9, and 10 containers (amd64 on `ubuntu-latest`, arm64 on `ubuntu-24.04-arm`) |
-| Linux arm64 (aarch64) archive download, hash check, and selection | Verified | Client-side archive download, hash check, and selection |
+| Download of the Linux arm64 (aarch64) archive of code-server 4.144.0 and the default extensions, SHA-256 check, and selection with the functions `install.sh` uses | Verified | Ran `scripts/linux/download.sh linux-arm64` on an Oracle Linux 8.10 client (WSL 2, x86_64) and confirmed that the SHA-256 matches `version.env` and the GitHub release. The selection was checked with the functions of `scripts/lib/common.sh` that `install.sh` uses, with `uname -m` made to return `aarch64` |
 | Linux arm64 (aarch64) runtime on a target machine (including display language) | Unverified | None |
 | Windows amd64 targets (installation, startup, port forwarding, browser operation) | Verified | Windows 11 Enterprise (build 26300, amd64) Hyper-V virtual machine, Windows PowerShell 5.1, code-server 4.144.0 |
 | Multiple MCP connections using the same target user (concurrent startup on ports 8000 and 8001, continued response after `job_stop` on one, no leftover `node.exe` after disconnect) | Verified | Windows 11 Enterprise (build 26300, amd64) virtual machine |

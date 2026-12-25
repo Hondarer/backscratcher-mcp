@@ -303,7 +303,7 @@ sudoers ファイルは必ず `visudo -f /etc/sudoers.d/bsagent` で編集し、
 
 ## エージェント側の承認
 
-変更を伴うツールには `destructiveHint`、読み取り専用ツールには `readOnlyHint` 注釈が付与されています ([ツール リファレンス](tools.md#ツールの注釈))。  
+変更を伴うツールには `fs_mkdir` と `env_clear` を除いて `destructiveHint`、読み取り専用ツールには `readOnlyHint` 注釈が付与されています ([ツール リファレンス](tools.md#ツールの注釈))。  
 エージェント側で、少なくとも次のツールは実行前に利用者の承認を必須とするよう設定してください。
 
 - `exec_run`、`job_start`、`job_write`、`job_stop`
@@ -402,7 +402,7 @@ Table: 接続元の監査ログの既定の基準パス
 
 接続元の `backscratcher` (bridge と session) も、接続先と同じ版に更新します。スキル backscratcher-connect の `bin/` を更新した場合は、そこから複製した実行ファイル (`~/.local/bin/backscratcher` など) も置き換えます。片方だけを更新すると、オプションやツールの入力が合わず、起動や呼び出しが失敗することがあります。
 
-特に、プロトコル v3 (生バイナリ フレーミング) と旧版 (プロトコル v2 以前) の組み合わせはチャネル交渉時にエラーで停止するため、両端を同時に更新する必要があります。チャネルを使わない直接の MCP 接続と、`--no-transfer` だけを指定した中継は、この組み合わせでも、プレーンな JSON-RPC として継続動作します。
+特に、プロトコル v3 (生バイナリ フレーミング) と旧版 (プロトコル v2 以前) の組み合わせはチャネル交渉時にエラーで停止するため、両端を同時に更新する必要があります。チャネルを使わない直接の MCP 接続と、`--no-transfer` だけを指定した中継は、接続先に `--permit-proxy` も `--remote-dns` も指定していなければ、この組み合わせでも、プレーンな JSON-RPC として継続動作します。
 
 bridge は、接続先との初期化のあとに、自分の版と接続先の版 (`--version` と同じ文字列) を比べます。違う場合は、次の 1 行を標準エラー (session の場合は session のログ) に出力し、エージェントへの案内 (`instructions`) の末尾にも同じ内容を加えます。動作は止めません。版は文字列が一致するかだけで比べ、どちらが新しいかは判定しません。
 
@@ -423,14 +423,13 @@ Table: 改名で製品名の部分だけが変わる項目
 | 実行ファイル名 | `<製品名>` / `<製品名>.exe` |
 | リリースのアーカイブ名 | `<製品名>-mcp-<version>-bin.{tar.gz,zip}` |
 | 操作ログの保存先 | Linux: `$XDG_STATE_HOME/<製品名>/audit.log` (既定 `~/.local/state/<製品名>/audit.log`) / Windows: `%LOCALAPPDATA%\<製品名>\audit.log` |
-| セッションの状態の保存先 | Linux: `$XDG_RUNTIME_DIR/<製品名>/sessions` (未設定時は一時ディレクトリの `<製品名>-<uid>/sessions`) / Windows: `%LOCALAPPDATA%\<製品名>\sessions` |
-| SSH パスワードの保存先 | Linux: `~/.config/<製品名>/ssh-passwords` (`$XDG_CONFIG_HOME` 優先) / Windows: `%AppData%\<製品名>\ssh-passwords` |
+| セッションの状態の保存先 | Linux: `$XDG_RUNTIME_DIR/<製品名>/sessions` (未設定時は一時ディレクトリの `<製品名>-<uid>/sessions`) / macOS: Linux と同じ (`$XDG_RUNTIME_DIR` が未設定なら `/tmp/<製品名>-<uid>/sessions`) / Windows: `%LOCALAPPDATA%\<製品名>\sessions` |
+| SSH パスワードの保存先 | Linux: `~/.config/<製品名>/ssh-passwords` (`$XDG_CONFIG_HOME` 優先) / macOS: `~/Library/Application Support/<製品名>/ssh-passwords` / Windows: `%AppData%\<製品名>\ssh-passwords` |
 | 接続先への既定の配置先 (connect スキルの `deploy.sh`) | Linux: `/tmp/<製品名>-<uid>/<製品名>`、`.local/bin/<製品名>` / Windows: `%TEMP%/<製品名>/<製品名>.exe`、`%LOCALAPPDATA%/Programs/<製品名>/<製品名>.exe` |
 | スキルの配置先 | `.agents/skills/<製品名>-{connect,cli,code-server,vscode-remote-ssh,coding-agents}` |
 | code-server スキルの導入先 (接続先) | `~/.local/lib/<製品名>-code-server`、`~/.local/share/<製品名>-code-server`、`~/.config/<製品名>-code-server` |
 | VS Code Remote - SSH スキルの導入先 (接続先) | `~/.local/share/<製品名>-vscode-remote-ssh`、`~/.vscode-server/<製品名>-cli` |
 | MCP の登録名の例とヘルプのリソース URI | 例 `<製品名>`、`<製品名>://help/...` |
-| チャネルのメソッドの接頭辞 (`version` は変わらず `1`) | `<製品名>/channel/` |
 
 環境変数の接頭辞、名前解決アダプターのファイル名、スキルの環境変数の略称は、次のとおり個別に変わります。
 
@@ -444,7 +443,7 @@ Table: 改名で個別に変わる項目
 
 改名をまたぐ更新は、次の手順で行います。
 
-1. **両端の同時の更新**: チャネルのメソッドの接頭辞が異なるため、エージェント側 (`bridge` や `session`) と接続先 (`--mcp`) の片方だけを更新すると接続できません。実行中の MCP 接続と常駐セッションをすべて停止し、接続元と接続先の両方に `backscratcher` の実行ファイル (Linux 接続先では名前解決アダプター `libbackscratcher_dns.so` を含む) を配置します。`authorized_keys` の `command=` や `sshd_config` の `ForceCommand` で起動コマンドを固定している場合は、パスと実行ファイル名も書き換えます。
+1. **両端の同時の更新**: 旧名の版はチャネルのプロトコル v3 (生バイナリ フレーミング) に対応していないため、エージェント側 (`bridge` や `session`) と接続先 (`--mcp`) の片方だけを更新すると接続できません。実行中の MCP 接続と常駐セッションをすべて停止し、接続元と接続先の両方に `backscratcher` の実行ファイル (Linux 接続先では名前解決アダプター `libbackscratcher_dns.so` を含む) を配置します。`authorized_keys` の `command=` や `sshd_config` の `ForceCommand` で起動コマンドを固定している場合は、パスと実行ファイル名も書き換えます。
 2. **MCP の再登録**: エージェントから旧名の MCP サーバー登録を削除し、`backscratcher` の実行ファイルと新しい登録名で再登録します。エージェント側の承認設定やヘルプのリソース URI (`backscratcher://help/...`) を旧名で参照している設定も書き換えます。
 3. **環境変数の変更**: 旧名 (`HOST_SHELL_*`、`REMOTE_HANDS_*`) やスキルの旧略称 (`HSCS_*`、`HSVR_*`) は読まれません。シェルの設定、MCP 登録設定、ラッパー スクリプト、CI などの環境変数を `BACKSCRATCHER_*`、`BSCS_*`、`BSVR_*` へ書き換えます。
 4. **保存先の移動または再登録**:

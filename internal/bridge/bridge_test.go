@@ -215,7 +215,7 @@ func TestTransferRemoteLinkedRoot(t *testing.T) {
 func TestTransfer(t *testing.T) {
 	cs := connectBridge(t, policy.Options{}, Options{}, nil)
 	src := t.TempDir()
-	big := make([]byte, 2<<20+12345) // spans three 1 MiB chunks
+	big := make([]byte, 2<<20+12345) // spans nine 256 KiB chunks
 	rand.Read(big)
 	files := map[string][]byte{
 		"a.txt":              []byte("hello\n"),
@@ -371,8 +371,8 @@ func TestLocalPolicy(t *testing.T) {
 	}
 }
 
-// transfer_pull reads the target's whole tree in one fs_manifest call, which the target's output limit
-// must not cut: the target exempts calls from the bridge.
+// transfer_pull reads the target's whole tree as a stream of the transfer protocol (the manifest
+// operation), to which the target's output limit does not apply.
 func TestPullIgnoresTheTargetOutputLimit(t *testing.T) {
 	cs := connectBridgeWith(t, policy.Options{}, Options{}, nil, func(cfg *config.Config) { cfg.MaxOutputBytes = 4 << 10 })
 	remote := t.TempDir()
@@ -386,8 +386,8 @@ func TestPullIgnoresTheTargetOutputLimit(t *testing.T) {
 	}
 }
 
-// transfer_pull asks fs_manifest for exclude_dirs: [], so a tree that contains .git is copied
-// unless the pull's own exclude argument skips it.
+// The manifest operation of the transfer protocol skips no directories by default, so transfer_pull
+// copies .git unless the pull's own exclude argument skips it.
 func TestPullKeepsGitUnlessExcluded(t *testing.T) {
 	cs := connectBridge(t, policy.Options{}, Options{}, nil)
 	remote := t.TempDir()

@@ -45,8 +45,8 @@ func sortedDirs(out wire.FsManifestOutput) []string {
 	return got
 }
 
-// fs_manifest lists every directory the walk enters below the root, with forward slashes (D1),
-// and leaves out excluded directories and links to directories (D2).
+// fs_manifest lists every directory the walk enters below the root, with forward slashes,
+// and leaves out excluded directories and links to directories.
 func TestFsManifestDirs(t *testing.T) {
 	root := manifestTree(t)
 	cs := connect(t)
@@ -113,7 +113,7 @@ func TestFsManifestDirsEmpty(t *testing.T) {
 }
 
 // Reading a manifest in parts with max_files or the output limit returns every file and directory
-// once (D4).
+// once.
 func TestFsManifestDirsPaging(t *testing.T) {
 	dir := t.TempDir()
 	var wantFiles, wantDirs []string

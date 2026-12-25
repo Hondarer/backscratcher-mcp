@@ -58,7 +58,7 @@ func TestUnifiedDiffDeletionAndNoNewline(t *testing.T) {
 	if got != want {
 		t.Errorf("diff =\n%q\nwant\n%q", got, want)
 	}
-	// Deleting everything but one line keeps the header ranges valid.
+	// Deleting the only line keeps the header ranges valid.
 	got = unifiedDiff("f", "x\n", "", -1)
 	if !strings.Contains(got, "@@ -1 +0,0 @@\n-x\n") {
 		t.Errorf("diff = %q", got)

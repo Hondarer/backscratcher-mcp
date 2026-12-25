@@ -4,10 +4,11 @@
 # backscratcher session start --detach reaches it through an SSH ProxyCommand relay that limits both
 # directions to RATE bytes per second. Then transfer_push (64 MiB, parallel 4) and a sender through a
 # local forward (forward_open) to a sink in the container run together. The sink reads all the time.
-# The script prints one line:
-#   share: rate=... link=... fwdbytes=... forward=...% seconds=...
+# The script prints lines about the environment and its progress, and the result in one line:
+#   share: rate=... link=... fwdbytes=... forward=...% seconds=... size_mib=... parallel=4 compress=... forward_data=...
 # link is the bytes the relay passed from this machine to the container, and fwdbytes is the
-# bytes the sink received, both over the time the transfer took. forward is their ratio. link
+# bytes the sink received, both from the start of the transfer to its end.
+# seconds is the time of the transfer alone. forward is the ratio of fwdbytes to link. link
 # includes the overhead of SSH and the channel, and fwdbytes is counted after decompression,
 # so set BACKSCRATCHER_TEST_COMPRESS=off to read forward as a share of the link.
 # The SSH key, the known_hosts file and the SSH configuration are created in a temporary directory
@@ -22,8 +23,8 @@
 #   BACKSCRATCHER_TEST_IMAGE    base image (default docker.io/library/oraclelinux:10)
 #   BACKSCRATCHER_TEST_SIZE_MIB size of the transferred file in MiB (default 64)
 #   BACKSCRATCHER_TEST_COMPRESS --compress level passed to session start: off, fastest, default or
-#                               better (default: the bridge's default). The share line then ends with
-#                               the compression totals of session status
+#                               better (default: the bridge's default). When set, a line "compression: ..."
+#                               with the compression totals of session status follows the share line
 #   BACKSCRATCHER_TEST_FORWARD_DATA data the forward sender writes: zero (default, zeros) or text
 #                               (log-like text, which compresses about 4:1; the transferred file is
 #                               random in both cases)
@@ -87,7 +88,6 @@ name=bs-measure-$$
 host_alias=bs-measure
 sess=bsmeasure
 sink_port=18080
-# No spaces in the path: BACKSCRATCHER_SSH_OPTS is split into words.
 T=$(mktemp -d /tmp/bs-measure.XXXXXX)
 export BACKSCRATCHER_SESSION_DIR="$T/sessions"
 mkdir -m 700 "$BACKSCRATCHER_SESSION_DIR"
@@ -159,7 +159,7 @@ printf '%s %s\n' "$host_alias" "$hostkey" >"$T/known_hosts"
 
 # The relay: a ProxyCommand that copies stdin to the TCP port and back, each direction at no more
 # than rate bytes per second. It writes the bytes passed (up: ssh to sshd, down: sshd to ssh) to
-# the stats file twice a second.
+# the stats file 20 times a second.
 cat >"$T/relay.py" <<'EOF'
 import os, socket, sys, threading, time
 
@@ -197,7 +197,7 @@ def report():
         with open(stats + ".tmp", "w") as f:
             f.write("%d %d\n" % (count["up"], count["down"]))
         os.replace(stats + ".tmp", stats)
-        time.sleep(0.5)
+        time.sleep(0.05)
 
 for fn in (up, down, report):
     threading.Thread(target=fn, daemon=True).start()
@@ -219,7 +219,7 @@ def report():
         with open(sys.argv[2] + ".tmp", "w") as f:
             f.write("%d\n" % count[0])
         os.replace(sys.argv[2] + ".tmp", sys.argv[2])
-        time.sleep(0.2)
+        time.sleep(0.05)
 
 threading.Thread(target=report, daemon=True).start()
 conn, _ = srv.accept()
@@ -323,8 +323,8 @@ head -c "$((size_mib * 1048576))" /dev/urandom >"$T/blob"
 up_bytes() { cut -d' ' -f1 "$T/link.stat"; }
 sink_bytes() { "$runtime" exec "$name" cat /tmp/sink.count 2>/dev/null || echo 0; }
 
-# The sender starts first so that the sink has accepted the connection, then the transfer starts and
-# the baseline is taken. The sender is the only load for a moment before the baseline.
+# The sender starts first so that the sink has accepted the connection, then the baseline is taken
+# and the transfer starts. The sender is the only load for a moment before the baseline.
 python3 "$T/sender.py" "$lport" "$forward_data" &
 sender=$!
 sleep 3
@@ -333,8 +333,8 @@ sink0=$(sink_bytes)
 t0=$(date +%s%N)
 call transfer_push local_path="$T/blob" remote_path=/tmp/bs-measure-blob parallel=4
 t1=$(date +%s%N)
-# Read the sink first: both counters update at most 0.5 s late, which is small against the transfer.
-sleep 1
+# Read the counters in the order of the baseline (link, then sink), so that the delay between the two reads
+# mostly cancels out. Both files are at most about 0.05 s old.
 link1=$(up_bytes)
 sink1=$(sink_bytes)
 kill "$sender" 2>/dev/null || true

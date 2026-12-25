@@ -164,9 +164,10 @@ func auditInit(al *audit.Logger) mcp.Middleware {
 
 // startupInit runs --init-command in the background once the client has reached the server over
 // the MCP connection, so that the first responses are never delayed by it. The trigger is the first
-// request the session receives (initialize, or a tool call under protocol versions without a
-// handshake), not the "initialized" notification, which newer protocol versions do not send. Its lifetime is the server's,
-// not that of any request: the process is stopped, and its capture directory removed, by stop.
+// request the session receives, other than a notification (initialize, or any other request under
+// protocol versions without a handshake; see middleware), not the "initialized" notification, which
+// newer protocol versions do not send. Its lifetime is the server's, not that of any request: the
+// process is stopped, and its capture directory removed, by stop.
 type startupInit struct {
 	d      *tools.Deps
 	enable bool

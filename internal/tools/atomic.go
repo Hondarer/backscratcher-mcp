@@ -15,7 +15,8 @@ import (
 // replaceAtomically writes data to a temporary file beside path and renames it over the target
 // (following symlinks). It preserves existing permissions, owner, and group (failing before modifying
 // the target if ownership cannot be preserved), or creates a new file with perm less the umask, as
-// writing it in place would. ACLs, extended attributes, and hard links are not preserved.
+// writing it in place would. ACLs, extended attributes, and hard links are not preserved. On Windows,
+// permissions, owner, and group are not preserved either: the file inherits the ACL of its directory.
 func replaceAtomically(ctx context.Context, path string, data []byte, perm fs.FileMode) error {
 	target := path
 	if fi, err := os.Lstat(path); err == nil && fi.Mode()&fs.ModeSymlink != 0 {

@@ -114,7 +114,7 @@ expect "a trailing newline and options past the ninth" \
 "z\\"
 --' -- --a 1 --b 2 --c 3 --d 4 --e "x y$nl" --f 'z\'
 
-# BACKSCRATCHER_PROBE_QUOTE is rejected with exit status 2, whatever its value.
+# Any non-empty BACKSCRATCHER_PROBE_QUOTE is rejected with exit status 2; an empty one is ignored.
 for v in posix cmd powershell; do
 	rc=0
 	BACKSCRATCHER_PROBE_QUOTE=$v BACKSCRATCHER_BRIDGE=$bridge sh "$T/scripts/probe.sh" hop /p/backscratcher --a b >"$T/out" 2>&1 || rc=$?

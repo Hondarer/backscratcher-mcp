@@ -8,8 +8,8 @@ import (
 	"time"
 )
 
-// Parts shared by the bridge's status tools (proxy_status, forward_status) and by the audit
-// records of the features that ride on the channel.
+// Parts shared by the bridge's status tools (proxy_status, forward_status, dns_status) and by the
+// audit records of the features that ride on the channel.
 
 // Results recorded for a connection attempt in diagnostics and audit logs. Closed is the second
 // event of an established connection, recorded when it ends (status tools only).

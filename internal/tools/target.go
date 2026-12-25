@@ -14,7 +14,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 )
 
-// Target binding (BL-003) has two layers.
+// Target binding has two layers.
 //
 // The confirmation fingerprint is signed into the elicitation state. The user
 // approves the targets as they were when asked. On the retry the same snapshot

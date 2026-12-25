@@ -52,7 +52,9 @@ connection to it was lost.
 // Wire format of the approve connection, one JSON object per line:
 //
 //	session -> approve: {"approve":"ready"} once, then {"id":N,"message":"..."} for a question
-//	                    and {"withdraw":N} when the call ended before it was answered
+//	                    and {"withdraw":N} when the call ended before it was answered;
+//	                    or {"error":"..."} instead of ready, and the connection closes, when another
+//	                    approve is connected or the session holds no questions (foreground)
 //	approve -> session: {"id":N,"allow":true|false}
 
 // question is a confirmation request of a call that waits for an answer.

@@ -1,7 +1,8 @@
 // Package sshpass stores SSH login passwords per user@host and supplies them to OpenSSH through its
 // standard SSH_ASKPASS mechanism, so that password-authenticated SSH servers work without a terminal
-// for backscratcher bridge, the backscratcher ssh wrapper (for scripts and VS Code Remote - SSH), and any
-// ssh started from them, including the ssh that OpenSSH starts for ProxyJump.
+// for backscratcher bridge (and backscratcher session start, which connects the same way), the
+// backscratcher ssh and scp wrappers (for scripts and VS Code Remote - SSH), and any ssh started from
+// them, including the ssh that OpenSSH starts for ProxyJump.
 package sshpass
 
 import (

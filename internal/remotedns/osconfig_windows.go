@@ -112,9 +112,10 @@ type nrpt struct {
 	createdParent bool   // nrptPath did not exist and was created as a volatile key
 }
 
-// cleanStale removes rules marked by ruleComment whose owning process no longer runs (persistent rules from
-// the manual procedure included), and an empty volatile nrptPath left by such a session. It fails when a
-// running backscratcher owns a rule. It does not touch the loopback route; routeSetup does that.
+// cleanStale removes rules marked by ruleComment whose owning process no longer runs (persistent rules
+// added by hand with Add-DnsClientNrptRule included) or whose pid does not parse (ruleMalformed), and an empty volatile nrptPath
+// left by such a session. It fails when a running backscratcher owns a rule. It does not touch the loopback
+// route; routeSetup does that.
 func cleanStale(self string) ([]string, error) {
 	changes, left, err := sweepRules(self, func(c ruleClass) bool {
 		return c == ruleStale || c == ruleMalformed

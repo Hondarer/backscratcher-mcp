@@ -117,7 +117,7 @@ if command -v fish >/dev/null 2>&1; then
     fish --version
     for c in "${cases[@]}"; do
         line=${c%%|*}
-        # shellcheck disable=SC2016
+        # shellcheck disable=SC2016 # fish expands $argv[1], not bash
         got=$(fish --no-config -c 'backscratcher completion fish | source; complete -C $argv[1]' "$line" | cut -f1 | tr '\n' ' ')
         check fish "$line" "${c#*|}" "${got% }"
     done

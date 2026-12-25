@@ -22,6 +22,7 @@ func connectSmallOutput(t *testing.T) *mcp.ClientSession {
 	t.Helper()
 	cfg := config.Default()
 	cfg.MaxOutputBytes = smallOutput
+	cfg.MaxJobs = 0 // The tests start many jobs; a slow machine must not reach the limit.
 	cfg.LogFile = filepath.Join(t.TempDir(), "audit.log")
 	al, err := audit.Open(cfg.LogFile)
 	if err != nil {

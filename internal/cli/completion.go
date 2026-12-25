@@ -138,8 +138,9 @@ type commandHelp struct {
 var optionLine = regexp.MustCompile(`^  --?([A-Za-z0-9][A-Za-z0-9._-]*)(?: (\S+))?$`)
 
 // helpOf reads the commands and options from the help of the command at path. The options come
-// from the command's FlagSet, which prints them with PrintDefaults. The help of a command that
-// parses its own arguments (ssh, scp) is never requested, because it would run the program.
+// from the command's FlagSet, which prints them with PrintDefaults. The help of the commands in
+// passThrough is never requested: ssh and scp would run the program, and the help of connect has no
+// list of options to read.
 func (c *completer) helpOf(path []string) commandHelp {
 	var h commandHelp
 	if len(path) > 0 && slices.Contains(passThrough, path[0]) {
@@ -171,7 +172,8 @@ func (c *completer) helpOf(path []string) commandHelp {
 	return h
 }
 
-// passThrough are the commands that hand every argument to another program.
+// passThrough are the commands that do not use cmdline.Flags: ssh and scp hand every argument to
+// another program, and connect parses its arguments itself (package routeproxy).
 var passThrough = []string{"ssh", "scp", "connect"}
 
 func (h commandHelp) option(name string) (option, bool) {

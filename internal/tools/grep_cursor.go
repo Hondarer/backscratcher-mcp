@@ -34,6 +34,7 @@ const grepCursorVersion = 1
 
 // grepSum summarizes the arguments that decide which results a search yields and in what order.
 // offset, cursor and max_matches are left out: they only choose which part of the results is returned.
+// group_by_file is left out too: it only changes how the results are grouped in the output.
 func grepSum(in SearchGrepInput) string {
 	gitignore := in.Gitignore == nil || *in.Gitignore
 	b, _ := json.Marshal([]any{in.Pattern, in.Path, in.Include, in.Exclude, in.ExcludeDirs == nil, in.ExcludeDirs,

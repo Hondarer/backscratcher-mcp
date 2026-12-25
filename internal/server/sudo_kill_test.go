@@ -112,9 +112,9 @@ func TestSudoCancelKillsTheCommand(t *testing.T) {
 	rootGone(t, pid)
 }
 
-// The end of the session kills what a sudo command left running as root in its process group. It
-// kills with sudo -n, so it runs only where sudo needs no password (with a password the command may
-// be left running, a documented limit).
+// The end of the session kills what a sudo command left running as root in its process group. No
+// password is given here, so it kills with sudo -n and the test runs only where sudo needs no password
+// (TestSudoLeftoverAtConnectionEnd covers a kept password, used with sudo -A).
 func TestSessionEndKillsWhatSudoLeft(t *testing.T) {
 	needSudo(t)
 	cfg := config.Default()

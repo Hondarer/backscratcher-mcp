@@ -77,8 +77,7 @@ function Test-EngineRange {
 }
 
 # Get-CurlText fetches a small text response with curl.exe (following redirects: Open VSX answers
-# the .sha256 URL with 302), as download.sh does, and returns it
-# decoded as UTF-8. Retry arguments match fetch.sh.
+# the .sha256 URL with 302), as download.sh does, and returns it decoded as UTF-8.
 function Get-CurlText {
     param([string]$Url)
     $tmp = [System.IO.Path]::GetTempFileName()

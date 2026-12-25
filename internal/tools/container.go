@@ -333,12 +333,15 @@ func (d *Deps) containerLogs(ctx context.Context, _ *mcp.CallToolRequest, in Con
 	if res.status != http.StatusOK {
 		return nil, out, fmt.Errorf("container engine logs: %d %s", res.status, engineMessage(res.body))
 	}
+	if res.truncated {
+		// The part that was read is the oldest, not the newest lines.
+		return nil, out, fmt.Errorf("container engine logs: response larger than %d MiB; ask for less with tail_lines or since", engineBodyLimit>>20)
+	}
 	lines := parseEngineLogs(res.body, info.Config.Tty, ch, in.Timestamps, lineMax, re)
 	if ctx.Err() != nil {
 		return nil, out, ctx.Err()
 	}
 	out.Lines, out.Truncated = keepNewest(lines, d.Cfg.MaxOutputBytes)
-	out.Truncated = out.Truncated || res.truncated
 	return nil, out, nil
 }
 

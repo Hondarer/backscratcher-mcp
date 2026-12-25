@@ -191,7 +191,8 @@ func serviceState(active, sub string) string {
 
 // controlService runs systemctl for the action, for at most wait: then systemctl is ended and the
 // result has in_progress, while systemd goes on with the job. It returns the state of the unit
-// afterwards (none for daemon-reload).
+// afterwards (none for daemon-reload). The action "status" (svc_status) changes nothing: it only
+// reads the state and does not use wait.
 func controlService(ctx context.Context, d *Deps, in SvcControlInput, action string, wait time.Duration) (SvcControlOutput, error) {
 	var out SvcControlOutput
 	if action != "status" {

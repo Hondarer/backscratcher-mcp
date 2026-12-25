@@ -97,7 +97,7 @@ Table: 転送の種類ごとの宛先の検査
 | `forward_open` のローカル転送 | 転送の作成時に、許可規則と拒否規則 | 接続ごとに、接続先の `--allow-host` と `--deny-private`、`bridge` から受け取った `deny_cidrs` |
 | SOCKS5 | 接続ごとに、許可規則と拒否規則 | 同上 |
 | 常設のローカル転送 | なし | 同上 |
-| `forward_open` のリモート転送 | 転送の作成時に、許可規則と拒否規則。接続ごとに、実際に接続する IP アドレスを CIDR 規則と照合 | なし |
+| `forward_open` のリモート転送 | 転送の作成時に、許可規則と拒否規則。接続ごとに、実際に接続する IP アドレスを CIDR 規則と照合 (拒否の CIDR 規則は常に、許可の CIDR 規則は宛先が許可のホスト名の規則に一致しない場合だけ) | なし |
 | 常設のリモート転送 | なし | なし |
 
 ### 接続先のオプション
@@ -163,10 +163,10 @@ Table: 転送ツール
 
 ### forward_status
 
-- **入力**: `proxy_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`)。
+- **入力**: `proxy_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`。`0` は省略と同じ)。
 - **出力**: `state`、`forwards` (`forward_id`、`direction`、`persistent`、`listen_address`、`listen_port`、`host`、`port`、`active_connections`)、`local_allow_hosts`、`remote_allow_hosts`、`local_deny_hosts`、`remote_deny_hosts` (未指定時は空配列)、`local_deny_private` (`--forward-local-deny-private` のとき `true`。無効時は省略。固定範囲は `local_deny_hosts` に含まれる)、`connections`、`active_connections`、`events`、`next_seq`、`truncated`。
 
-`connections` は確立して開いている転送の接続 (常設転送を含む) の配列で、`connection_id` の昇順です。同時接続数の上限 (64) を超えないため打ち切りはありません。
+`connections` は確立して開いている転送の接続 (常設転送を含む) の配列で、`connection_id` の昇順です。非 DNS の同時接続数の上限 (56) を超えないため打ち切りはありません。
 
 Table: connections の項目
 
@@ -225,7 +225,7 @@ Table: forward_status の reason
 ## 上限と終了
 
 - **同時接続数**: [クライアント経由 HTTP プロキシ](client-proxy.md) と [remote-dns](remote-dns.md) と合わせて 1 セッションあたり最大 64 接続です。うち 8 枠は `remote-dns` 専用に予約されるため、ポート転送・HTTP プロキシ・ファイル転送など非 DNS 種別の合計上限は 56 接続です。ファイル転送は、さらに最大 16 接続に制限されます。
-- **待ち受けごとの上限**: ローカル転送と SOCKS5 の待ち受けはそれぞれ 64 接続までを受け付け、超過した接続は閉じて `connection limit reached` (`side` が `bridge`) を記録します。リモート転送で接続先が上限に達した接続は `side` が `target` になります。
+- **待ち受けごとの上限**: ローカル転送と SOCKS5 の待ち受けはそれぞれ 56 接続までを受け付け、超過した接続は閉じて `connection limit reached` (`side` が `bridge`) を記録します。リモート転送で接続先が上限に達した接続は `side` が `target` になります。
 - **転送 (待ち受け) 数**: 常設転送と `forward_open` の合計で 1 セッションあたり最大 16 件です。
 - **タイムアウト**: 宛先への接続確立待ちは 30 秒です。確立後の転送ストリームには無通信タイムアウトはなく、両端のいずれかが閉じるか、`forward_close` を呼び出すか、MCP セッションが終了するまで維持されます。
 - **ハーフ クローズ**: 片方向の終了 (half-close) はそのまま相手側ソケットへ伝達されます。
@@ -247,7 +247,7 @@ Table: 検証済みの範囲
 | Windows 接続先での `session start` と `forward_open` のローカル・リモート転送 | 検証済 | Windows 11 Pro for Workstations (10.0.26300、amd64)。同一マシンの `backscratcher --mcp` を `session start` の `--` 以降で直接起動。ローカル転送で接続先 `127.0.0.1:8080`、リモート転送で接続元 `127.0.0.1:18080` (接続先側は `exec_run` の `curl.exe`) への HTTP 要求到達と `forward_status` の `connection established` |
 | SSH 経由の別マシン Windows 接続先での `session start` と `forward_open` のローカル・リモート転送 | 検証済 | 接続元: WSL2。接続先: Hyper-V 仮想マシンの Windows 11 Enterprise (10.0.26300、amd64)、OpenSSH `sshd` (既定シェル cmd)、`ssh -T` で接続。ローカル転送で接続先 `127.0.0.1:8080` (PowerShell の `TcpListener`)、リモート転送で接続元 `127.0.0.1:18080` (接続先側は `exec_run` の `Invoke-WebRequest`) への HTTP 要求到達と `forward_status` の `connection established` |
 | MCP とデータの公平な送信および停滞書き込みの監視 | 検証済 | 自動テスト (`internal/channel` の `TestMCPAndDataShareTheLink`、`TestWriteStallWatch`、`TestWriterWaitsForAcks`、`TestLargeMessageInParts`、`TestStallWatchWithoutAcks`)。CI (GitHub Actions: `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 macOS)) |
-| 遅い SSH 経路での MCP とデータの共存 | 検証済 | 接続元: WSL2 (Oracle Linux 8.10、OpenSSH 8.0p1)。接続先: Podman 4.9.4 の Oracle Linux 10.3 コンテナー (OpenSSH 9.9p1)。`ProxyCommand` に双方向帯域制限中継を挟んだ `session start`。`scripts/measure-forward-share.sh` で、圧縮なし (`--compress off`) で 3 回ずつ計測。1[MiB/s] 回線で 16[MiB] のファイル 1 つの `transfer_push` が 37.7 秒で、その間に同方向のローカル転送が全バイト数の 59.0〜60.2% を運搬。無制限回線では 64[MiB] のファイル 1 つの `transfer_push` が 1.0 秒 (同負荷のローカル転送は 79.3〜94.4%) |
+| 遅い SSH 経路での MCP とデータの共存 | 検証済 | 接続元: WSL2 (Oracle Linux 8.10、OpenSSH 8.0p1)。接続先: Podman 4.9.4 の Oracle Linux 10.3 コンテナー (OpenSSH 9.9p1)。`ProxyCommand` に双方向帯域制限中継を挟んだ `session start`。`scripts/measure-forward-share.sh` で、圧縮なし (`--compress off`) で 3 回ずつ計測。1[MiB/s] 回線で 16[MiB] のファイル 1 つの `transfer_push` が 37.6〜37.7 秒で、その間に同方向のローカル転送が全バイト数の 57.7〜58.5% を運搬。無制限回線では 64[MiB] のファイル 1 つの `transfer_push` が 0.9〜1.0 秒 (同負荷のローカル転送は 87.3〜90.6%) |
 | 遅い SSH 経路での MCP 応答と大きな書き込み | 検証済 | 接続元の環境と帯域制限中継は上と同じ。接続先のコンテナーは Oracle Linux 10.2。1[MiB/s] 回線で 64[MiB] の `transfer_push` (`parallel` 4) 中の `backscratcher call fs_stat` 10 回は初回 1.3 秒、残り 9 回は 0.34 秒前後 (プロセス起動を含む)。32[KiB/s] 回線で 1[MiB] の `fs_write` が 26 秒で成功し、セッション維持 |
 | arm64 Linux への SSH 経由の接続 (CI の `ubuntu-24.04-arm`、`ubuntu-latest` も同手順) | 検証済 | CI (`skills` ジョブの `ssh-e2e.test.sh`)。Docker Engine 上の Oracle Linux 10.3 コンテナーの sshd (OpenSSH 9.9p1) に、ランナーの OpenSSH 9.6p1 から `127.0.0.1` 公開ポートで接続。connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、および `session start` 経由の `sys_get_info` (`arm64`)、`exec_run`、`fs_write`、`fs_read`、`transfer_push` (1[MiB]、SHA-256 一致)、`env_init` (次 `exec_run` への反映)、`forward_open` ローカル転送、HTTP プロキシ (コンテナーの `curl` から接続元の待ち受けへの 1 要求と `proxy_status` イベント)、`--remote-dns` の `getaddrinfo` (`getent ahosts`) と `dns_status` |
 | Windows Server 2025 への SSH 経由の接続 (CI の `windows-latest`) | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows.test.sh`)。`windows-latest` (Windows Server 2025 Datacenter、10.0.26100.33828) で OpenSSH サーバー (OpenSSH_for_Windows 9.5p2) を起動し、ランナーの管理者のテスト鍵を `administrators_authorized_keys` に登録。同ランナーの Git for Windows bash から OpenSSH クライアント (OpenSSH 10.6p1) で `127.0.0.1` に接続。`DefaultShell` を未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows bash に順に切り替え、それぞれで connect スキルの `detect.sh`、`deploy.sh`、`status.sh`、`probe.sh`、`uninstall.sh` と `session start` 経由の `sys_get_info`、`exec_run`、`fs_write`、`fs_read`、`env_init` (次 `exec_run` への反映)、`forward_open` ローカル転送 (接続元の待ち受けへの 1 要求) を実行 |

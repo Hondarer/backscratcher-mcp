@@ -1,7 +1,7 @@
 #!/bin/sh
 # End-to-end test over SSH: an Oracle Linux 10 container runs sshd on a free port of 127.0.0.1, the skill's
-# detect.sh, deploy.sh, status.sh and probe.sh run over that route (deploy.sh and probe.sh also with
-# --persistent, and uninstall.sh; the SSH connections of detect.sh, deploy.sh and probe.sh are counted: five
+# detect.sh, deploy.sh, status.sh and probe.sh run over that route (deploy.sh and status.sh also with
+# --persistent, and uninstall.sh only with it; the SSH connections of detect.sh, deploy.sh and probe.sh are counted: five
 # at most for a first deployment, four for an up-to-date target), and backscratcher session start
 # (the bridge relay) calls sys_get_info, exec_run, fs_write, fs_read, transfer_push, env_init,
 # forward_open (a local forward) and the HTTP proxy through the client (with proxy_status).

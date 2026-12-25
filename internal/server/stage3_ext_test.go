@@ -269,7 +269,7 @@ func TestNetAndJobListsFitOutputLimit(t *testing.T) {
 	if len(pages) < 2 {
 		t.Errorf("%d jobs in one page; the output limit did not apply", len(all))
 	}
-	// Listeners (Linux and Windows only) and interfaces still list with the new offset argument.
+	// Listeners (Linux and Windows only) and interfaces list with and without the offset argument.
 	netTools := []string{"net_list_interfaces"}
 	if runtime.GOOS == "linux" || runtime.GOOS == "windows" {
 		netTools = append(netTools, "net_list_listeners")
@@ -317,7 +317,7 @@ func TestFsReadTailLines(t *testing.T) {
 	if got.Content != sb.String() || !got.EOF || got.Truncated {
 		t.Errorf("whole file: %d bytes, %+v", len(got.Content), got)
 	}
-	// A tail that is longer than a backward chunk (64 KiB) still starts at a line.
+	// A single line is returned whole.
 	got = testutil.Call[tailOut](t, cs, "fs_read", readTailArgs(path, 1, nil))
 	if got.Content != "line 1000\n" {
 		t.Errorf("one line: %q", got.Content)
@@ -346,7 +346,8 @@ func TestFsReadTailLinesEdgeCases(t *testing.T) {
 		}
 	}
 
-	// A long file whose tail spans several backward chunks.
+	// The tail of a long file, with its line numbers (tools.TestTailStartAcrossChunks covers a tail of
+	// several backward chunks).
 	var sb strings.Builder
 	for i := range 20000 {
 		fmt.Fprintf(&sb, "%05d %s\n", i, strings.Repeat("z", 30))

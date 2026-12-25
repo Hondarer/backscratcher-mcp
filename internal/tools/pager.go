@@ -12,8 +12,8 @@ const (
 	maxGrepContext  = 50    // search_grep context, before and after
 )
 
-// pager applies the item cap, the output limit and offset of the list and search tools (fs_list,
-// search_grep, search_find, fs_manifest, reg_read). A scan feeds every item in order to take: the
+// pager applies the item cap, the output limit and offset of the tools that return a list
+// (listings, searches, queries and logs). A scan feeds every item in order to take: the
 // first offset items are skipped, and the result stops at the item that would exceed the cap or bring
 // the items' JSON size over the output limit. The first item is always taken, so a single large item
 // still makes progress. A scan restarts from the beginning for each call, so offset relies on the

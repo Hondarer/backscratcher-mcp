@@ -36,7 +36,7 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 | Set up environment variables for later commands | `env_init` |
 | Clear the session environment | `env_clear` |
 | Interactive terminal programs (password prompts, REPLs, ssh) | `job_start` with `pty` |
-| Run as root (Linux, requires NOPASSWD sudoers rule) | `exec_sudo` |
+| Run as root (Linux, needs a NOPASSWD sudoers rule or a user-provided `password`) | `exec_sudo` |
 | Send HTTP requests from the host | `net_request_http` |
 | Raw TCP/TLS exchange (Redis, SMTP, etc.) | `net_exchange` |
 | Check DNS (`nameserver`, record types), ports, and TLS certificates | `net_check` |

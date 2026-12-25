@@ -91,8 +91,9 @@ var sqliteGetterPragmas = map[string]bool{
 	"foreign_keys": true, "data_version": true, "max_page_count": true, "auto_vacuum": true, "query_only": true,
 }
 
-// sqliteAuthorize allows only reading: SELECT, reads of columns, functions and recursion, and the
-// read-only PRAGMAs. Everything else (writes, ATTACH, DETACH, transactions, DDL) is denied.
+// sqliteAuthorize allows only reading: SELECT, reads of columns, functions except load_extension,
+// recursion, and the read-only PRAGMAs. Everything else (writes, ATTACH, DETACH, transactions, DDL)
+// is denied.
 func sqliteAuthorize(action sqlite.AuthorizerActionCode, arg1, arg2, _, _ string) sqlite.AuthorizerReturnCode {
 	switch action {
 	case sqlite.AuthSelect, sqlite.AuthRead, sqlite.AuthRecursive:

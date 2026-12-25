@@ -160,7 +160,9 @@ type openConnection struct {
 }
 
 // NewManager validates persistent forwards and tool rules. The deny rules override the allow rules
-// for forward_open and SOCKS destinations; persistent forwards are not checked against either.
+// for forward_open and SOCKS destinations. The bridge checks persistent forwards against neither, but
+// the target applies the CIDR deny rules of denyLocal to persistent local forwards too (see open);
+// no destination rule applies to persistent remote forwards.
 func NewManager(specs []Spec, allowLocal, allowRemote, denyLocal, denyRemote []string) (*Manager, error) {
 	local, err := policy.ParseHostRules("--forward-local-allow-host", allowLocal, false)
 	if err != nil {
@@ -204,7 +206,8 @@ func (m *Manager) PinLocalPrivateDeny() {
 	m.denyLocal = m.denyLocal.Merge(policy.PrivateHostRules())
 }
 
-// Enabled reports whether any forward or rule was given.
+// Enabled reports whether any persistent forward or allow rule was given. Deny rules alone enable
+// nothing.
 func (m *Manager) Enabled() bool { return len(m.forwards) > 0 || m.Tools() }
 
 // Tools reports whether forward_open and forward_close are available.
@@ -369,8 +372,9 @@ func (m *Manager) relay(f *forward, id uint64, host string, port int, a, b net.C
 	m.established.Put(id, openConnection{traffic: t, f: f})
 	reason := pipe(a, b, t)
 	m.established.Delete(id)
-	// Closing the forward or ending the session closes the connections on this side, which Relay
-	// cannot tell from other ends; a connection that ends meanwhile counts as closed by them too.
+	// Closing the forward or ending the session closes the connections on this side. Relay does not
+	// tell which of the two it was, so that is decided here; a connection that ended for another
+	// reason at the same time is also recorded as session ended or forward closed.
 	switch {
 	case m.ended():
 		reason = channel.ReasonSessionEnded
@@ -472,8 +476,9 @@ func (m *Manager) open(f *forward, kind, host string, port int) (net.Conn, error
 	ctx, cancel := context.WithTimeout(context.Background(), m.timeout)
 	defer cancel()
 	opt := channel.DialOptions{Kind: kind, Host: host, Port: port, Forward: f.id}
-	// Only CIDRs cross the channel. Host-name deny rules were applied on this side, which
-	// resolved the name; the target resolves it again and must apply the CIDRs itself.
+	// Only CIDRs cross the channel. For forward_open and SOCKS, this side has already applied all
+	// deny rules; the target resolves the name again and must apply the CIDRs itself. A persistent
+	// local forward is not checked on this side, so only the CIDRs apply to it, on the target.
 	if kind == channel.KindForward || kind == channel.KindSOCKS {
 		opt.DenyCIDRs = m.denyLocal.CIDRSpecs()
 	}

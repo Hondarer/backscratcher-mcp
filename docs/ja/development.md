@@ -13,7 +13,7 @@ Table: 開発環境
 |---|---|
 | Go | 1.26 以降 (`go.mod` の `go` ディレクティブ)。ビルドに使う版は `toolchain` の行 ([依存](#依存)) |
 | make | GNU make。Windows では、`sh` (Git for Windows または MSYS2) が PATH に必要。`Makefile` のレシピは POSIX のシェルを前提とするため、`sh` がないと GNU make は cmd.exe で実行し、`make build` などが失敗する |
-| 任意 | node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)、python3 と ruff (Python のスクリプトの検査)。`make check` は、ない場合にその検査を省く。govulncheck は `go.mod` の `tool` の指定から `go tool govulncheck` で動くため、別に入れる必要はない |
+| 任意 | bash (シェルの補完の確認)、node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)、python3 と ruff (Python のスクリプトの検査と、版の範囲の表のテスト)。`make check` は、ない場合にその検査を省く。govulncheck は `go.mod` の `tool` の指定から `go tool govulncheck` で動くため、別に入れる必要はない |
 | OS | Linux、macOS、Windows のいずれか (クロス ビルドにより 1 台で全ターゲットを生成可能) |
 
 外部の C ライブラリには依存せず、常に `CGO_ENABLED=0` で静的ビルドします。
@@ -30,7 +30,7 @@ Table: make のターゲット
 | `make size` | 配布と同じフラグ (`CGO_ENABLED=0`、`-trimpath`、`-ldflags "-s -w"`) で linux/amd64 のバイナリ `dist/backscratcher-linux-amd64` を生成して大きさを表示し、続けてシンボル付きのバイナリ (`dist/size/`) を作って `go tool nm -size` で集計した、モジュールごとのシンボルの大きさの表を表示する ([バイナリの大きさ](#バイナリの大きさ)) |
 | `make dns-lib` | 開発機のアーキテクチャー向けに名前解決アダプター `dist/libbackscratcher_dns-linux-<arch>.so` を生成する (Linux のみ。glibc 2.17 より新しいシンボルを必要とする場合は失敗する) |
 | `make release` | Release 添付用アーカイブを `dist/release/` に生成する ([リリース](#リリース)) |
-| `make check` | CI の Linux のジョブと同じ検査を実行する ([make check の検査](#make-check-の検査)) |
+| `make check` | CI の Linux のジョブと共通の検査を実行する ([make check の検査](#make-check-の検査)) |
 | `make test` | 全パッケージのテストを実行する |
 | `make test-race` | 全パッケージのテストをデータ競合の検査付き (`go test -race`) で実行する |
 | `make cover` | 全パッケージのテストを `go test -coverprofile=dist/coverage.out` で実行し、パッケージごとと全体の文 (statement) のカバレッジの表 (Markdown) を `dist/coverage.md` に書いて表示する。パッケージごとの率は文の数で重み付けし (`go test` の `coverage:` の行と同じ)、全体の率は `go tool cover -func` の `total:` の行。率の下限はない |
@@ -57,9 +57,11 @@ Table: make check の検査
 | `check-node` | スキルの Node.js のテスト |
 | `check-shellcheck` | `shellcheck` |
 | `check-python` | Python のスクリプトの検査 (`python3 -m py_compile` と `ruff check`) |
+| `check-engine-range` | 版の範囲の表のテスト (`engine-range.test.py`) |
+| `check-completion` | シェルの補完の確認 (`scripts/check-completion.sh`。zsh と fish は、ある場合だけ) |
 | `check-vulncheck` | `govulncheck` (`go tool govulncheck ./...`) |
 
-node、shellcheck、python3、ruff がない環境では、その検査を省いた旨を出力して続けます (CI では必須)。コンテナーを使うスキルのテストと `sudo` のテストは含みません。
+bash、node、shellcheck、python3、ruff がない環境では、その検査を省いた旨を出力して続けます (CI では必須)。CI の Linux のジョブが実行する検査のうち、カバレッジの計測 (`make cover`)、コンテナーを使うスキルのテスト、`sudo` のテストは含みません。
 
 ### バイナリの大きさ
 
@@ -97,8 +99,10 @@ Table: モジュールごとのシンボルの大きさ (上位 8 件。配布�
 
 ## ソースの構成
 
+次の一覧は抜粋です。`internal/tools/` は、ツールを実装するファイルと主な共通処理だけを挙げています。
+
 ```text
-cmd/backscratcher/        エントリー ポイント (監視用のプロセス、sudo と SSH の askpass、環境書き出し役、ssh・scp の名前の先行判定、サブコマンドの表 (root()) による振り分け、--mcp のフラグ解析、操作ログ初期化、stdio 起動)
+cmd/backscratcher/        エントリー ポイント (監視用のプロセス、remote-dns の設定を片付ける見張りプロセス、sudo と SSH の askpass、環境書き出し役、ssh・scp の名前の先行判定、サブコマンドの表 (root()) による振り分け、--mcp のフラグ解析、操作ログ初期化、stdio 起動)
 internal/sessionenv/   初期化コマンドの環境差分の取得、スナップショット、セッション環境と起動時の初期化の状態の保持
 internal/server/       MCP サーバーの構築 (ポリシー解決、実行時部品 (Session) の受け渡し、ツール登録、初期化案内)
 internal/policy/       ポリシー (ツール選択、許可パス、許可・拒否コマンド、接続先ホスト、環境変数除外、事前確認、伏せ字) の解析と検査、リモート転送の待ち受けポート範囲
@@ -108,7 +112,7 @@ internal/tools/        各ツールの実装
   policy.go            入力型ごとのパス検査対象 (PathArgs)、事前確認 (multi round-trip)、伏せ字処理
   progress.go          進捗通知
   ansi.go              端末出力の整形 (エスケープ シーケンス除去と CR 処理)
-  help.go              help ツール、help リソース、初期化応答の instructions 生成
+  help.go              help_get ツール、help リソース、初期化応答の instructions 生成
   help/*.md            help の各トピック本文 (バイナリに埋め込み)
   exec.go              exec_run、job_*
   env.go               env_init、env_clear、起動時の初期化 (RunStartupInit) と待機
@@ -116,6 +120,9 @@ internal/tools/        各ツールの実装
   files_read.go        fs_read
   files_write.go       fs_write
   edit.go              fs_edit
+  diff.go              fs_diff
+  archive.go           archive_list、archive_read
+  batch.go             batch_call
   data_query.go        data_query (jq の照会)
   sqlite_query.go      sqlite_query (SQLite の読み取り)
   fs_du*.go            fs_du (OS 別の stat の読み取り)
@@ -127,12 +134,17 @@ internal/tools/        各ツールの実装
   glob.go              glob 照合 (**、{a,b})
   system.go            exec_sudo、sys_get_info、proc_list
   processes_*.go       proc_list の OS 別実装 (/proc、Windows API)
-  net*.go              net_request_http、net_exchange、net_check、net_list_listeners、net_list_interfaces
+  net*.go              net_request_http、net_exchange、net_check、net_list_listeners、net_list_interfaces、net_list_connections、net_get_config
   listen_*.go          net_list_listeners の OS 別実装 (/proc/net、netstat)
   admin.go             proc_kill、svc_*、log_query、disk_list の入出力定義と共通処理
   admin_*.go           OS 別管理実装 (systemd / journald、サービス コントロール マネージャー / イベント ログ)
   registry*.go         reg_read、reg_write、reg_delete (Windows)
-internal/bridge/       backscratcher bridge (接続元の中継 (Relay: 1 つの接続先を複数の MCP クライアントで共用)、transfer_push、transfer_pull、転送・プロキシ ツールの公開)
+  log_*.go             log_read_file
+  container*.go        container_list、container_logs
+  sched*.go            sched_list
+  proc_inspect*.go     proc_inspect
+  register_sysinfo.go  net_list_connections、net_get_config、proc_inspect の登録
+internal/bridge/       backscratcher bridge (接続元の中継 (Relay: 1 つの接続先を複数の MCP クライアントで共用)、transfer_push、transfer_pull、転送・プロキシ ツールと dns_status の公開)
 internal/session/      backscratcher session (中継の常駐、Unix ドメイン ソケットでの待ち受け、切り離し、端末での確認、状態・停止・一覧)
 internal/cli/          backscratcher call、backscratcher tools (入力スキーマによる引数の変換、結果の出力)
 internal/cmdline/      コマンドラインの規約 (終了コード、サブコマンドの表とヘルプ、オプションの解析)
@@ -246,7 +258,7 @@ docs/en/               文書の英語版 (docs/ja/ の英訳)
     - 取り消された要求は、部分的な結果を成功として返さず、`ctx` のエラーを返します。始まっている 1 回の OS 呼び出しが戻るまでの待ちは対象外です。
 - **コード コメントの英語統一**: Go コード、シェル スクリプト、Makefile、ワークフローのコメントと、スキル (`SKILL.md`) は英語で記述します (テスト データ内の日本語文字列はそのまま維持します)。
 - **文書の正本は日本語**: `docs/ja/` の日本語版を正本とし、`docs/en/` に英訳を配置します。文書を変更する際は正本の日本語版を変更し、同じ変更で英語版へ反映します。内容が一致しない場合は日本語版が優先されます。`README.md` と `docs/README.md` には英語、日本語の順で両言語を記述します。
-- **文書は最終仕様として記述**: 文書には、ユース ケース、手順、検証済みの範囲、制限を記述します。作業の経緯 (日付、誰が何を確認したか、調査の過程、ログの抜粋) は `docs/prompts/past/` に残します。詳細は [AGENTS.md](../../AGENTS.md#documentation-policy) を参照してください。
+- **文書は最終仕様として記述**: 文書には、ユース ケース、手順、検証済みの範囲、制限を記述します。作業の経緯 (日付、誰が何を確認したか、調査の過程、ログの抜粋) は `docs/prompts/` に残します。詳細は [AGENTS.md](../../AGENTS.md#documentation-policy) を参照してください。
 - **キャプション**: 表には、表の直前に空行を挟んで `Table: <表の内容>` の 1 行を付けます。Mermaid の図には、コード ブロックの直後に空行を挟んで `Figure: <図の内容>` の 1 行を付けます。コード ブロックにキャプションが必要な場合は、直後に空行を挟んで `CodeBlock: <コード ブロックの内容>` の 1 行を付け、その中のファイルのパスはインライン コードにします。フェンスには言語名だけを書きます (`{.json caption="..."}` のような属性は、GitHub の画面に表示されません)。
 - **見出しの番号**: 文書の見出しには番号を付けません。例外として、`SKILL.md` の手順の見出しは、本文から「step 5.2」のように番号で参照するため、番号を付けます。
 
@@ -414,7 +426,7 @@ Table: CI のジョブ
 
 各ジョブの補足は次のとおりです。
 
-- **Ubuntu の検査と `Makefile`**: `make check` と共通の検査の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼び出します。例外は、実行するランナーの OS 向けの `go vet` と `go test` で、CI はターゲットを使わずに直接実行します。開発環境では `make check` で同じ検査を実行できます ([make check の検査](#make-check-の検査))。`govulncheck` は、`go.mod` の `tool` の指定の版を使います ([固定している版](#固定している版))。
+- **Ubuntu の検査と `Makefile`**: `make check` と共通の検査の定義は `Makefile` にあり、CI は `make check-modes` などのターゲットを呼び出します。例外は、実行するランナーの OS 向けの `go vet` と `go test` で、CI はターゲットを使わずに直接実行します。開発環境では `make check` で共通の検査を実行できます ([make check の検査](#make-check-の検査))。`govulncheck` は、`go.mod` の `tool` の指定の版を使います ([固定している版](#固定している版))。
 - **`sudo` ジョブの確認手順**: パスワードが必要な `sudo` のテストは `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo) で実行します。
     - ユーザー `bstest` の sudoers (`timestamp_timeout=0`) に、1 回目は `Defaults:bstest !use_pty`、2 回目は置き換えて `Defaults:bstest use_pty` を置きます。
     - 各回の前に設定が効いていることを動作で確かめ、結果の 1 行 (`timestamp_timeout=0: applied`、`use_pty=off` など) をログに出します。`timestamp_timeout=0` は、`sudo -A true` 直後の `sudo -n true` が失敗することで確かめます。`use_pty` は、`script` で作った疑似端末で `sudo` の外と中の `tty` 名が同じなら無効、違えば有効と判定します。期待と違う場合はジョブを失敗させます。
@@ -462,7 +474,7 @@ Table: skills ジョブの検査
 1. OpenSSH のサーバーを有効にして起動し、版をログに出します。入っていない場合は `Add-WindowsCapability` で入れます。
 2. テスト用の鍵を登録します。管理者のユーザーの場合は、`administrators_authorized_keys` に登録し、その ACL を設定します。
 3. Git for Windows の bash から `127.0.0.1` への SSH 経由の配置とセッションを、sshd の既定のシェル (未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) ごとに確かめます。同じ sshd を 2 回通る入れ子の経路で、そのシェルが中継の場合の `probe.sh` も確かめます (`ssh-windows.test.sh`)。
-4. 空白を含む名前の Windows のローカル ユーザーを作り、そのユーザーへの SSH 接続で配置を確かめます (`ssh-windows-space.test.sh`)。ユーザーや短い名前を用意できない場合は、警告を出して飛ばします。
+4. 空白を含む名前の Windows のローカル ユーザーを作り、そのユーザーへの SSH 接続で配置を確かめます (`ssh-windows-space.test.sh`)。ユーザーや短い名前を用意できない場合は、警告を出して飛ばします。管理者でないこのユーザーの接続で、`net_list_listeners` と `net_list_connections` がプロセス名を返すことも確かめます。
 
 ### 文書のリンクの検査
 
@@ -618,9 +630,9 @@ Figure: 多重化チャネルと関連パッケージの依存関係
 - **`internal/sshpass/`**: SSH のパスワードの保存と、`ssh` からの問い合わせへの応答を実装します。
     - `backscratcher ssh-pass`: 保存先を管理します。Windows は DPAPI と本人だけの DACL を使います。
     - `backscratcher ssh`・`backscratcher scp` と、`ssh`・`scp` の名前で置いたラッパー: `ssh -V` で版を判定し、`SSH_ASKPASS` を設定して `PATH` 上の自身以外を実行します。Linux・macOS は exec、Windows は Job Object 内の子プロセスで実行します。
-    - `Serve`: `ssh` から呼ばれたときの応答です。`SSH_ASKPASS` が `ssh` の名前のリンクを指す場合があるため、`main` の最初に判定します。答えるのは `ssh` 形式の問い合わせ (`USER@HOST's password:`、8.5 以降の `(USER@HOST) Password:`) だけです。同じ `ssh` のプロセスから 2 回目の問い合わせが来た場合は、保存したパスワードが拒否されたとみなします。プロセスは PID と起動時刻で識別します。Windows では Git for Windows の fork 模擬を考慮し、連続する `ssh.exe` の最上位を使用します。
+    - `Serve`: `ssh` から呼ばれたときの応答です。`SSH_ASKPASS` が `ssh` の名前のリンクを指す場合があるため、`main` では `ssh`・`scp` の名前の判定より前に判定します。答えるのは `ssh` 形式の問い合わせ (`USER@HOST's password:`、8.5 以降の `(USER@HOST) Password:`) だけです。同じ `ssh` のプロセスから 2 回目の問い合わせが来た場合は、保存したパスワードが拒否されたとみなします。プロセスは PID と起動時刻で識別します。Windows では Git for Windows の fork 模擬を考慮し、連続する `ssh.exe` の最上位を使用します。
     - `Env`: `bridge` が `ssh` の起動前に環境を組み立てるときに使います。
-- **`internal/remotedns/`**: `internal/channel/` の上に、接続先側の UNIX ドメイン ソケット待ち受け、名前解決アダプター (`preload.c`) の配置、ループバックの DNS サーバー (`stub.go`、Windows 接続先で使用)、Windows の名前解決設定の追加と削除 (`osconfig_windows.go`、`--remote-dns-configure`)、`bridge` 側の名前解決を実装します。
+- **`internal/remotedns/`**: `internal/channel/` の上に、接続先側の UNIX ドメイン ソケット待ち受け、名前解決アダプター (`preload.c`) の配置、ループバックの DNS サーバー (`stub.go`、`--remote-dns-listen` で使用)、Windows と Linux の名前解決設定の変更と復元 (`osconfig_windows.go`、`osconfig_linux.go`、`--remote-dns-configure`)、`bridge` 側の名前解決を実装します。
 
 ### プロトコル v3 (internal/channel/)
 
@@ -630,6 +642,7 @@ Figure: 多重化チャネルと関連パッケージの依存関係
 
 - **高頻度 (生バイナリ)**: `DATA` (最大 32 KiB)、`MCP`、`MCP_PART` (64 KiB 超を 32 KiB ずつ分割)、`WINDOW` (4B)、`ACK` (8B)、`PING` / `PONG` (8B ノンス)。
 - **低頻度制御 (JSON)**: `HELLO`、`OPEN`、`OPEN_RESULT`、`CLOSE`、`LISTEN`、`LISTEN_RESULT`、`UNLISTEN`、`REPORT`。
+- **ペイロードなし**: `READY`、`HALF_CLOSE` (ストリームの片方向の送信の終わり)。
 
 接続先は先頭 1 バイトを先読みし、`0x00` なら v3 チャネルへ入ります。それ以外ならプレーン MCP として 1 メッセージ目を確認します。旧版 (v2、v1) の通知 (`backscratcher/channel/*`、`backscratcher/proxy/*`) は、両端の更新を促すエラーで拒否します。通常の MCP メッセージは、接続先に `--permit-proxy` か `--remote-dns` を指定した場合を除き、そのまま処理します (ポート転送の許可オプションだけなら処理します)。
 
@@ -643,7 +656,7 @@ Figure: 多重化チャネルと関連パッケージの依存関係
 - `KindDNS` 専用予約: `ReservedDNSStreams = 8` (非 DNS 合計上限 `MaxNonDNSStreams = 56`。`KindDNS` は空き共有枠も含め最大 64)
 - `KindTransfer` 上限: `MaxTransferStreams = 16`
 
-接続先から開けるストリームはネゴシエーション済みの機能に限定されます。ポート転送 (`forward`) は `bridge` が `listen` で登録したリモート転送への着信のみ、プロキシ (`http`、`connect`) は `bridge` 側の `--proxy-allow-host`・`--proxy-deny-host` で許可された宛先のみ、名前解決 (`dns`) は `bridge` 側リゾルバーによる名前解決のみを受け付けます。
+接続先から開けるストリームはネゴシエーション済みの機能に限定されます。ポート転送 (`forward`) は `bridge` が `listen` で登録したリモート転送への着信のみ、プロキシ (`http`、`connect`) は `bridge` 側の [宛先の規則](client-proxy.md#宛先許可拒否規則) (`--proxy-allow-host`、`--proxy-deny-host` など) で許可された宛先のみ、名前解決 (`dns`) は `bridge` 側リゾルバーによる名前解決のみを受け付けます。
 
 #### スケジューリング・流量制御・キープ アライブ
 
@@ -1023,7 +1036,7 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 
 ### スキル間で共有するシェルの補助処理
 
-3 つのスキル (`backscratcher-connect`、`backscratcher-code-server`、`backscratcher-vscode-remote-ssh`) が共有する POSIX sh の補助処理 (`die`、`require_cmd`、`sh_quote`、`sha256_of`、`sha256_verify`、`free_kib`、`free_mib`、`require_proc`、`proc_pids`) の正本は、リポジトリのルートの `scripts/skill-lib/posix.sh` です。
+3 つのスキル (`backscratcher-connect`、`backscratcher-code-server`、`backscratcher-vscode-remote-ssh`) が共有する POSIX sh の補助処理 (`die`、`require_cmd`、`sh_quote`、`plain_word`、`hop_quote`、`sha256_of`、`sha256_verify`、`free_kib`、`free_mib`、`require_proc`、`proc_pids`) の正本は、リポジトリのルートの `scripts/skill-lib/posix.sh` です。
 
 - **複製**: スキルは単体で配布するため、各スキルに同じ内容の複製を `scripts/lib/posix.sh` として置き、スクリプトはその複製を読み込みます。複製は直接編集せず、正本を編集して 3 つの複製へコピーします。
 - **検査**: `go test ./internal/skilllib` が、複製が正本と 1 バイトも違わないことと、複製を置くスキルの一覧 (テスト内の `skills`) に漏れがないことを検査します (CI の `go test` で実行)。
@@ -1034,7 +1047,7 @@ WSL2 の開発環境では、WSLg 上で Chrome for Testing を起動して利�
 `.agents/skills/backscratcher-vscode-remote-ssh/` のスクリプトは、接続元用 (`scripts/client/`、sh と PowerShell) と接続先用 (`scripts/linux/`、POSIX sh) に分かれます。コメントと出力は英語とし、ファイル内容は ASCII 文字のみで構成します。
 
 - 停止と削除の対象を、次の範囲より広げないでください。同じユーザーのほかの VS Code (普段の Remote - SSH、Remote - WSL など) を巻き込まないためです。
-    - 止めるプロセス: コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `BACKSCRATCHER_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。
+    - 止めるプロセス: コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、環境変数の印 `BACKSCRATCHER_VSCODE_SKILL=1` (スキルの sshd が `SetEnv` で渡す) を `/proc/<PID>/environ` に持つものだけです (`common.sh` の `skill_pids`)。ターミナルのシェルは、`bash --init-file` の形のほか、`TERM_PROGRAM=vscode` と制御端末を持つセッションの先頭であることで見分け、`tmux` と `screen` の中のもの (`TMUX` か `STY` があるもの) を除きます (`skill_terminals`)。印のないもの (`other_pids`) は、利用者が普段の Remote - SSH で起動したサーバーとして扱い、止めません。
     - 削除する版: `place.sh` のラッパー `code-<commit>` があるものに限ります。
     - 一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の `code-*` と `vscode-*`: `$HOME/.vscode-server` のプロセスが 1 つも残っていないときだけ削除します。
 - 版の固定は、`place.sh` が書くラッパー `~/.vscode-server/code-<commit>` の環境変数 `VSCODE_CLI_INITIAL_AH_VERSION` に依存します。VS Code の更新で効かなくなった場合は、`status.sh` が警告します。

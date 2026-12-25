@@ -12,7 +12,7 @@ import (
 )
 
 func TestNetExchangeUnreadUnixRequest(t *testing.T) {
-	// T10: keep the socket path short even when the system temporary directory is long.
+	// Keep the socket path short even when the system temporary directory is long.
 	t.Chdir(t.TempDir())
 	const path = "exchange.sock"
 	ln, err := net.Listen("unix", path)

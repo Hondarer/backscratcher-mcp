@@ -113,24 +113,24 @@ func TestHookThroughChannelAndCleanup(t *testing.T) {
 		badTarget.Close()
 		t.Fatal("accepted an invalid adapter")
 	}
-	// An adapter of an older version (marker v1) is refused, not loaded with a different contract.
+	// An adapter of an older version (marker v2) is refused, not loaded with a different contract.
 	lib, err := os.ReadFile(target.Library)
 	if err != nil {
 		t.Fatal(err)
 	}
-	const marker = "backscratcher_dns_adapter_v2" // adapterMarker, defined on Linux only
+	const marker = "backscratcher_dns_adapter_v3" // adapterMarker, defined on Linux only
 	if !bytes.Contains(lib, []byte(marker)) {
 		t.Fatalf("adapter lacks %s", marker)
 	}
-	old := filepath.Join(t.TempDir(), "v1.so")
-	if err := os.WriteFile(old, bytes.ReplaceAll(lib, []byte(marker), []byte("backscratcher_dns_adapter_v1")), 0700); err != nil {
+	old := filepath.Join(t.TempDir(), "v2.so")
+	if err := os.WriteFile(old, bytes.ReplaceAll(lib, []byte(marker), []byte("backscratcher_dns_adapter_v2")), 0700); err != nil {
 		t.Fatal(err)
 	}
 	if oldTarget, err := NewTarget(ctx, TargetOptions{Library: old, Require: true}); err == nil {
 		oldTarget.Close()
-		t.Fatal("accepted an adapter v1")
-	} else if !strings.Contains(err.Error(), "adapter v2") {
-		t.Fatalf("adapter v1: %v", err)
+		t.Fatal("accepted an adapter v2")
+	} else if !strings.Contains(err.Error(), "adapter v3") {
+		t.Fatalf("adapter v2: %v", err)
 	}
 	var to, bo channel.Options
 	target.Register(&to)
@@ -316,8 +316,12 @@ try: socket.getaddrinfo('`+fallbackSlow+`', 443)
 except socket.gaierror as e: assert e.errno == socket.EAI_AGAIN, e
 else: raise AssertionError('timeout fell back')`, "BACKSCRATCHER_DNS_TRACE=1")
 	if !strings.Contains(trace, "backscratcher-dns: fallback getaddrinfo "+fallbackName+" ") ||
+		!strings.Contains(trace, "backscratcher-dns: getaddrinfo "+fallbackSlow+" ") || // also a lookup that fails
 		strings.Contains(trace, "fallback getaddrinfo "+fallbackSlow) || strings.Contains(trace, "fallback getaddrinfo "+fallbackShadow) {
 		t.Fatalf("trace:\n%s", trace)
+	}
+	if trace := run(on, "socket.getaddrinfo('"+fallbackShadow+"', 443)", "BACKSCRATCHER_DNS_TRACE="); trace != "" {
+		t.Errorf("an empty BACKSCRATCHER_DNS_TRACE traces:\n%s", trace)
 	}
 	// The caller's own BACKSCRATCHER_DNS_FALLBACK is replaced, so it cannot enable the fallback.
 	run(off, `

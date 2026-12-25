@@ -19,6 +19,7 @@ const procRoute4 = "Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMa
 	"eth0\t00000000\t0100A8C0\t0003\t0\t0\t100\t00000000\t0\t0\t0\n" +
 	"eth0\t0000A8C0\t00000000\t0001\t0\t0\t100\t00FFFFFF\t0\t0\t0\n" +
 	"docker0\t000011AC\t00000000\t0001\t0\t0\t0\t0000FFFF\t0\t0\t0\n" +
+	"*\t0002000A\t00000000\t0201\t0\t0\t0\t00FFFFFF\t0\t0\t0\n" + // ip route add unreachable 10.0.2.0/24
 	"broken line\n"
 
 func TestParseProcRoute4(t *testing.T) {
@@ -28,6 +29,7 @@ func TestParseProcRoute4(t *testing.T) {
 		{Family: "ipv4", Destination: "0.0.0.0", Gateway: "192.168.0.1", Mask: "0.0.0.0", PrefixLen: 0, Interface: "eth0", Metric: 100, Flags: "UG"},
 		{Family: "ipv4", Destination: "192.168.0.0", Gateway: "0.0.0.0", Mask: "255.255.255.0", PrefixLen: 24, Interface: "eth0", Metric: 100, Flags: "U"},
 		{Family: "ipv4", Destination: "172.17.0.0", Gateway: "0.0.0.0", Mask: "255.255.0.0", PrefixLen: 16, Interface: "docker0", Metric: 0, Flags: "U"},
+		{Family: "ipv4", Destination: "10.0.2.0", Gateway: "0.0.0.0", Mask: "255.255.255.0", PrefixLen: 24, Interface: "*", Metric: 0, Flags: "U!"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %+v\nwant %+v", got, want)
@@ -51,10 +53,10 @@ func TestParseProcRoute6(t *testing.T) {
 }
 
 func TestRouteFlags(t *testing.T) {
-	if got := routeFlags(0x1|0x2|0x4|0x10|0x20, 0x8); got != "UGHDM" {
-		t.Errorf("v4 flags %q", got)
+	if got := routeFlags(0x1 | 0x2 | 0x4 | 0x8 | 0x10 | 0x20); got != "UGHDM" { // 0x8 is RTF_REINSTATE
+		t.Errorf("flags %q", got)
 	}
-	if got := routeFlags(0x200|0x1, 0x200); got != "U!" {
-		t.Errorf("v6 reject %q", got)
+	if got := routeFlags(0x200 | 0x1); got != "U!" {
+		t.Errorf("reject %q", got)
 	}
 }

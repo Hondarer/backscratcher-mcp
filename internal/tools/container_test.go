@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -75,6 +76,17 @@ func startEngine(t *testing.T, version string) *engineFixture {
 	})
 	mux.HandleFunc("/containers/cccc/logs", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, "tty one\ntty two\n")
+	})
+	mux.HandleFunc("/containers/big/json", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"Id":"dddd","Config":{"Tty":true}}`)
+	})
+	mux.HandleFunc("/containers/dddd/logs", func(w http.ResponseWriter, r *http.Request) {
+		line := strings.Repeat("x", 1<<20-1) + "\n"
+		for range engineBodyLimit>>20 + 1 {
+			if _, err := io.WriteString(w, line); err != nil {
+				return
+			}
+		}
 	})
 	mux.HandleFunc("/containers/", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNotFound)
@@ -240,6 +252,15 @@ func TestContainerLogs(t *testing.T) {
 	}
 }
 
+// A log over the read limit is an error: what was read of it lacks the newest lines.
+func TestContainerLogsTooLarge(t *testing.T) {
+	f := startEngine(t, dockerVersion)
+	_, out, err := containerDeps().containerLogs(context.Background(), nil, ContainerLogsInput{Socket: f.socket, Container: "big"})
+	if err == nil || !strings.Contains(err.Error(), "larger than 64 MiB") || !strings.Contains(err.Error(), "tail_lines") || len(out.Lines) != 0 {
+		t.Errorf("%d lines, err = %v", len(out.Lines), err)
+	}
+}
+
 func TestContainerConnectErrors(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix socket paths are not used on Windows")
@@ -296,10 +317,10 @@ func mustAuto(t *testing.T) textenc.Choice {
 	return ch
 }
 
-// A live check against the engine of the host. It skips when there is no reachable engine.
-// TestContainerLive reads a real engine when one is reachable. When the docker CLI is present (as on
-// the GitHub-hosted Linux runners), it first starts a short-lived container that writes a known
-// line, so that the list and the logs are checked against a running container.
+// TestContainerLive reads a real engine when one is reachable, and skips otherwise. When the docker
+// CLI is present on Linux (as on the GitHub-hosted Linux runners), it first starts a short-lived
+// container that writes a known line, so that the list and the logs are checked against a running
+// container.
 func TestContainerLive(t *testing.T) {
 	d := containerDeps()
 	ctx := context.Background()

@@ -275,7 +275,7 @@ func (g *Gateway) open(ctx context.Context, in *channel.Incoming) {
 		return
 	}
 	// Decided before Accept: a plain HTTP stream is accepted before the destination is
-	// dialed, and the target records proxy_connect when Dial returns.
+	// dialed, and the target reads the note when Dial returns, for its proxy_connect record.
 	if err, note := g.unresolvedWith(res, in.Host, in.Port, in.Kind); err != nil {
 		g.record(id, channel.SideBridge, in.Host, in.Port, channel.Denied, err.Error())
 		in.Reject(channel.CodeNotAllowed)

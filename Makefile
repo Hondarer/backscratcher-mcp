@@ -22,7 +22,8 @@ DNS_HOST_ARCH = $(patsubst x86_64,amd64,$(patsubst aarch64,arm64,$(shell uname -
 DNS_GLIBC_MAX := 2.17
 
 .PHONY: all build dist skill-bin dns-lib release test test-race cover size vet vet-cross clean $(TARGETS) \
-	check check-modes check-encoding check-gofmt check-node check-shellcheck check-python check-vulncheck
+	check check-modes check-encoding check-gofmt check-node check-shellcheck check-python \
+	check-engine-range check-completion check-vulncheck
 
 all: vet test build
 
@@ -136,11 +137,12 @@ vet-cross:
 	GOOS=windows go vet ./...
 	GOOS=darwin go vet ./...
 
-# The same checks as the Linux jobs of CI (.github/workflows/ci.yml), which calls these targets.
-# Checks that need an optional tool (node, shellcheck, python3, ruff) are skipped with a message when
+# The checks shared with the Linux jobs of CI (.github/workflows/ci.yml), which calls these targets
+# except for vet and test: it runs vet-cross, and go vet and go test directly.
+# Checks that need an optional tool (bash, node, shellcheck, python3, ruff) are skipped with a message when
 # the tool is missing, except in CI (the CI environment variable is set), where a missing tool is an error.
-# Tests that need containers or sudo (see docs/en/development.md) are not part of check.
-check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck check-python check-vulncheck
+# Not part of check: cover, and tests that need containers or sudo (see docs/en/development.md).
+check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck check-python check-engine-range check-completion check-vulncheck
 
 # Skills tell agents to run their scripts directly, so every script must be executable.
 check-modes:
@@ -180,6 +182,23 @@ check-node:
 		node --test .agents/skills/*/tests/*.test.mjs; \
 	elif [ -n "$$CI" ]; then echo "node is required in CI" >&2; exit 1; \
 	else echo "check-node: node not found, skipped"; fi
+
+# The version range table of the code-server skill, for resolve_extensions.py.
+check-engine-range:
+	@if command -v python3 >/dev/null 2>&1; then \
+		python3 .agents/skills/backscratcher-code-server/tests/engine-range.test.py; \
+	elif [ -n "$$CI" ]; then echo "python3 is required in CI" >&2; exit 1; \
+	else echo "check-engine-range: python3 not found, skipped"; fi
+
+# Loads the shell completions into bash, and into zsh and fish when they are installed;
+# BACKSCRATCHER_COMPLETION_REQUIRE lists the shells that must be present.
+check-completion:
+	@if command -v bash >/dev/null 2>&1; then \
+		dir=$$(mktemp -d) && trap 'rm -rf "$$dir"' EXIT && \
+		go build -o "$$dir/backscratcher$$(go env GOEXE)" ./cmd/backscratcher && \
+		bash scripts/check-completion.sh "$$dir/backscratcher$$(go env GOEXE)"; \
+	elif [ -n "$$CI" ]; then echo "bash is required in CI" >&2; exit 1; \
+	else echo "check-completion: bash not found, skipped"; fi
 
 # -x with SCRIPTDIR follows the "# shellcheck source=" hints of sourced libraries.
 check-shellcheck:

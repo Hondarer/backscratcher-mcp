@@ -79,7 +79,7 @@ func registerFiles(r *Registry, d *Deps) {
 	add(r, groupFiles, &mcp.Tool{
 		Name:  "fs_copy",
 		Title: "Copy",
-		Description: "Copy a file or directory tree (with recursive) to destination (full target path), preserving permissions, mtimes and symlinks. " +
+		Description: "Copy a file or directory tree (with recursive) to destination (full target path), preserving permissions, file mtimes and symlinks. " +
 			"Fails if destination exists unless overwrite is set (replaces files, merges directories). " +
 			"With a progress token, it reports the bytes copied of the total and the file being copied.",
 		Annotations: destructive(),
@@ -295,7 +295,7 @@ func (d *Deps) fsChmod(ctx context.Context, _ *mcp.CallToolRequest, in FsChmodIn
 		return nil, FsChmodOutput{}, err
 	}
 	// The recorded identity is the object CheckWrite resolved. A symlink that still names
-	// that object matches; Chmod then follows the link, as it did before this check.
+	// that object matches.
 	if err := guard(ctx, in.Path); err != nil {
 		return nil, FsChmodOutput{}, err
 	}

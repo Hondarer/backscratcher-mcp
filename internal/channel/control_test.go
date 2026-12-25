@@ -164,7 +164,7 @@ func TestWindowUpdatesAreCoalesced(t *testing.T) {
 	for err := range errs {
 		t.Error(err)
 	}
-	// Without coalescing, every data frame read (16 KiB) returns its own window frame.
+	// Without coalescing, every data frame read (32 KiB) returns its own window frame.
 	if frames := int64(streams * total / frameSize); windows.Load() >= frames {
 		t.Errorf("%d window frames for %d data frames", windows.Load(), frames)
 	}
