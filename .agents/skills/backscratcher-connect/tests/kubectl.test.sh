@@ -85,7 +85,7 @@ kubectl version --client
 # Create the cluster (created is set first so that a half-created cluster is deleted on exit).
 created=1
 if ! kind create cluster --name "$cluster" --wait 180s >"$out" 2>"$err"; then
-	fail "kind create cluster failed; the cluster cannot be created on this host (design 2.7 stop condition)"
+	fail "kind create cluster failed; the cluster cannot be created on this host"
 fi
 cat "$out"
 kubectl cluster-info

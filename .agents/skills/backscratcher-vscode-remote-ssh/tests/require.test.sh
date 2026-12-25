@@ -1,7 +1,7 @@
 #!/bin/sh
 # Offline test for the backscratcher-vscode-remote-ssh target scripts: status.sh without ps must stop with
 # "command not found", not go on and report that VS Code is not running. The process checks read /proc and
-# need no procps, so cleanup.sh and place.sh must not ask for pgrep, pkill or ps. The scripts run with a PATH
+# need no procps, so place.sh must not ask for pgrep, pkill or ps when it starts. The scripts run with a PATH
 # that holds only the few tools they need before the check.
 # Usage: sh tests/require.test.sh   (Linux only; nothing is started or stopped)
 set -eu
@@ -27,8 +27,8 @@ else
 	echo "FAIL status.sh without ps: $out"
 	fails=$((fails + 1))
 fi
-# place.sh and cleanup.sh must get past the process-tool check without pgrep, pkill and ps; they then stop
-# at their own checks (no DIST_DIR here, so place.sh reports its usage error).
+# place.sh must start without pgrep, pkill and ps; it then stops at its own check (no DIST_DIR here, so it
+# reports its usage error).
 out=$(PATH=$T/bin HOME=$T/home "$SH" "$T/scripts/linux/place.sh" 2>&1) || true
 if printf '%s\n' "$out" | grep -q "command not found: \(pgrep\|pkill\|ps\)"; then
 	echo "FAIL place.sh asks for procps: $out"

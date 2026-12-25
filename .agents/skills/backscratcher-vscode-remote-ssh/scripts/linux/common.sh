@@ -32,7 +32,8 @@ BSVR_PLACE_MIB=${BSVR_PLACE_MIB:-768}
 # VS Code creates its sockets and folders in the temporary directory of Node.js (TMPDIR or /tmp).
 BSVR_TMP_DIR=${TMPDIR:-/tmp}
 
-# Programs under this user's ~/.vscode-server and the terminal shells they start. Matching the
+# Programs under this user's ~/.vscode-server and the terminal shells they start as
+# "bash --init-file ~/.vscode-server/..."; other terminal shells (such as zsh) do not match. Matching the
 # start of the command line keeps a caller whose arguments merely mention the path out of the
 # match, and naming $HOME keeps other VS Code installations of the same user (such as a
 # Remote - WSL server with a different HOME) out of it.

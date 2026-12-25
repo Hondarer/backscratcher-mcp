@@ -7,7 +7,7 @@ SKILL=$(cd "$(dirname "$0")/.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/bin"
-# Run in the temporary directory, so that a command that the old quoting would run stays there.
+# Run in the temporary directory, so that files made by a command that wrong quoting would run stay there.
 cd "$T"
 cat >"$T/bin/ssh" <<'EOF'
 #!/bin/sh

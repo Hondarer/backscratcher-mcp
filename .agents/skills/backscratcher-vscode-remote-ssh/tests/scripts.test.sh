@@ -1,7 +1,7 @@
 #!/bin/sh
 # Offline tests for the backscratcher-vscode-remote-ssh scripts. They run the target and client
 # scripts against a temporary HOME and TMPDIR with fake VS Code archives and a fake sshd; no
-# network, real sshd or VS Code is used. Requires sh, tar, gzip, sha256sum, pgrep and ssh-keygen.
+# network, real sshd or VS Code is used. Requires sh, tar, gzip, sha256sum, pgrep, pkill, ps and ssh-keygen.
 # cleanup.sh stops processes, so run the tests in a disposable container, for example:
 #   podman run --rm -v "$PWD/.agents/skills/backscratcher-vscode-remote-ssh:/skill:ro" IMAGE \
 #     sh /skill/tests/scripts.test.sh

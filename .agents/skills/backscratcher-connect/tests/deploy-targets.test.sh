@@ -14,8 +14,8 @@ cp "$SKILL/scripts/deploy.sh" "$SKILL/scripts/ps.sh" "$SKILL/scripts/target.sh" 
 cp "$SKILL/scripts/lib/posix.sh" "$T/scripts/lib/"
 cat >"$T/scripts/remote.sh" <<'EOF'
 #!/bin/sh
-# Logs "ROUTE|COMMAND" (a PowerShell command decoded) and answers by the kind of command. The upload reads its
-# standard input; STUB_FAIL_UPLOAD makes an upload to a path containing that text fail before it writes (for a
+# Logs a line "=== ROUTE" and then the command (a PowerShell command decoded), and answers by the kind of
+# command. The upload reads its standard input; STUB_FAIL_UPLOAD makes an upload to a path containing that text fail before it writes (for a
 # Linux target: its directory is reported as unsafe by the prepare command), and STUB_CUT_UPLOAD makes one fail
 # while it writes.
 cmd=$2

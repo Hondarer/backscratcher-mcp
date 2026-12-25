@@ -50,7 +50,7 @@ function Get-BscsConfig {
         ExtensionsDir = Join-Path $base "extensions"
         ConfigDir     = $configDir
         ConfigFile    = Join-Path $configDir "config.yaml"
-        # Created once every default extension is installed; while it exists, install leaves extensions alone.
+        # The default extensions applied so far, one ID per line (see install.ps1).
         Marker        = Join-Path $userDataDir ".backscratcher-code-server-defaults"
         # code-server writes coder-logs and heartbeat here whatever --user-data-dir says.
         SharedDataDir = Join-Path $env:LOCALAPPDATA "code-server\Data"

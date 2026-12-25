@@ -75,7 +75,7 @@ mv "$T/rest" "$T/installed"
 apply_default_extensions linux-amd64 >"$T/out"
 check "does not install a recorded extension again" eval '! installed pub.a'
 
-# An empty marker (the format of earlier versions) records nothing.
+# An empty marker records nothing.
 : >"$BSCS_MARKER"
 apply_default_extensions linux-amd64 >"$T/out"
 check "takes an empty marker as no record" installed pub.a

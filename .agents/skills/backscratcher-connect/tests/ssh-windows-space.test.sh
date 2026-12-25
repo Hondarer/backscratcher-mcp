@@ -261,7 +261,8 @@ echo "ok   ssh login as $test_user"
 [ "$(tr -d '\r' <"$out" | head -n 1)" = "windows-$goarch" ] || fail "detect.sh: expected windows-$goarch"
 echo "ok   detect.sh: windows-$goarch"
 
-# check_flow LABEL [--persistent]: deploy.sh, status.sh, probe.sh and uninstall.sh with the default locations.
+# check_flow LABEL [--persistent]: deploy.sh, status.sh and uninstall.sh without a destination path (the
+# default locations, or only the persistent one with --persistent), and probe.sh on the deployed path.
 check_flow() {
 	label=$1
 	shift

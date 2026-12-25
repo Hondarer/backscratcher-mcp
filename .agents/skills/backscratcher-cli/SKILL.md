@@ -35,7 +35,7 @@ The profile supplies the bridge options and the target command with its target o
 
 Do not write passwords or other secrets in a profile.
 
-Start it yourself in the background when the route needs no typing (key authentication, or passwords stored with `backscratcher ssh-pass`) and the target is not started with `--confirm`:
+Start it yourself in the background when the route needs no typing (key authentication, or passwords stored with `backscratcher ssh-pass`). This also works for a target started with `--confirm`; the user then answers in another terminal (see [Tools that need confirmation](#tools-that-need-confirmation)):
 
 ```bash
 backscratcher session start --detach -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/backscratcher-1000/backscratcher --mcp
@@ -57,7 +57,7 @@ A detached session writes its output to `NAME.log` in the session directory (the
 Ask the user to run it in their own terminal, without `--detach`, when:
 
 - the route asks for a password or a second factor, or
-- the target command has `--confirm`: a foreground session asks the user in its terminal before such tools run; a detached session refuses them.
+- the target command has `--confirm` and the user prefers to answer in the terminal of the session: a foreground session asks there before such tools run. A detached session holds the call until the user answers with `backscratcher session approve` in another terminal.
 
 ```bash
 backscratcher session start -- ssh -T hop1 ssh -T target /tmp/backscratcher-1000/backscratcher --mcp --confirm destructive
@@ -156,7 +156,11 @@ backscratcher call env_clear
 
 ## Tools that need confirmation
 
-If a call fails with "this tool needs the user's confirmation, but this session cannot ask", the target was started with `--confirm`. Never try to answer the confirmation yourself and never remove `--confirm` from the target command. Tell the user which call needs approval and ask them to start the session in the foreground in their terminal (stop the detached one first). When a foreground session asks, wait for the user to answer in that terminal; a declined call fails with exit status 1.
+When the target was started with `--confirm`, the user must approve the calls of the tools it names. Never try to answer the confirmation yourself, never run `backscratcher session approve` yourself, and never remove `--confirm` from the target command. Tell the user which call needs approval. A declined call fails with exit status 1.
+
+- Foreground session in a terminal: it asks there. Wait for the user to answer in that terminal.
+- Detached session: it holds the call for up to 5 minutes. Ask the user to run `backscratcher session approve` (with `--session NAME` for a named session) in another terminal and answer there. If the call fails with "nobody answered within 5m0s", call the tool again once the user has started `approve`.
+- "this tool needs the user's confirmation, but this session cannot ask": the session was started in the foreground without a terminal. Stop it, and ask the user to start it in their terminal, or start it with `--detach` and let the user answer with `backscratcher session approve`.
 
 ## Permissions
 

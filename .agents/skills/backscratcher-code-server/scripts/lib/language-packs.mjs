@@ -4,7 +4,7 @@
 // registered packs, so without this the display language stays English until a language pack is
 // installed again from the marketplace, which needs network access.
 // With --locale, it also sets the display language in <user-data>/User/argv.json; any locale
-// other than "en" must have a registered language pack.
+// other than "en" and "en-*" (such as en-us) must have an installed language pack.
 // Usage: node language-packs.mjs <user-data-dir> <extensions-dir> [--locale LOCALE]
 // Run it with the node bundled with code-server; it uses no network and no other tools.
 

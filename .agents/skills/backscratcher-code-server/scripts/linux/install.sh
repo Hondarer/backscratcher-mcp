@@ -1,6 +1,7 @@
 #!/bin/bash
-# Install code-server from the kit on this (target) machine, create its configuration, and on the
-# first install inject the default settings and extensions. It never connects to the network:
+# Install code-server from the kit on this (target) machine, create its configuration, copy the
+# default settings files that do not exist yet, and install the default extensions that the record
+# file does not list yet. It never connects to the network:
 # the release archive and extensions come from packages/ in the kit (see download.sh).
 # Usage: install.sh [--extension FILE.vsix|ID] [--locale LOCALE] [--prune]
 # --locale sets the display language (for example ja); without it the existing setting is kept,

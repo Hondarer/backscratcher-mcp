@@ -1,6 +1,6 @@
 ---
 name: backscratcher-code-server
-description: Inject code-server into a backscratcher target (including closed networks without internet access), start it on the target's loopback, and open it in the user's browser through backscratcher port forwarding. On the first install it also injects default settings and extensions. Use for requests such as "put code-server on target", "open VS Code in the browser for target", or "remove code-server from target".
+description: Inject code-server into a backscratcher target (including closed networks without internet access), start it on the target's loopback, and open it in the user's browser through backscratcher port forwarding. It also installs default settings where none exist and default extensions not applied before. Use for requests such as "put code-server on target", "open VS Code in the browser for target", or "remove code-server from target".
 ---
 
 # Injecting code-server into a backscratcher target
@@ -13,7 +13,7 @@ Below, `$SKILL` refers to the directory containing this `SKILL.md` (`.agents/ski
 
 ## CLI coding agents
 
-For deploying Copilot, agy, Claude Code, Codex, or Grok into the terminal, use the sibling `backscratcher-coding-agents` skill scaffold and see `docs/en/coding-agents.md`. That workflow is under validation and does not bundle verified CLI installers. Keep code-server setup in this skill and CLI deployment in the dedicated skill.
+For deploying Copilot, agy, Claude Code, Codex, or Grok into the terminal, use the sibling `backscratcher-coding-agents` skill and see `docs/en/coding-agents.md`, whose verified scope lists the verified CLI versions and environments. That skill does not bundle CLI installers. Keep code-server setup in this skill and CLI deployment in the dedicated skill.
 
 - **Client HTTP proxy**: when a CLI needs outbound access through the client, enable `--permit-proxy` on the target and `--proxy` with the required `--proxy-allow-host` rules on the bridge before starting code-server. Terminal children normally inherit the proxy environment.
 - **Remote DNS (Linux/glibc)**: see [remote-dns](../../../docs/en/remote-dns.md). Enable `--remote-dns` on both ends before startup; the `backscratcher-connect` skill deploys the CI-built adapter and reports the `--remote-dns-library` path (see its Optional remote DNS section). Executed commands receive the adapter automatically.
@@ -26,14 +26,14 @@ Table: Folder layout
 | Path | Contents |
 |---|---|
 | `version.env` | code-server version, bundled VS Code version, target port range (`8000`–`8079`), disk space `install` needs (`CODE_SERVER_INSTALL_MIB`), and SHA-256 of each release archive |
-| `defaults/User/settings.json`, `defaults/Machine/settings.json` | Default settings installed on first setup |
+| `defaults/User/settings.json`, `defaults/Machine/settings.json` | Default settings, installed only where no settings file exists |
 | `defaults/extensions.txt` | Default extensions (`publisher.name` or `publisher.name@version`, one per line) |
 | `packages/` | Release archives and `extensions/<TYPE>/` (VSIX files and `resolved-extensions.txt`) fetched by `download` (not tracked in Git) |
 | `scripts/linux/download.sh`, `scripts/windows/download.ps1` | Client: fetch and verify the release archive and default extensions for target `TYPE` |
-| `scripts/linux/install.sh`, `scripts/windows/install.ps1` | Target: perform offline installation, generate the configuration, and apply defaults on first install; delete the release archive after a successful install; `--prune` / `-Prune` also deletes other versions |
+| `scripts/linux/install.sh`, `scripts/windows/install.ps1` | Target: perform offline installation, generate the configuration, and apply the default settings and extensions that are not applied yet; delete the release archive after a successful install; `--prune` / `-Prune` also deletes other versions |
 | `scripts/linux/start.sh`, `scripts/windows/start.ps1` | Target: run code-server in the foreground on the first free port in `127.0.0.1:8000-8079` (via `job_start`) |
 | `scripts/linux/prepare-remote-dns.sh`, `scripts/linux/remote-dns/` | Optional pinned DNS integration: build/verify an independent patched copy, retaining the original installation |
-| `scripts/linux/uninstall.sh`, `scripts/windows/uninstall.ps1` | Target: remove code-server (`--purge` / `-Purge` also removes settings, data, extensions, the kit, and the session socket folder) |
+| `scripts/linux/uninstall.sh`, `scripts/windows/uninstall.ps1` | Target: remove code-server (`--purge` / `-Purge` also removes settings, data, extensions, the kit, code-server's `coder-logs` and `heartbeat`, and the session socket folder) |
 
 `TYPE` is `linux-amd64`, `linux-arm64`, or `windows-amd64`. Other targets (such as Windows arm64) are not supported. Linux arm64 has not been verified on physical hardware.
 
@@ -115,7 +115,8 @@ What `install` does:
 
 - Checks that `CODE_SERVER_INSTALL_MIB` (768 MiB, in `version.env`) is free before extracting, and exits without extracting if not.
 - Verifies and extracts the archive, then creates the configuration file with a newly generated password (never printed).
-- On the first install, copies default settings (only for files that do not yet exist) and installs default extensions (while the marker file is absent).
+- Copies each default settings file that does not exist yet.
+- Installs the default extensions whose IDs are not in the `.backscratcher-code-server-defaults` record file yet, and records each ID.
 - After a successful install, deletes this version's release archive from `<kit>/packages/` (about 300 MiB), because it is no longer needed.
 
 Relay any errors—such as missing utilities (`tar`, `gzip`, `sha256sum`, `od`, `df`), `not enough disk space`, missing glibc, or an unwritable `HOME`—directly to the user.
@@ -164,7 +165,7 @@ Use only when the user requests this integration. See [remote-dns](../../../docs
 ### 8. Stop and remove
 
 - Stop: call `forward_close` and `job_stop` (both also stop automatically when the MCP session ends).
-- Remove: after stopping code-server with `job_stop`, run `uninstall.sh` (Windows: `uninstall.ps1`) via `exec_run`. Pass `--purge` (`-Purge`) only if the user also wants settings, user data, extensions, the kit directory, and (Linux) the session socket folder that `start.sh` may have created (`/tmp/backscratcher-code-server-<uid>/` and `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`) removed.
+- Remove: after stopping code-server with `job_stop`, run `uninstall.sh` (Windows: `uninstall.ps1`) via `exec_run`. Pass `--purge` (`-Purge`) only if the user also wants settings, user data, extensions, the kit directory, the `coder-logs` folder and `heartbeat` file that code-server writes in its shared data folder (Linux: `${XDG_DATA_HOME:-~/.local/share}/code-server/`, Windows: `%LOCALAPPDATA%\code-server\Data\`), and (Linux) the session socket folder that `start.sh` may have created (`/tmp/backscratcher-code-server-<uid>/` and `$XDG_RUNTIME_DIR/backscratcher-code-server-ipc.sock`) removed.
 - Client-side files: after removing code-server, tell the user these files on the client remain and ask before deleting them: `~/.config/backscratcher-code-server/<target name>/` (contains the login password in `config.yaml`) and the fetched archives and extensions under `$SKILL/packages/`. Delete them only when the user agrees. Keep `packages/` while other targets or a later reinstall still need it.
 
 ### After a version update
