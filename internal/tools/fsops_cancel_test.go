@@ -59,7 +59,7 @@ func TestCopyCancelledKeepsReplacedFile(t *testing.T) {
 	}
 }
 
-// fs_copy and fs_move check the free space of the destination before writing anything.
+// fs_copy checks the free space of the destination before copying anything.
 func TestCopyChecksSpace(t *testing.T) {
 	old := freeSpace
 	freeSpace = func(string) (uint64, bool) { return 1000, true }

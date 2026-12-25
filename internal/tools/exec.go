@@ -350,7 +350,7 @@ type JobStartInput struct {
 	Rows      int  `json:"rows,omitempty" jsonschema:"pty: terminal height (default 40)"`
 }
 
-// AuditArgs redacts Stdin for audit logging.
+// AuditArgs redacts Stdin and the values of Env (the names stay) for audit logging.
 func (in JobStartInput) AuditArgs() any {
 	in.CommandSpec = in.CommandSpec.AuditArgs().(CommandSpec) // Stdin and the values of Env.
 	return in

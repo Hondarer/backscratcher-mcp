@@ -1,8 +1,9 @@
 /* Linux/glibc getaddrinfo adapter. Wire families and errors are platform independent.
  *
- * With BACKSCRATCHER_DNS_FALLBACK=1 (set by the target for --remote-dns-fallback), a name the bridge
- * answers with "ERR NONAME" is resolved once more by the target's own getaddrinfo with the original
- * arguments. A timeout or a relay failure (EAI_AGAIN) never falls back. Bump the marker below whenever
+ * With BACKSCRATCHER_DNS_FALLBACK=1 (set by the target for --remote-dns-fallback), a name answered
+ * with "ERR NONAME" is resolved once more by the target's own getaddrinfo with the original arguments.
+ * The bridge also gives this answer to a name that its host rules refuse, and backscratcher on the
+ * target gives it to an invalid name without asking the bridge. A timeout or a relay failure (EAI_AGAIN) never falls back. Bump the marker below whenever
  * the adapter's behavior or environment contract changes, and make validateLibrary in native_linux.go
  * require the new one, so an adapter built from an older source is refused at startup. */
 #define _GNU_SOURCE
@@ -35,6 +36,8 @@ static int query(const char *host, int family, char *reply, size_t capacity) {
     strcpy(address.sun_path, endpoint);
     int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0) return -1;
+    /* Limit of each send and recv: longer than the 3 seconds the target and the bridge allow a lookup,
+     * so that an answer that arrives close to that limit is not lost. */
     struct timeval timeout = {.tv_sec = 4};
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));

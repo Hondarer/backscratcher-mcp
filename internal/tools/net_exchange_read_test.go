@@ -205,7 +205,7 @@ func (c *delayClientFlightConn) Read(b []byte) (int, error) {
 }
 
 func TestNetExchangeDelayedCertRejection(t *testing.T) {
-	// T8: a late rejection can surface as a TLS alert or a transport reset.
+	// A late rejection can surface as a TLS alert or a transport reset.
 	conf := exchangeTLSConfig(t, tls.RequireAndVerifyClientCert)
 	in := NetExchangeInput{TLS: true, Insecure: true, Send: "ping", IdleMs: 3000}
 	out, err := exchangeTCP(t, in, func(raw net.Conn) error {
@@ -266,7 +266,7 @@ func TestClientCertVerdictReset(t *testing.T) {
 }
 
 func TestNetExchangeServerFirstCloseWrite(t *testing.T) {
-	// T9: the server waits for EOF before it sends the final reply.
+	// The server waits for EOF before it sends the final reply.
 	conf := exchangeTLSConfig(t, tls.RequestClientCert)
 	in := NetExchangeInput{TLS: true, Insecure: true, Send: "ping", CloseWrite: true, TimeoutSec: 10}
 	start := time.Now()

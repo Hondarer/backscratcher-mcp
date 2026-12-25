@@ -56,7 +56,7 @@
 ## Host metrics
 
 - `sys_get_info`: also reports `os_distro`, `kernel`, `uptime_sec`, `now`, `timezone`, and `memory` (`total_bytes`, `available_bytes`, `used_bytes`, `swap_total_bytes`, `swap_free_bytes`).
-- Linux adds `load_avg`, `cgroup_memory_limit_bytes` (when limited), and `cgroup` (`version`, `path`, memory usage and limit, `oom_events`, `oom_kill_events`, `cpu_limit`, CPU throttling, `pids_current`, `pids_max`).
+- Linux adds `load_avg`, `cgroup_memory_limit_bytes` (when limited: the limit at the top of `/sys/fs/cgroup`, in a container usually its own), and `cgroup` (`version`, `path`, memory usage and limit, `oom_events`, `oom_kill_events`, `cpu_limit`, CPU throttling, `pids_current`, `pids_max`).
 - `sample_ms` (100 to 5000) adds `sampled_ms` and `cpu_usage` (`user_percent`, `system_percent`, `iowait_percent`, `steal_percent`, `idle_percent`, `busy_percent` as percent of all CPUs; Windows omits `iowait_percent` and `steal_percent`). Unsupported OS fields are omitted.
 
 ## Containers

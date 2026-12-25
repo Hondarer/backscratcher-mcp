@@ -71,7 +71,7 @@ func TestInstructionsReadOnlyNote(t *testing.T) {
 	}
 }
 
-// sys_help (help_get) shows the default read-only mode in its restrictions table.
+// help_get shows the default read-only mode in its restrictions table.
 func TestHelpShowsReadOnlyDefault(t *testing.T) {
 	res, err := connectWith(t, policy.Options{ReadOnly: true}, nil).CallTool(context.Background(), &mcp.CallToolParams{Name: "help_get", Arguments: map[string]any{}})
 	if err != nil {

@@ -124,7 +124,8 @@ func TestLineBytesArg(t *testing.T) {
 			t.Errorf("lineBytesArg(%d) = %d, %v, want %d", c.v, got, err, c.want)
 		}
 	}
-	// Without a limit of the output, the hard maximum applies and is not attributed to a setting.
+	// When half of --max-output (here 4 MiB) is not below the hard maximum (1 MiB), the hard maximum
+	// applies and is not attributed to a setting.
 	d.Cfg.MaxOutputBytes = 8 << 20
 	if _, err := d.lineBytesArg((1<<20)+1, 1<<20); err == nil || err.Error() != "max_line_bytes must be at most 1048576: 1048577" {
 		t.Errorf("hard maximum: %v", err)

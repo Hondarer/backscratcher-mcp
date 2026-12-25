@@ -50,8 +50,8 @@ const (
 	formatXz     = "xz"
 )
 
-// formatComp relates the compressed formats to their compression: the tar kind, the single-file
-// kind and the format's name.
+// formatComp relates each compression (comp) to the format of a tar compressed with it (tar) and
+// the format of a single file compressed with it (single).
 var formatComp = []struct{ comp, tar, single string }{
 	{compGzip, formatTarGz, formatGz},
 	{compBzip2, formatTarBz2, formatBz2},
@@ -168,8 +168,8 @@ func compressedIsTar(f *os.File, comp string) bool {
 // archiveStream is an archive opened for walking its entries.
 type archiveStream struct {
 	zr *zip.Reader // zip
-	tr *tar.Reader // tar, tar.gz
-	gz io.Closer   // the gzip reader of a tar.gz
+	tr *tar.Reader // tar, tar.gz, tar.bz2, tar.zst, tar.xz
+	gz io.Closer   // the decompressor of a compressed tar (gzip, bzip2, zstd or xz)
 }
 
 // Close releases the decompressor; the file stays the caller's to close.
@@ -179,8 +179,8 @@ func (a *archiveStream) Close() {
 	}
 }
 
-// openArchive opens path as an archive of the given format. The tar stream of a .tar.gz is cut at
-// maxArchiveScanBytes and stops when ctx ends.
+// openArchive opens f as an archive of the given format. The tar stream of a compressed tar
+// (.tar.gz, .tar.bz2, .tar.zst, .tar.xz) is cut at maxArchiveScanBytes and stops when ctx ends.
 func openArchive(ctx context.Context, f *os.File, size int64, kind string) (*archiveStream, error) {
 	a := &archiveStream{}
 	switch kind {

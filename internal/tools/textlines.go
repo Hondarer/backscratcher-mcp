@@ -13,8 +13,8 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
-// Helpers shared by the read-only investigation tools (fs_diff, log_read_file, archive_list and
-// archive_read): opening regular files safely, bounded decompression and line scanning.
+// Helpers shared by the tools that read files and streams: opening regular files safely, bounded
+// decompression and line scanning.
 
 // errCapped marks a stream that was cut at its byte cap (see capReader).
 var errCapped = errors.New("decompressed size limit reached")

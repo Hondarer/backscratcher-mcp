@@ -171,7 +171,7 @@ func (c Config) TimeoutArg(name string, v int, unit, def time.Duration) (time.Du
 // defaultLogFile returns the OS-specific default audit log path:
 //
 //   - Linux: $XDG_STATE_HOME/backscratcher/audit.log (default ~/.local/state/backscratcher/audit.log)
-//   - Windows: %LOCALAPPDATA%\backscratcher\audit.log
+//   - Windows: %LOCALAPPDATA%\backscratcher\audit.log (the Linux path when LOCALAPPDATA is not set)
 func defaultLogFile() string {
 	if runtime.GOOS == "windows" {
 		if d := os.Getenv("LOCALAPPDATA"); d != "" {

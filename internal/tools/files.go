@@ -295,7 +295,7 @@ func (d *Deps) fsChmod(ctx context.Context, _ *mcp.CallToolRequest, in FsChmodIn
 		return nil, FsChmodOutput{}, err
 	}
 	// The recorded identity is the object CheckWrite resolved. A symlink that still names
-	// that object matches; Chmod then follows the link, as it did before this check.
+	// that object matches.
 	if err := guard(ctx, in.Path); err != nil {
 		return nil, FsChmodOutput{}, err
 	}

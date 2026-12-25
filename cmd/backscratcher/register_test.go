@@ -71,7 +71,7 @@ func TestRegisterGolden(t *testing.T) {
 }
 
 func TestRegisterSkillExamplesMatch(t *testing.T) {
-	// The examples of the backscratcher-connect skill and docs/ja/coding-agents.md are the formats register prints.
+	// The examples of the backscratcher-connect skill are the formats register prints.
 	got, _ := registration("claude", "backscratcher-target", "/path/to/backscratcher", sshBridgeArgs, shellPOSIX)
 	want := "claude mcp add backscratcher-target -- /path/to/backscratcher bridge -- ssh -T -o BatchMode=yes hop1 ssh -T -o BatchMode=yes target /tmp/backscratcher-1000/backscratcher --mcp\n"
 	if got != want {

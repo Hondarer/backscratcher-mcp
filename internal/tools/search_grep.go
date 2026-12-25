@@ -43,7 +43,7 @@ type SearchGrepInput struct {
 	MaxLineBytes int      `json:"max_line_bytes,omitempty" jsonschema:"longest line text to report in bytes; longer lines are cut (default 500; max half of the output limit and 1 MiB, larger values are an error)"`
 	InvertMatch  bool     `json:"invert_match,omitempty" jsonschema:"report the lines that do not match pattern (grep -v); not with multiline"`
 	Multiline    bool     `json:"multiline,omitempty" jsonschema:"match across lines (. matches \\n, ^/$ match line boundaries); reports line, end_line and matched text (skips files > 32 MiB)"`
-	Cursor       string   `json:"cursor,omitempty" jsonschema:"continue a truncated search from next_cursor (same arguments otherwise; not with offset). Unlike offset, files before the cursor are not read again"`
+	Cursor       string   `json:"cursor,omitempty" jsonschema:"continue a truncated search from next_cursor (same arguments otherwise, except that max_matches and group_by_file may differ; not with offset). Unlike offset, files before the cursor are not read again"`
 	GroupByFile  bool     `json:"group_by_file,omitempty" jsonschema:"content mode: return files [{path, charset, matches}] instead of a flat matches list"`
 }
 
@@ -83,7 +83,8 @@ type SearchGrepOutput struct {
 	FilesMatched int           `json:"files_matched"`
 	Skipped      int           `json:"skipped,omitempty" jsonschema:"unreadable entries and binary files skipped (not counted in files_scanned)"`
 	SkippedLarge int           `json:"skipped_large,omitempty" jsonschema:"files skipped due to max_file_bytes (or 32 MiB in multiline mode)"`
-	// LongLineFiles counts files with a line longer than maxGrepLineBytes.
+	// LongLineFiles counts files with a line longer than maxGrepLineBytes. Only the line by line
+	// search counts them: multiline mode matches the whole file.
 	LongLineFiles int    `json:"long_line_files,omitempty" jsonschema:"files with a line longer than 1 MiB; only the first 1 MiB of such lines was matched"`
 	Truncated     bool   `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with cursor=next_cursor or offset=next_offset"`
 	NextOffset    int    `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
@@ -422,7 +423,7 @@ func (o grepOptions) clip(line []byte) string {
 }
 
 // grepFileStatus searches one file line by line, converting it to UTF-8.
-// Files with NUL bytes are treated as binary and skipped, unless they look like UTF-16 (DetectUTF16).
+// Files with NUL bytes are treated as binary and skipped, unless they look like UTF-16 (see fileEncoding).
 // It tells whether the file was searched. A cancelled ctx ends the search of the file with ctx's error.
 func grepFileStatus(ctx context.Context, path string, opt grepOptions, emit func(Match) grepAction) (grepStatus, error) {
 	f, err := os.Open(path)

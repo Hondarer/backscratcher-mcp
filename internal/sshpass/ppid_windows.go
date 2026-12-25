@@ -9,12 +9,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// processes maps process IDs to their parent and lower-case executable name.
 type procEntry struct {
 	parent uint32
 	exe    string
 }
 
+// processes maps process IDs to their parent and lower-case executable name.
 func processes() map[uint32]procEntry {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
 	if err != nil {

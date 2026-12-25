@@ -237,12 +237,13 @@ const (
 // It returns nil when data arrives or nothing happens within the wait (2 times connect, between
 // 100 ms and 1 s, within ctx).
 //
-// Why net_check waits only when TLS 1.3 and a client certificate was requested: in TLS 1.3 the
-// client finishes the handshake before the server has verified the client certificate, so a
-// rejection arrives as an alert after the handshake succeeded. Without a read, net_check would
-// report success for a certificate the server rejects. In TLS 1.2 the rejection fails the
-// handshake itself, and a server that did not request a certificate has no verdict to send.
-// Waiting in those cases would only delay every check by the wait time, so net_check does not.
+// Why net_check and net_exchange wait only when TLS 1.3 and a client certificate was requested: in
+// TLS 1.3 the client finishes the handshake before the server has verified the client certificate,
+// so a rejection arrives as an alert after the handshake succeeded. Without a read, net_check would
+// report success for a certificate the server rejects, and net_exchange could lose the alert (see
+// the call there, which waits before sending). In TLS 1.2 the rejection fails the handshake itself,
+// and a server that did not request a certificate has no verdict to send. Waiting in those cases
+// would only delay every call by the wait time, so the tools do not.
 //
 // A byte of application data read while waiting is returned so that the caller can keep it.
 func waitClientCertVerdict(ctx context.Context, conn net.Conn, connect time.Duration) ([]byte, error) {

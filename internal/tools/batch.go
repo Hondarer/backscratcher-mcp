@@ -78,7 +78,8 @@ func triagePreset() []BatchCallItem {
 // batchCall runs the calls of a batch. Each one goes through the same wrapper as a call of the tool
 // alone (registerTool: argument validation by the tool's schema, policy checks, redaction, audit
 // log, cancellation), because it is sent as a request to a private MCP server that registers the
-// same tool definitions on a copy of the dependencies whose only difference is the output limit.
+// same tool definitions on a copy of the dependencies. The copy has its own output limit and sends
+// the events of the calls to the session that called batch_call (logSession).
 // Nothing here checks or records on behalf of a tool, so a check added to the wrapper applies to
 // batch calls too. The private server holds read-only tools that are enabled on this server only.
 func (d *Deps) batchCall(ctx context.Context, req *mcp.CallToolRequest, in BatchCallInput) (*mcp.CallToolResult, BatchCallOutput, error) {

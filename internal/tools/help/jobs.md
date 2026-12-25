@@ -23,7 +23,7 @@ Session lifecycle:
 | `until: "\\$ $"` or `">>> $"` | A shell or REPL prompt appears at the end of output |
 | `idle_ms: 500` | New output arrives and remains quiet for 500 ms (max `--max-timeout` in ms; larger values are an error) |
 
-- For `pty` jobs without `raw`, control sequences are stripped first; control sequences alone do not end a `wait_sec` or `idle_ms` wait.
+- For `pty` jobs without `raw`, control sequences are stripped first; control sequences alone do not end a `wait_sec` or `idle_ms` wait. With `screen: true` they do, and `until` matches the output before stripping.
 - An `until` match spanning more than 64 KiB may be missed, and because the window can start mid-line, `^` without `(?m)` can match mid-output.
 
 ## Standard input

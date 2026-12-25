@@ -1,4 +1,5 @@
-// Package audit records backscratcher operations to daily JSON Lines files on the target.
+// Package audit records backscratcher operations to daily JSON Lines files: the tool calls on the
+// target, and the operations of bridge and session on the local machine (OpenLocal).
 // It never writes to standard output, which is reserved for MCP JSON-RPC.
 package audit
 
@@ -79,7 +80,8 @@ type Logger struct {
 func Open(path string) (*Logger, error) { return OpenMax(path, DefaultMaxBytes) }
 
 // OpenMax creates a logger that appends to daily files derived from path (e.g., audit-2026-10-31.log
-// in local time) and prunes files older than keepDays. An empty path disables logging.
+// in local time). Besides today's files it keeps those of the keepDays most recent earlier days that
+// have files, and removes older ones. An empty path disables logging.
 // A file that reaches maxBytes rotates to numbered siblings of the same day (audit-2026-10-31.1.log
 // .. .5.log); zero means no size limit.
 //
@@ -119,8 +121,8 @@ func OpenLocal(path string, maxBytes int64, attrs ...any) (*Logger, error) {
 
 // DefaultLocalFile returns the OS-specific default path of the local log of bridge and session:
 // $XDG_STATE_HOME or ~/.local/state on Linux (and other Unix systems), ~/Library/Logs on macOS,
-// %LOCALAPPDATA% on Windows, each followed by backscratcher/bridge-audit.log. It returns "" when
-// no home directory is known.
+// %LOCALAPPDATA% on Windows (~/.local/state when it is not set), each followed by
+// backscratcher/bridge-audit.log. It returns "" when it needs the home directory and none is known.
 func DefaultLocalFile() string {
 	const name = "bridge-audit.log"
 	switch runtime.GOOS {
@@ -281,7 +283,8 @@ func (a *Logger) Record(c Call) {
 	a.l.Info(a.msg, attrs...)
 }
 
-// maskAttrs masks the values (and string keys) of slog key/value pairs and slog.Attr items.
+// maskAttrs masks the values of slog key/value pairs and slog.Attr items, and a last string that has
+// no value. Keys are not masked.
 func maskAttrs(attrs []any, mask func(string) string) []any {
 	out := make([]any, 0, len(attrs))
 	for i := 0; i < len(attrs); i++ {

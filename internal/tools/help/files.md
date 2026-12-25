@@ -30,7 +30,7 @@
 - `mode`: `overwrite` (default), `append`, or `create` (fails if the file exists).
 - `offset`: writes at a byte offset without truncating (for resuming transfers or patching binaries). Incompatible with `append`.
 - `make_dirs: true` creates missing parent directories. `perm` (e.g. `"0755"`) sets permissions on new files on Linux.
-- By default, existing files are truncated and rewritten in place, preserving owner, permissions, and links. `atomic: true` (also in `fs_edit`; requires `mode: "overwrite"` with no `offset`) writes a temporary file and renames it over the target so running services never see a partial file. It preserves permissions and owner (failing if ownership cannot be preserved), follows symlinks, and drops ACLs, extended attributes, and hard links.
+- By default, existing files are truncated and rewritten in place, preserving owner, permissions, and links. `atomic: true` (also in `fs_edit`; requires `mode: "overwrite"` with no `offset`) writes a temporary file and renames it over the target so running services never see a partial file. It preserves permissions and owner (failing if ownership cannot be preserved; on Windows neither is preserved and the file inherits the ACL of its directory), follows symlinks, and drops ACLs, extended attributes, and hard links.
 - `content_encoding: "base64"` writes raw bytes; otherwise `content` is text converted via `charset`, `newline` (`keep`, `lf`, `crlf`, `cr`; omit to keep the original), and `bom` (topic `encoding`).
 - `mod_time` sets modification and access times after a successful write using RFC 3339 with time zone and optional fractional seconds (e.g. `2026-11-01T09:00:00+09:00` or `2026-11-01T00:00:00.123456789Z`), inclusive between `1677-09-22T00:00:00Z` and `2262-04-11T00:00:00Z` (precision depends on the file system). Validation errors leave the file untouched:
   - unparseable: `invalid mod_time "<value>" (use RFC 3339, for example 2026-11-01T09:00:00Z)`
@@ -74,8 +74,8 @@ Prefer `fs_list`, `fs_stat`, `fs_mkdir`, `fs_move`, `fs_copy`, and `fs_remove` o
 `fs_diff` compares `path_a` (old) and `path_b` (new), returning a unified `diff` with `hunks` hunks without writing anything. Both paths require read access; available in default read-only mode.
 
 - `context_lines` (default 3, max 50; larger values are an error) sets context per hunk. `ignore_whitespace: true` ignores leading, trailing, repeated whitespace, line-ending differences, and a missing final newline.
-- `charset` (default `auto`) decodes both files (BOM, then UTF-8, then host file code page). Binary files (NUL bytes) and files over 32 MiB are refused.
-- `identical: true` means no difference (with empty `diff`). `truncated: true` means `diff` was cut at a hunk boundary at `max_bytes` (default and max: server output limit; larger values are an error). `approximate: true` means the diff replaced a heavily changed region wholesale instead of computing a minimal diff.
+- `charset` (default `auto`) decodes both files (BOM, then UTF-8, then host file code page). Binary files (a NUL byte in the first 8000 bytes, unless read as UTF-16) and files over 32 MiB are refused.
+- `identical: true` means no difference (with empty `diff`). `truncated: true` means `diff` was cut at `max_bytes`, at a hunk boundary or, when the first hunk alone is longer, at a line boundary (default and max: server output limit; larger values are an error). `approximate: true` means the diff replaced a heavily changed region wholesale instead of computing a minimal diff.
 
 ## Looking inside archives: archive_list and archive_read
 

@@ -198,8 +198,8 @@ func TestFsReadTruncatedMeansOutputLimit(t *testing.T) {
 			}
 		}
 	}
-	// max_bytes 65537 is the case of the report: more than the default limit, on a 10-byte file.
-	// It is an error, so neither a false truncated nor a missing sha256 can come out of it.
+	// max_bytes 65537 is one more than the default limit. Even on a 10-byte file it is an error,
+	// so neither a false truncated nor a missing sha256 can come out of it.
 	_, _, err := readDeps().fsRead(t.Context(), nil, FsReadInput{Path: small, MaxBytes: 65537})
 	if err == nil || err.Error() != "max_bytes must be at most 65536 (--max-output): 65537" {
 		t.Errorf("65537: %v", err)

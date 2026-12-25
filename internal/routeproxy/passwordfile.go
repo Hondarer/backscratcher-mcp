@@ -15,7 +15,8 @@ const maxPasswordFileBytes = 64 << 10
 
 // readPasswordFile returns the first line of the password file after checking that it is a regular
 // file that only the current user can use: no permission for the group or others on Unix, and a
-// DACL that names nobody but the user, SYSTEM and Administrators on Windows (see ownerdir.OpenPrivate).
+// DACL that allows nobody but the user, SYSTEM, Administrators and the creator owner on Windows (see
+// ownerdir.OpenPrivate, also for the accepted owners).
 // A UTF-8 or UTF-16LE byte order mark is accepted, as editors and Windows PowerShell 5.1
 // redirection write them.
 func readPasswordFile(path string) (string, error) {

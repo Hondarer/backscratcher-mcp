@@ -21,9 +21,10 @@ import (
 // Following a log (log_read_file with follow, cursor and wait_ms).
 //
 // The cursor is an opaque string that holds, for each followed file, its path, its identity (device
-// and inode, or volume serial number and file ID on Windows) and the byte position after the last
-// complete line that was returned, with the number of that line. Each call reads the lines that were
-// appended after those positions:
+// and inode, or volume serial number and file ID on Windows) and the byte position after a complete
+// line, with the number of that line. The first read of a follow, and a file added to a later call,
+// take the end of the last complete line in the file. Each call with a cursor reads the lines that
+// were appended after those positions:
 //   - A different identity at the path means the file was rotated: the new file is read from its
 //     start ("rotated"). The same identity with a size below the position means it was truncated
 //     ("truncated"): it is read from its start too. The rest of the renamed old file (lines written
@@ -33,8 +34,10 @@ import (
 //     that its cursor and its lines agree.
 //   - Positions are byte offsets, so the text must be ASCII compatible (UTF-8 and the code pages;
 //     not UTF-16), and compressed files cannot be followed.
-//   - When max_matches or the output limit stops a read, the cursor points just after the last
-//     line that was returned (with its trailing context), so nothing is skipped.
+//   - When max_matches or the output limit stops a read with a cursor, the new cursor points just
+//     after the last line that was returned (with its trailing context), so nothing is skipped. When
+//     it stops the first read of a follow, the cursor still points to the end of the files; the lines
+//     not returned are read with offset=next_offset.
 
 const (
 	// followPoll is how often a wait looks at the files for an appended line.

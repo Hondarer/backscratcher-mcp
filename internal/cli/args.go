@@ -1,5 +1,6 @@
 // Package cli implements backscratcher call and backscratcher tools, which use the tools of a
-// running backscratcher session (package session) from the shell.
+// running backscratcher session (package session) from the shell, and backscratcher completion with
+// the hidden command __complete, which its scripts call for the candidates.
 package cli
 
 import (

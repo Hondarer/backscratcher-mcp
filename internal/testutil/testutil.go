@@ -35,8 +35,9 @@ func LinkDir(t *testing.T, target, link string) {
 	}
 }
 
-// Main runs the tests of a package whose tests start exec_sudo: the test binary then also acts
-// as the sudo -A askpass helper, as backscratcher does.
+// Main runs the tests of a package (with RunIsolated) whose tests start exec_sudo or capture the
+// session environment: the test binary then also acts as the sudo -A askpass helper and as the
+// capture helper of package sessionenv, as backscratcher does.
 func Main(m *testing.M) {
 	if ran, code := askpass.Serve(); ran {
 		os.Exit(code)

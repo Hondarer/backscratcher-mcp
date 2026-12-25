@@ -10,8 +10,8 @@ import (
 // Options configures one side of the channel. Features are requested on the bridge and permitted on the target.
 type Options struct {
 	Features []string
-	// Meter counts the writes to the connection under the channel (see Meter). Without it, each
-	// message written counts as one unit and as one step of progress.
+	// Meter counts the writes to the connection under the channel (see Meter). Without it, the
+	// connection is shared by the wire size of each frame, and progress within one write is not seen.
 	Meter *Meter
 	// Keepalive (bridge only) is the idle time after which the bridge sends a ping; 0 disables the
 	// keepalive. KeepaliveTimeout is how long it then waits for any frame before it closes the

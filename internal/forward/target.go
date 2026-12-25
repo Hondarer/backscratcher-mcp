@@ -115,7 +115,8 @@ func (t *Target) open(ctx context.Context, in *channel.Incoming) {
 			return t.dialDestination(ctx, in.Host, in.Port, bridgeDeny)
 		},
 		Failed: func(err error) string {
-			// Denied when --allow-host refused the address actually connected to, failed otherwise.
+			// Denied when the target policy (--allow-host, --deny-private) or a CIDR from the bridge
+			// refused the address actually connected to, failed otherwise.
 			code := channel.DialCode(err)
 			recordConnect(channel.Describe(code))
 			return code

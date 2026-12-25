@@ -10,7 +10,7 @@ import (
 // An allowed program name is matched by base name, so a program given with a directory must be the file
 // PATH finds under that name. Otherwise any file named like an allowed program would be allowed.
 func TestAllowedProgramWithDirectory(t *testing.T) {
-	// A stand-in for an allowed program: a PATH directory with "tool", and another copy elsewhere.
+	// A stand-in for an allowed program: a PATH directory with "rhtool", and another copy elsewhere.
 	name := "rhtool"
 	if runtime.GOOS == "windows" {
 		name += ".exe"

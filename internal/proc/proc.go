@@ -193,8 +193,10 @@ type Options struct {
 	Elevate *Elevation
 }
 
-// Run executes spec to completion and returns its captured output and exit status.
-// Non-zero exit codes are reported in Result.ExitCode; an error is returned only if the process fails to start.
+// Run executes spec and returns its captured output and exit status. Non-zero exit codes are reported
+// in Result.ExitCode; an error is returned only if the command cannot be built or started. When a
+// command cannot be terminated after the timeout or cancellation, Run returns without waiting for its
+// end, with LeftRunning set, ExitCode -1 and no error.
 func Run(parent context.Context, spec Spec, opt Options) (Result, error) {
 	ctx, cancel := context.WithTimeout(parent, opt.Timeout)
 	defer cancel()

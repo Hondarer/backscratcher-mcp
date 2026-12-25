@@ -1,9 +1,10 @@
 // Package bridge implements a local MCP server that relays to a remote backscratcher over SSH.
 //
-// It forwards all remote tools, resources, progress notifications, cancellations,
-// elicitations, and log messages, and adds transfer_push and transfer_pull to copy
-// files and directories directly between the local machine and the target without
-// passing file contents through the agent's context.
+// It forwards all remote tools, resources, resource templates, prompts, completions,
+// progress notifications, cancellations, elicitations, and log messages, and adds
+// transfer_push and transfer_pull to copy files and directories directly between the
+// local machine and the target without passing file contents through the agent's context.
+// Options add the tools of the client proxy, remote-dns, and port forwards.
 package bridge
 
 import (
@@ -563,7 +564,8 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		return nil, err
 	}
 
-	// Local sessions connect after the remote session; no remote notifications arrive before tool calls.
+	// Local sessions connect after the remote session. Notifications of the target can arrive from here
+	// on; log messages that arrive before a local session connects are dropped.
 	cs, err := r.newRemoteClient().Connect(ctx, remote, nil)
 	if err != nil {
 		return nil, fmt.Errorf("connect to remote backscratcher: %w", err)
@@ -736,7 +738,7 @@ func (r *Relay) route(ss *mcp.ServerSession, token any) (string, func()) {
 	}
 }
 
-// newGateway creates the client proxy gateway when --proxy is set and registers it on o.
+// newGateway creates the client proxy gateway when --proxy is set and registers it on channelOpt.
 func newGateway(opt Options, channelOpt *channel.Options) (*clientproxy.Gateway, error) {
 	if !opt.Proxy {
 		if len(opt.ProxyAllowHosts) > 0 || len(opt.ProxyDenyHosts) > 0 || opt.ProxyAllowRuleUpdates || opt.ProxyDenyPrivate || opt.ProxyDenyUnresolved || opt.proxyIdleSpecified() {

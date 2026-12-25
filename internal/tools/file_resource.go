@@ -32,8 +32,8 @@ const fileResourceTemplate = FileResourcePrefix + "{path}"
 // resourceReadName is the operation name of a file resource read in the audit log.
 const resourceReadName = "resources/read"
 
-// fileMIME maps extensions to the MIME type of text a file resource returns. It is a fixed table so
-// that the type does not depend on the operating system's registry.
+// fileMIME maps extensions to the MIME type of a file resource, text or binary. It is a fixed table
+// so that the type does not depend on the operating system's registry.
 var fileMIME = map[string]string{
 	".json": "application/json", ".md": "text/markdown", ".markdown": "text/markdown",
 	".html": "text/html", ".htm": "text/html", ".xml": "application/xml", ".csv": "text/csv",

@@ -61,7 +61,7 @@ type logSource struct {
 	next func() (rawLine, bool)
 	stop func()
 
-	queue   []timedLine // upcoming lines, after the filters
+	queue   []timedLine // upcoming lines, after tail and the time filter (not grep)
 	tailed  bool        // the tail ring was loaded
 	done    bool        // no more lines
 	started bool

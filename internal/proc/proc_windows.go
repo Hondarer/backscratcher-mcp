@@ -146,8 +146,8 @@ func Signal(pid int, name string) error {
 //
 // It calls TerminateProcess directly instead of taskkill: taskkill relies on WMI, which a standard user
 // connected over SSH (a network logon) may not reach, while terminating the user's own processes is
-// allowed. Descendants come from Toolhelp snapshots; a child counts only if it started after its parent,
-// so a parent ID reused by an unrelated process is not followed, and only if, once opened, it still
+// allowed. Descendants come from Toolhelp snapshots; a child counts only if it started at or after
+// its parent, so a parent ID reused by an unrelated process is not followed, and only if, once opened, it still
 // names that parent, so a child ID reused by an unrelated process after the snapshot is not terminated.
 // The handles of the terminated processes stay open until the walk ends, so the ID of a terminated
 // parent cannot be given to another process, whose children would then pass both checks.
@@ -248,8 +248,8 @@ func creationTime(h windows.Handle) uint64 {
 // opens them.
 var afterSnapshot func()
 
-// killDescendants terminates processes whose parent is in killed and that started after that parent,
-// adding them to killed and passing each, with its open handle, to onKill, which then owns the handle.
+// killDescendants terminates processes whose parent is in killed and that started at or after that
+// parent, adding them to killed and passing each, with its open handle, to onKill, which then owns the handle.
 // It reports whether it found any.
 func killDescendants(killed map[uint32]uint64, onKill func(uint32, windows.Handle)) (bool, error) {
 	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)

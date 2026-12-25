@@ -18,11 +18,12 @@ Store SSH login passwords per USER@HOST. USER@HOST is what ssh shows in its prom
 ~/.ssh/config is applied (HostName, or HostKeyAlias when set). The host name is not
 case-sensitive.
 
-The stored passwords are supplied to ssh through SSH_ASKPASS by backscratcher bridge, and by
-the wrappers "backscratcher ssh [SSH ARGS...]" and "backscratcher scp [SCP ARGS...]". Links or
-copies of backscratcher named ssh and scp in a directory of their own run the same wrappers (for
-VS Code's remote.SSH.path). OpenSSH 8.5 or later is required; for earlier versions see
-BACKSCRATCHER_SSH_ASKPASS_LEGACY in the documentation.
+The stored passwords are supplied to ssh through SSH_ASKPASS by backscratcher bridge and
+backscratcher session start, and by the wrappers "backscratcher ssh [SSH ARGS...]" and
+"backscratcher scp [SCP ARGS...]". Links or copies of backscratcher named ssh and scp in a
+directory of their own run the same wrappers (for VS Code's remote.SSH.path). OpenSSH 8.5 or
+later is required; for earlier versions see BACKSCRATCHER_SSH_ASKPASS_LEGACY in the
+documentation.
 
 The password directory is BACKSCRATCHER_SSH_PASSWORD_DIR, or the default per-user directory.
 

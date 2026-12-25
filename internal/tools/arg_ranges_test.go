@@ -407,7 +407,8 @@ func TestOffsetsAreNotNegative(t *testing.T) {
 	}
 }
 
-// TestFsReadArgumentRanges: the cases of the report on fs_read.
+// TestFsReadArgumentRanges checks that fs_read refuses values above the limits and negative values,
+// and accepts a negative offset and values at the limits.
 func TestFsReadArgumentRanges(t *testing.T) {
 	d := readDeps()
 	path := writeBytes(t, "a.txt", []byte("a\nb\n"))

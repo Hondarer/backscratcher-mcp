@@ -43,7 +43,7 @@ type FsDiffInput struct {
 	ContextLines     *int   `json:"context_lines,omitempty" jsonschema:"context lines around each change (default 3, max 50; larger or negative values are an error)"`
 	IgnoreWhitespace bool   `json:"ignore_whitespace,omitempty" jsonschema:"ignore differences in spaces, tabs, line endings, and a missing final newline (leading, trailing and repeated whitespace)"`
 	Charset          string `json:"charset,omitempty" jsonschema:"encoding of both files: auto (default: BOM, then UTF-8 if valid, else host file code page), utf-8, system, or a charset name (shift_jis, euc-jp, utf-16le, ...)"`
-	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes of diff to return (default and max: the server output limit; larger values are an error); a longer diff is cut at a hunk boundary and truncated is set"`
+	MaxBytes         int    `json:"max_bytes,omitempty" jsonschema:"max bytes of diff to return (default and max: the server output limit; larger values are an error); a longer diff is cut at a hunk boundary (at a line boundary when the first hunk alone is longer) and truncated is set"`
 }
 
 // PathArgs passes both files to the policy check as read targets.

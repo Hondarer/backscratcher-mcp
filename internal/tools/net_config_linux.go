@@ -54,7 +54,7 @@ func routeFlags(flags uint64) string {
 }
 
 // parseProcRoute4 parses /proc/net/route:
-// "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT", with little-endian hex addresses.
+// "Iface Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT", with host-order hex addresses.
 func parseProcRoute4(r io.Reader) []Route {
 	var out []Route
 	sc := bufio.NewScanner(r)

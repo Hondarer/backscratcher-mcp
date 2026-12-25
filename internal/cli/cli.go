@@ -328,8 +328,8 @@ type usageError struct{ msg string }
 
 func (e *usageError) Error() string { return e.msg }
 
-// report prints err and returns its exit code: errors the session or the tool returned are
-// tool errors; anything else means the connection failed.
+// report prints err and returns its exit code: a usageError (an unknown tool) is wrong usage, and
+// errors the session or the tool returned are tool errors; anything else means the connection failed.
 func report(stderr io.Writer, err error) int {
 	fmt.Fprintf(stderr, "backscratcher: %v\n", err)
 	var ue *usageError

@@ -205,8 +205,8 @@ func TestStartupInitFailureAndRecovery(t *testing.T) {
 }
 
 // TestStartupInitFailureWithoutRecoveryTools checks a failed --init-command when env_init and
-// env_clear are not published (--read-only, or --tools that names neither). The connection stays open and
-// session_env.state stays failed. Calling the hidden tools does not recover. exec_run and job_start
+// env_clear are not published (read-only mode, the default, or --tools that leaves both out). The
+// connection stays open and session_env.state stays failed. Calling the hidden tools does not recover. exec_run and job_start
 // keep failing: when they are still published they report the startup failure and run no command;
 // in read-only mode they are not published, so a call is rejected as an unknown tool.
 func TestStartupInitFailureWithoutRecoveryTools(t *testing.T) {

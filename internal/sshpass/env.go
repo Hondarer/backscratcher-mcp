@@ -71,7 +71,8 @@ func Mode(ssh string) string {
 
 // Env returns environ with the settings that make ssh ask self (backscratcher) for passwords. An
 // SSH_ASKPASS set before is kept as the next helper for prompts that backscratcher does not answer.
-// With mode "" or when environ already points SSH_ASKPASS at backscratcher, environ is returned as is.
+// With mode "", or when environ has BACKSCRATCHER_SSH_ASKPASS (markerEnv) set and already points
+// SSH_ASKPASS at backscratcher, environ is returned as is.
 func Env(environ []string, self, mode string) []string {
 	if mode == "" {
 		return environ

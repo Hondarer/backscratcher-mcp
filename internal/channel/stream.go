@@ -127,7 +127,7 @@ type stream struct {
 	pendingWindow                int // credit to return to the peer; guarded by mux.ctlMu
 	receivedEOF                  bool
 	peerClosed                   bool
-	aborted                      bool          // the peer's close carried CodeAborted
+	aborted                      bool          // the peer's close carried an error (CodeAborted)
 	drained                      bool          // receive has delivered EOF to the application
 	peerGone                     chan struct{} // closed when the peer closes the stream
 	closeClaimed                 atomic.Bool   // one caller owns the close frame

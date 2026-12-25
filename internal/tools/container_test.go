@@ -317,10 +317,10 @@ func mustAuto(t *testing.T) textenc.Choice {
 	return ch
 }
 
-// A live check against the engine of the host. It skips when there is no reachable engine.
-// TestContainerLive reads a real engine when one is reachable. When the docker CLI is present (as on
-// the GitHub-hosted Linux runners), it first starts a short-lived container that writes a known
-// line, so that the list and the logs are checked against a running container.
+// TestContainerLive reads a real engine when one is reachable, and skips otherwise. When the docker
+// CLI is present on Linux (as on the GitHub-hosted Linux runners), it first starts a short-lived
+// container that writes a known line, so that the list and the logs are checked against a running
+// container.
 func TestContainerLive(t *testing.T) {
 	d := containerDeps()
 	ctx := context.Background()

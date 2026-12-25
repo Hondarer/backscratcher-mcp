@@ -38,7 +38,7 @@ func registerAdmin(r *Registry, d *Deps) {
 		Name:  "svc_list",
 		Title: "List services",
 		Description: "List services with state and start mode: systemd units on Linux (user for --user units), Windows services on Windows. " +
-			"Filter by name/description substring and state (running, stopped, failed).",
+			"Filter by name/description substring and state (running, stopped, failed, starting, stopping, paused).",
 		Annotations: readOnly(),
 	}, d.svcList)
 	add(r, groupAdmin, &mcp.Tool{
@@ -164,7 +164,7 @@ type SvcListInput struct {
 type Service struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
-	State       string `json:"state" jsonschema:"running, stopped, failed, starting, stopping or native state"`
+	State       string `json:"state" jsonschema:"running, stopped, failed, starting, stopping, paused (Windows) or native state"`
 	SubState    string `json:"sub_state,omitempty" jsonschema:"Linux: systemd sub-state (running, exited, dead, ...)"`
 	StartMode   string `json:"start_mode,omitempty" jsonschema:"Linux: enabled, disabled, static, masked, ...; Windows: auto, delayed-auto, manual, disabled"`
 	PID         int    `json:"pid,omitempty"`
@@ -294,7 +294,7 @@ type LogQueryInput struct {
 	Sudo          bool     `json:"sudo,omitempty" jsonschema:"Linux: run journalctl via sudo -n (to read system journal without journal group; if sudo needs a password, use exec_sudo)"`
 	Fields        []string `json:"fields,omitempty" jsonschema:"structured fields to return in each entry's fields (missing ones are left out); [\"*\"] returns all. Linux: journal field names (_COMM, _EXE, _BOOT_ID, _HOSTNAME, CONTAINER_NAME, _SYSTEMD_UNIT, ...; * leaves out __CURSOR, the timestamps and binary values). Windows: Computer, UserID, Task, Opcode, Keywords and the named EventData values (unnamed Data are Data1, Data2, ...)"`
 	CaseSensitive bool     `json:"case_sensitive,omitempty" jsonschema:"match grep case-sensitively (default false)"`
-	Cursor        string   `json:"cursor,omitempty" jsonschema:"next_cursor of the previous result: read the entries older than it. Pass the same unit, since, until, priority, log and grep again"`
+	Cursor        string   `json:"cursor,omitempty" jsonschema:"next_cursor of the previous result: read the entries older than it. Pass all arguments that select the log and its entries again unchanged (unit, log, event_id, grep, user and so on)"`
 }
 
 // LogEntry is one log entry.

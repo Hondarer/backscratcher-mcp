@@ -79,8 +79,11 @@ func procNetState(proto, st string) string {
 	return "UNKNOWN(" + st + ")"
 }
 
-// socketOwnersCtx is socketOwners that stops when ctx is cancelled. Unreadable /proc/<pid>/fd
-// directories (other users' processes) are skipped.
+// socketOwnersCtx maps every socket inode to one process that holds it, and stops when ctx is
+// cancelled. Unlike socketOwners it does not select inodes and keeps only the first process found.
+// The /proc entries are read in the order of their names (10 before 9), so the process of a shared
+// socket is not necessarily the one with the lowest pid. Unreadable /proc/<pid>/fd directories
+// (other users' processes) are skipped.
 func socketOwnersCtx(ctx context.Context) map[string]sockOwner {
 	out := map[string]sockOwner{}
 	pidDirs, _ := filepath.Glob("/proc/[0-9]*")

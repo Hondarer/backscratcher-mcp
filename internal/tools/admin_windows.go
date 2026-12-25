@@ -151,7 +151,9 @@ var serviceActions = []string{"start", "stop", "restart", "enable", "disable", "
 var errInProgress = errors.New("in progress")
 
 // controlService applies the action through the Service Control Manager and waits up to wait for
-// the service to reach the state it asks for; after that the result has in_progress.
+// the service to reach the state it asks for; after that the result has in_progress (for restart,
+// see restartWithin). The action "status" (svc_status) only reads the state, and enable and disable
+// only update the start type; they do not use wait.
 func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action string, wait time.Duration) (SvcControlOutput, error) {
 	var out SvcControlOutput
 	if in.User || in.Sudo {

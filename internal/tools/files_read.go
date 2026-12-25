@@ -165,6 +165,7 @@ func resolveReadOffset(f *os.File, size int64, in *FsReadInput) error {
 // wholeFileRead reports whether this call read the file from its first byte through eof
 // without stopping at the output limit. A line range counts only when it starts at line 1.
 // A negative offset has already been resolved, so it counts only when that position is 0.
+// It does not look at TailLines: readTail leaves out.sum empty, so tail_lines never reports sha256.
 func wholeFileRead(in FsReadInput, out FsReadOutput) bool {
 	if !out.EOF || out.Truncated {
 		return false
@@ -229,7 +230,7 @@ func (d *Deps) readLines(ctx context.Context, f *os.File, skip int64, ch textenc
 		}
 		b, lost, err := readLine(lines.Reader, keep)
 		if len(b) == 0 && !lost && errors.Is(err, io.EOF) {
-			out.EOF = true // Text after the last newline does not count as a line.
+			out.EOF = true // A trailing newline does not start another line.
 			break
 		}
 		if inRange {

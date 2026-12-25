@@ -135,8 +135,8 @@ func kBytes(s string, def uint64) uint64 {
 	return n << 10
 }
 
-// parseCgroup returns the cgroup v2 path ("0::/user.slice/...") of /proc/<pid>/cgroup, or the
-// "controllers:path" entries of a v1 hierarchy joined by "; ".
+// parseCgroup returns the cgroup v2 path ("/user.slice/...", from the "0::" line) of
+// /proc/<pid>/cgroup, or the "controllers:path" entries of a v1 hierarchy joined by "; ".
 func parseCgroup(text string) string {
 	var v1 []string
 	for _, line := range strings.Split(strings.TrimSpace(text), "\n") {

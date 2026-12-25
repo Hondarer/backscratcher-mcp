@@ -9,8 +9,8 @@
 // Negotiation runs before MCP initialization: the bridge sends the preamble and hello with the
 // features it requests, the target answers with the features it permits, the bridge may then set
 // up persistent remote forwards with listen/listen_result, and both sides exchange ready.
-// A requested feature the target does not permit, or an HTTP proxy enabled on one side only,
-// fails both peers at startup.
+// A requested feature the target does not permit, or an HTTP proxy or remote DNS enabled on one
+// side only, fails both peers at startup.
 //
 // Either side may open streams. The bridge numbers its streams with odd IDs and the target
 // with even IDs, so concurrent opens never collide. The target can only ask the bridge to dial
@@ -99,7 +99,7 @@ type Conn struct {
 	sent    [2]int64
 	writing atomic.Int64
 
-	// In-flight accounting (see flight.go). Writer side: the sizes of the messages written and not
+	// In-flight accounting (see flight.go). Writer side: the sizes of the frames written and not
 	// yet acked, guarded by flightMu; gateSince is when the writer began to wait for acks (UnixNano,
 	// 0 while it does not) and ackAt when an ack last arrived, both for the stall watch.
 	flightMu    sync.Mutex
@@ -110,7 +110,7 @@ type Conn struct {
 	gateSince   atomic.Int64
 	ackAt       atomic.Int64
 	ackWake     chan struct{}
-	// Reader side: messages read, bytes since the last ack, the count to report (ackOut), and the
+	// Reader side: frames read, bytes since the last ack, the count to report (ackOut), and the
 	// count last reported (ackSent, writer only). partial holds a message being reassembled.
 	recvMsgs  int64
 	recvSince int

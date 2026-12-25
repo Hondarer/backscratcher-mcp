@@ -1,7 +1,8 @@
 // Package policy enforces startup restrictions on tool exposure, paths, commands, network
 // destinations, environment variables, and output redaction.
 //
-// By default, nothing is restricted. Path and network checks apply to tool arguments only;
+// The zero Options (see Unrestricted) restrict nothing. The target is stricter by default: it sets
+// ReadOnly unless --allow-write is given. Path and network checks apply to tool arguments only;
 // child processes started via exec tools can access the host directly, so strict sandboxing
 // requires disabling the exec group with --tools.
 package policy
@@ -30,7 +31,8 @@ import (
 type Options struct {
 	// Tools selects exposed tools (e.g., "all,-admin,-exec_sudo"; empty means "all").
 	Tools string
-	// ReadOnly hides tools that modify the host. The target sets it unless --allow-write is given.
+	// ReadOnly hides tools that modify the host, limits net_request_http and net_exchange to
+	// read-only use, and refuses write transfers. The target sets it unless --allow-write is given.
 	ReadOnly bool
 	// Confirm selects tools requiring user confirmation (MCP elicitation) per call.
 	Confirm string
@@ -61,7 +63,8 @@ type Options struct {
 	RedactPatterns []string
 }
 
-// Policy holds compiled restrictions; the zero value imposes none.
+// Policy holds compiled restrictions. Create it with New, or with Unrestricted for no restriction:
+// the zero value selects no tools, so Enabled reports false for every tool.
 type Policy struct {
 	ReadOnly bool
 
@@ -390,9 +393,9 @@ const maxLinkDepth = 40
 // resolveExisting resolves symlinks (and, on Windows, directory junctions) in the deepest existing prefix of abs and appends the remaining suffix,
 // so not-yet-created paths are checked against their resolved parent directory.
 //
-// A symbolic link whose target does not exist cannot be resolved by EvalSymlinks, yet opening it with
-// O_CREATE creates the target. Such a link is therefore followed by hand, so that the path is judged
-// by where a write would land, not by the link's own name.
+// A link (a symbolic link or, on Windows, a directory junction) whose target does not exist cannot be
+// resolved by evalExisting, yet a write through it can create the target. Such a link is therefore
+// followed by hand, so that the path is judged by where a write would land, not by the link's own name.
 func resolveExisting(abs string) string {
 	rest := ""
 	cur := filepath.Clean(abs)
@@ -619,8 +622,9 @@ func (p *Policy) ResolveDenyWith(res *Resolution) (hasRanges, unresolvable bool)
 // CheckHost verifies that connecting to host:port is permitted. --deny-private is applied
 // first and wins over an allow rule: a name is refused when any address it resolves to is
 // inside a private range. An allow list, when set, is then applied as usual (see HostRules.Match).
-// A connection that only a CIDR rule permits must be made with DialContext (or a Dialer whose Control
-// is Control), which checks the address actually connected to.
+// A connection that only a CIDR rule permits, and every connection when --deny-private is set, must be
+// made with DialContext (or a Dialer whose Control is Control), which checks the address actually
+// connected to.
 func (p *Policy) CheckHost(host string, port int) error {
 	return p.CheckHostWith(NewResolution(host), port)
 }

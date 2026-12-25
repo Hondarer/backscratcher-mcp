@@ -5,7 +5,8 @@
 //
 // The socket lives in a directory that only the current user can use. The first line a client
 // sends selects the protocol: a control request ({"backscratcher_session":"status"} or "stop")
-// gets one JSON line back; anything else is the start of an MCP session.
+// gets one JSON line back; the control request "approve" keeps the connection open for questions and
+// answers (see approve.go for the format); anything else is the start of an MCP session.
 package session
 
 import (

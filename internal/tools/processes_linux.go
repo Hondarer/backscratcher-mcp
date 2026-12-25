@@ -13,7 +13,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/procfs"
 )
 
-// clockTicks is the kernel USER_HZ value used for start times in /proc/<pid>/stat (100 on all Go-supported Linux architectures).
+// clockTicks is the kernel USER_HZ value used for the CPU times and the start time in /proc/<pid>/stat (100 on all Go-supported Linux architectures).
 const clockTicks = 100
 
 // listProcesses reads all processes from /proc.

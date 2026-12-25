@@ -82,7 +82,7 @@ func TestRemoteResetDuringClose(t *testing.T) {
 
 // An established forwarded connection is listed in connections with the bytes relayed each way
 // while it is open, and gets a closed event with the reason of its end, after which it is no longer
-// listed and the active connections go back.
+// listed and the active connection count returns to zero.
 func TestConnectionsAndClosedEvents(t *testing.T) {
 	port := echoServer(t, "tcp4", "127.0.0.1:0")
 	s := start(t, sessionOptions{allowLocal: []string{"127.0.0.1:*"}, allowRemote: []string{"127.0.0.1:" + strconv.Itoa(port)}, local: true, remote: true})

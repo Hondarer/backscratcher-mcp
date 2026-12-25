@@ -5,9 +5,10 @@
 // Two checks apply to files, for different purposes:
 //   - OpenTrusted applies the check OpenSSH makes of the user's ~/.ssh/config: the owner is the user
 //     or a system account and nobody else can write to the file. Others may read it. It is for a
-//     file the user prepared and names (connect --password-file).
-//   - OpenPrivate requires that only the user can use the file, as Verify does for a directory. It is
-//     for a file backscratcher writes for the user alone (the ssh-pass password files).
+//     file without secrets that the user prepared (the connection profiles).
+//   - OpenPrivate requires that only the user can use the file, as Verify does for a directory. On
+//     Windows, Administrators (also as the owner), SYSTEM and the creator owner are accepted too. It
+//     is for a file that holds a secret (the ssh-pass password files, connect --password-file).
 package ownerdir
 
 import (

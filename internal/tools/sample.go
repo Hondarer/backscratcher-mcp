@@ -7,7 +7,7 @@ import (
 )
 
 // Bounds of the sample_ms argument of the tools that measure a rate (sys_get_info, proc_list,
-// proc_inspect and disk_list).
+// proc_inspect, disk_list and net_list_interfaces).
 const (
 	minSampleMS = 100
 	maxSampleMS = 5000

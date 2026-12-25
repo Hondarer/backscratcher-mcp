@@ -27,8 +27,8 @@ func defaultDir() (string, error) {
 	return dir, ownerdir.Ensure(dir)
 }
 
-// fallbackDir reports that there is none: the Windows limit on socket paths is not the one of
-// the other systems, so no long-path fallback applies.
+// fallbackDir reports that there is none on Windows: paths reports a socket path that is too long as
+// an error that asks for a shorter directory in BACKSCRATCHER_SESSION_DIR.
 func fallbackDir() (string, bool) { return "", false }
 
 // startDetached starts the command from newCmd without a window, in a process group of its own,

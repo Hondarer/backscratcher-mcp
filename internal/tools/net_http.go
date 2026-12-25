@@ -674,7 +674,7 @@ func (d *Deps) saveBody(ctx context.Context, resp *http.Response, path string, p
 	}
 	// The save replaces the directory entry. Identify it without following a final
 	// symlink, then rename. The descriptor is closed before the rename; the gap after
-	// that close is the one bindTargets documents (openat would be required to close it).
+	// that close is the one described at the top of target.go (openat would be required to close it).
 	if err := guardOpen(ctx, path); err != nil {
 		return err
 	}
