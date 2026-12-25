@@ -474,7 +474,7 @@ The `ssh-windows` job uses the OpenSSH server of the `windows-latest` runner its
 1. Enables and starts the OpenSSH server and prints its version. It installs the server with `Add-WindowsCapability` when missing.
 2. Registers the test key. For an administrator user, it uses `administrators_authorized_keys` and sets its ACL.
 3. Checks deployment and a session over SSH from Git for Windows bash to `127.0.0.1` for each default shell of sshd (unset (cmd), Windows PowerShell 5.1, PowerShell 7, Git for Windows bash). It also checks `probe.sh` over a nested route through the same sshd twice with that shell as the jump host (`ssh-windows.test.sh`).
-4. Creates a local user whose name contains a space and checks deployment over SSH as that user (`ssh-windows-space.test.sh`). It skips with a warning when the user or a short name cannot be prepared.
+4. Creates a local user whose name contains a space and checks deployment over SSH as that user (`ssh-windows-space.test.sh`). It skips with a warning when the user or a short name cannot be prepared. It also checks that `net_list_listeners` and `net_list_connections` return process names over the connection of this user, who is not an administrator.
 
 ### Link check of the documents
 

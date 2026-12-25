@@ -474,7 +474,7 @@ Table: skills ジョブの検査
 1. OpenSSH のサーバーを有効にして起動し、版をログに出します。入っていない場合は `Add-WindowsCapability` で入れます。
 2. テスト用の鍵を登録します。管理者のユーザーの場合は、`administrators_authorized_keys` に登録し、その ACL を設定します。
 3. Git for Windows の bash から `127.0.0.1` への SSH 経由の配置とセッションを、sshd の既定のシェル (未設定 (cmd)、Windows PowerShell 5.1、PowerShell 7、Git for Windows の bash) ごとに確かめます。同じ sshd を 2 回通る入れ子の経路で、そのシェルが中継の場合の `probe.sh` も確かめます (`ssh-windows.test.sh`)。
-4. 空白を含む名前の Windows のローカル ユーザーを作り、そのユーザーへの SSH 接続で配置を確かめます (`ssh-windows-space.test.sh`)。ユーザーや短い名前を用意できない場合は、警告を出して飛ばします。
+4. 空白を含む名前の Windows のローカル ユーザーを作り、そのユーザーへの SSH 接続で配置を確かめます (`ssh-windows-space.test.sh`)。ユーザーや短い名前を用意できない場合は、警告を出して飛ばします。管理者でないこのユーザーの接続で、`net_list_listeners` と `net_list_connections` がプロセス名を返すことも確かめます。
 
 ### 文書のリンクの検査
 
