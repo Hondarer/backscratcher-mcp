@@ -25,7 +25,7 @@ jobs:
         with:
           go-version-file: go.mod
       # The checks shared with make check are defined in the Makefile. go vet for the runner's own OS and
-      # go test run directly here. make check does not include the shell completion and coverage steps.
+      # go test run directly here. make check does not include the coverage step.
       - name: Check skill script modes
         if: matrix.os == 'ubuntu-latest'
         run: make check-modes
@@ -59,9 +59,7 @@ jobs:
         shell: bash
         env:
           BACKSCRATCHER_COMPLETION_REQUIRE: ${{ runner.os == 'Linux' && 'bash,zsh,fish' || 'bash,zsh' }}
-        run: |
-          go build -o "$RUNNER_TEMP/backscratcher" ./cmd/backscratcher
-          scripts/check-completion.sh "$RUNNER_TEMP/backscratcher"
+        run: make check-completion
       - name: Shell completion (Git Bash)
         if: runner.os == 'Windows'
         shell: bash
@@ -271,7 +269,7 @@ jobs:
       # The same table (engine-range-cases.json) is checked for download.ps1 in the skills-windows job.
       - name: Engine range test (resolve_extensions.py)
         if: matrix.os == 'ubuntu-latest'
-        run: python3 .agents/skills/backscratcher-code-server/tests/engine-range.test.py
+        run: make check-engine-range
       # cleanup.sh stops processes, so the tests run in disposable containers (see docs/en/development.md).
       - name: VS Code Remote - SSH skill tests
         run: |

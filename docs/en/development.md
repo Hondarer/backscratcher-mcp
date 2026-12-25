@@ -13,7 +13,7 @@ Table: Development environment
 |---|---|
 | Go | 1.26 or later (`go` directive in `go.mod`). The version used to build is the `toolchain` line ([Dependencies](#dependencies)) |
 | make | GNU make. On Windows, `sh` (Git for Windows or MSYS2) must be on PATH (the `Makefile` recipes assume a POSIX shell; without `sh`, GNU make falls back to cmd.exe and `make build` and others fail) |
-| Optional | node (skill Node.js tests), shellcheck (static check of skill shell scripts), and python3 and ruff (checks of the Python scripts). `make check` skips a check when its tool is missing. govulncheck needs no separate install, as it runs with `go tool govulncheck` from the `tool` directive in `go.mod` |
+| Optional | bash (the shell completion check), node (skill Node.js tests), shellcheck (static check of skill shell scripts), and python3 and ruff (checks of the Python scripts and the version range table test). `make check` skips a check when its tool is missing. govulncheck needs no separate install, as it runs with `go tool govulncheck` from the `tool` directive in `go.mod` |
 | OS | Linux, macOS, or Windows (cross-compilation builds all targets on a single machine) |
 
 Builds have no external C library dependencies and are always statically linked with `CGO_ENABLED=0`.
@@ -57,9 +57,11 @@ Table: Checks run by make check
 | `check-node` | Skill Node.js tests |
 | `check-shellcheck` | `shellcheck` |
 | `check-python` | The Python script checks (`python3 -m py_compile` and `ruff check`) |
+| `check-engine-range` | The version range table test (`engine-range.test.py`) |
+| `check-completion` | The shell completion check (`scripts/check-completion.sh`; zsh and fish only when they are installed) |
 | `check-vulncheck` | `govulncheck` (`go tool govulncheck ./...`) |
 
-When node, shellcheck, python3, or ruff is missing, it prints that the check was skipped and continues (all of them are required in CI). Of the checks that the Linux jobs of CI run, it does not include the coverage measurement (`make cover`), the shell completion check, the version range table test (`engine-range.test.py`), the container-based skill tests, and the `sudo` tests.
+When bash, node, shellcheck, python3, or ruff is missing, it prints that the check was skipped and continues (all of them are required in CI). Of the checks that the Linux jobs of CI run, it does not include the coverage measurement (`make cover`), the container-based skill tests, and the `sudo` tests.
 
 ### Binary size
 

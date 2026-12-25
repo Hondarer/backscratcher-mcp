@@ -13,7 +13,7 @@ Table: 開発環境
 |---|---|
 | Go | 1.26 以降 (`go.mod` の `go` ディレクティブ)。ビルドに使う版は `toolchain` の行 ([依存](#依存)) |
 | make | GNU make。Windows では、`sh` (Git for Windows または MSYS2) が PATH に必要。`Makefile` のレシピは POSIX のシェルを前提とするため、`sh` がないと GNU make は cmd.exe で実行し、`make build` などが失敗する |
-| 任意 | node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)、python3 と ruff (Python のスクリプトの検査)。`make check` は、ない場合にその検査を省く。govulncheck は `go.mod` の `tool` の指定から `go tool govulncheck` で動くため、別に入れる必要はない |
+| 任意 | bash (シェルの補完の確認)、node (スキルの Node.js のテスト)、shellcheck (スキルのシェルの静的検査)、python3 と ruff (Python のスクリプトの検査と、版の範囲の表のテスト)。`make check` は、ない場合にその検査を省く。govulncheck は `go.mod` の `tool` の指定から `go tool govulncheck` で動くため、別に入れる必要はない |
 | OS | Linux、macOS、Windows のいずれか (クロス ビルドにより 1 台で全ターゲットを生成可能) |
 
 外部の C ライブラリには依存せず、常に `CGO_ENABLED=0` で静的ビルドします。
@@ -57,9 +57,11 @@ Table: make check の検査
 | `check-node` | スキルの Node.js のテスト |
 | `check-shellcheck` | `shellcheck` |
 | `check-python` | Python のスクリプトの検査 (`python3 -m py_compile` と `ruff check`) |
+| `check-engine-range` | 版の範囲の表のテスト (`engine-range.test.py`) |
+| `check-completion` | シェルの補完の確認 (`scripts/check-completion.sh`。zsh と fish は、ある場合だけ) |
 | `check-vulncheck` | `govulncheck` (`go tool govulncheck ./...`) |
 
-node、shellcheck、python3、ruff がない環境では、その検査を省いた旨を出力して続けます (CI では必須)。CI の Linux のジョブが実行する検査のうち、カバレッジの計測 (`make cover`)、シェルの補完の確認、版の範囲の表のテスト (`engine-range.test.py`)、コンテナーを使うスキルのテスト、`sudo` のテストは含みません。
+bash、node、shellcheck、python3、ruff がない環境では、その検査を省いた旨を出力して続けます (CI では必須)。CI の Linux のジョブが実行する検査のうち、カバレッジの計測 (`make cover`)、コンテナーを使うスキルのテスト、`sudo` のテストは含みません。
 
 ### バイナリの大きさ
 
