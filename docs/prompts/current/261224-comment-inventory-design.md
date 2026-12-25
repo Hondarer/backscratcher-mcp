@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-25 14:04:22 JST
+最終更新日時: 2026-12-25 15:21:19 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261224-comment-inventory-overview.md`、`261224-comment-inventory-discussion.md`、`261224-comment-inventory-lightadr.md` (削除あり)
@@ -127,6 +127,48 @@ Table: 指摘があるファイル
 - `backscratcher-code-server` の `SKILL.md` の、既定の設定と拡張機能を入れる時期の説明
 - `docs/ja/development.md` (英語版も同じ) と `.github/workflows/ci.yml` の、`make check` の範囲の説明
 
+## 残課題の対策
+
+[残課題一覧](261224-comment-inventory-backlog.md) の 6 件のうち、この環境で進められるものを対策します ([LADR-018](261224-comment-inventory-lightadr.md#ladr-018-残課題の対策))。文書は、日本語版と英語版の両方を直します。
+
+### BL-001 Windows の log_query の検査
+
+Windows の `log_query` が起動する `wevtutil` を、`--allow-command` と `--deny-command` の検査の対象にします。Linux の `log_query` (`journalctl`) と同じ扱いです。`docs/ja/reference.md` の「検査の対象外です」という説明を改めます。
+
+> [!IMPORTANT]
+> Windows の接続先で `--allow-command` を使っている場合、更新後は `wevtutil` を許可しないと `log_query` がエラーになります。
+
+### BL-002 bash 以外のターミナルのシェル
+
+`backscratcher-vscode-remote-ssh` の `cleanup.sh`、`start.sh`、`status.sh` は、スキルの VS Code Server が開いたターミナルのシェルを、シェルの種類によらず検出します。次のすべてに当てはまるプロセスを、ターミナルのシェルとみなします。
+
+- スキルの印 `BACKSCRATCHER_VSCODE_SKILL=1` と、VS Code がターミナルに設定する `TERM_PROGRAM=vscode` が環境変数にある
+- 制御端末を持つセッションの先頭のプロセスである
+- `tmux` と `screen` の中のシェルではない (`TMUX` と `STY` が環境変数にない)
+
+スキルの sshd にログインしただけのシェル、`tmux` と `screen` の中のシェル、普段の接続のターミナルは止めません。`docs/ja/vscode-remote-ssh.md`、`docs/ja/development.md`、`common.sh` のコメントの説明を合わせます。
+
+### BL-003 make check の検査の追加
+
+`Makefile` に、`check-engine-range` (`engine-range.test.py`) と `check-completion` (`scripts/check-completion.sh`) を加え、`make check` に含めます。python3 または bash がない環境では、ほかの検査と同じく、省いた旨を出力して続けます (CI では失敗)。zsh と fish は、入っている場合だけ確かめます。CI の Linux と macOS のジョブは、このターゲットを呼び出します。`docs/ja/development.md` の説明を合わせます。
+
+### BL-004 転送の割合の計測
+
+`scripts/measure-forward-share.sh` は、転送が終わった直後にカウンターを読み、転送の後の 1 秒を数えません。カウンターの更新は、0.5 秒と 0.2 秒ごとから、どちらも 0.05 秒ごとに変えます。
+
+計測の方法が変わるため、`docs/ja/client.md` の「計測の結果」と `docs/ja/port-forward.md` の「検証済みの範囲」の値を、新しい方法で測った値に直します。
+
+### BL-005 実機での確認
+
+- **64 MiB を超える実際のコンテナーのログ**: WSL の Podman で確かめた結果を、`docs/ja/tools.md` に `検証済` と書きます。
+- **`tasklist` が拒否される接続でのプロセス名**: CI の `ssh-windows-space.test.sh` に、管理者でないユーザーの SSH 接続で `net_list_listeners` がプロセス名を返すことの確認を加えます。CI の環境で `tasklist` が拒否されたときだけ `検証済` とし、そうでなければ `未検証` のまま残課題に残します。
+- **停止に時間のかかる既存の Windows のサービスの再起動**: 対象にできるサービスがないため確かめず、残課題に残します。
+
+### BL-006 環境に左右されるテスト
+
+- **プロファイルのテスト** (`cmd/backscratcher`、`internal/profile`): 本人だけが使えるディレクトリを `ownerdir.Ensure` で作って使います。
+- **`TestNetAndJobListsFitOutputLimit`**: 同時に実行できるジョブの数を、テストの中では無制限にします。確かめるのは出力の上限で、ジョブの数の上限ではないためです。
+
 ## 知見の反映先
 
 残す知見は、すべて正本の文書とコードのコメントに書きます。動作の変更は `docs/ja/tools.md`、`docs/ja/reference.md`、`docs/ja/remote-dns.md`、`docs/ja/cli-without-mcp.md` のうち該当する箇所と英語版に、内部の設計は `docs/ja/development.md` と該当するコードのコメントに反映します。「検証済みの範囲」は、実際に確かめた結果に合わせて更新します。
@@ -137,7 +179,8 @@ Table: 指摘があるファイル
 2. 文章だけの修正は、同じファイルを同時に触らないようにファイルの組に分け、effort を low にした Claude Opus 5.6 のエージェントが直します。claude code が差分をすべて確かめます。
 3. 作業ブランチ `docs/comment-inventory` に、内容ごとに分けてコミットします。
 4. ブランチを GitHub に push し、`main` への PR を作って CI を実行します。
-5. 成果物の承認を求めます。`main` へのマージは、承認の後に行います。
+5. 残課題の対策を、同じブランチに残課題ごとのコミットとして加え、push して CI をもう一度実行します。
+6. 成果物の承認を求めます。`main` へのマージは、承認の後に行います。
 
 ## 受入条件
 
@@ -147,17 +190,12 @@ Table: 指摘があるファイル
 - 日本語の Windows 11 の実機で、`net_get_config` が DNS サーバーを返し、`net_list_listeners` がプロセス名を返す。
 - 変更した日本語文書を `text_style_jp.py --dry-run` で検査し、指摘を確認している。
 - 日英の文書の内容が一致している。
-- PR の CI がすべて成功する。
+- 「残課題の対策」のとおりに動く。BL-001 と BL-002 に加えたテストは、変更前のコードで失敗する。BL-006 のプロファイルのテストは、ほかの SID の書き込み権限がある一時ディレクトリでも成功する。
+- PR の CI が、残課題の対策を加えた後もすべて成功する。
 
-次の項目は、この案件では実機で確かめません。該当する文書では `未検証` とします。
-
-- 停止に時間のかかる Windows のサービスの再起動
-- `tasklist` が拒否される接続でのプロセス名の取得
-- 64 MiB を超えるコンテナーのログ (テスト用の偽のエンジンで確かめます)
+停止に時間のかかる既存の Windows のサービスの再起動は、この案件では実機で確かめません。該当する文書では `未検証` とします。
 
 ## 範囲外
 
 - `docs/prompts/past/` の記録
-- `cleanup.sh` が検出するシェルの種類を増やすこと
-- `make check` に検査を追加すること
-- `scripts/measure-forward-share.sh` の計測の方法を変えること
+- `make check` に、カバレッジの計測と、コンテナーや `sudo` を使うテストを加えること

@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-25 14:01:43 JST
+最終更新日時: 2026-12-25 15:21:19 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261224-comment-inventory-overview.md`、`261224-comment-inventory-discussion.md` (削除あり)
@@ -35,6 +35,7 @@ Table: 決定事項一覧
 | [LADR-015](#ladr-015-container_logs-のログが-64-mib-を超えたとき) | container_logs のログが 64 MiB を超えたとき | 2026-12-25 | [Q-013](261224-comment-inventory-discussion.md#q-013-container_logs-のログが-64-mib-を超えたとき) |
 | [LADR-016](#ladr-016-svc_list-の-state-に渡せる値) | svc_list の state に渡せる値 | 2026-12-25 | [Q-014](261224-comment-inventory-discussion.md#q-014-svc_list-の-state-に渡せる値) |
 | [LADR-017](#ladr-017-日本語の-windows-での-dns-の設定の取得) | 日本語の Windows での DNS の設定の取得 | 2026-12-25 | [Q-015](261224-comment-inventory-discussion.md#q-015-日本語の-windows-での-dns-の設定の取得) |
+| [LADR-018](#ladr-018-残課題の対策) | 残課題の対策 | 2026-12-25 | 対話での指示 |
 
 ## LADR-001 案件の対象と進め方
 
@@ -478,3 +479,32 @@ Table: LADR-017 の経緯
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-25 14:01 | [Q-015](261224-comment-inventory-discussion.md#q-015-日本語の-windows-での-dns-の設定の取得) | A: Windows の API から取得する | なし | 新規に決定 |
+
+## LADR-018 残課題の対策
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-25
+
+### 背景と課題
+
+309 件の反映を終えた時点で、残課題が 6 件ありました ([残課題一覧](261224-comment-inventory-backlog.md))。このうち 3 件は、承認済みの最終仕様で範囲外としていました。
+
+### 得られた事実
+
+- BL-001〜BL-004 と BL-006 は、この PC と WSL で実装と検査ができます。一時ディレクトリの複製で確かめました。
+- BL-005 の 3 項目のうち、64 MiB を超える実際のコンテナーのログは、WSL の Podman 4.9.4 で確かめました (79,058,890 バイトのログでエラーになり、`tail_lines` を減らすと読める)。
+- BL-005 のプロセス名は、CI の `ssh-windows-space.test.sh` で確かめました。管理者でないユーザーの SSH 接続で `tasklist` が `Access denied` になり、`net_list_listeners` と `net_list_connections` はプロセス名を返しました。
+- 停止に時間のかかる既存の Windows のサービスは、確かめる対象がありません。
+
+### 決定
+
+この環境で進められる残課題を、この案件の中でまとめて対策します。直し方は [最終仕様の「残課題の対策」](261224-comment-inventory-design.md#残課題の対策) に定め、改版した最終仕様の承認を受けてから反映します。
+
+### 経緯
+
+Table: LADR-018 の経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-25 15:08 | 対話での指示 | - | 「この場で推進可能な残課題はまとめてやっつけてほしい」 | 新規に決定 |
+| 2026-12-25 15:54 | 改版した最終仕様の承認 | 承認 | 「承認します」 | 最終仕様のとおりに反映 |
