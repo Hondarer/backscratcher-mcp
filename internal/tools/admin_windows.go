@@ -324,6 +324,20 @@ type event struct {
 	} `xml:"RenderingInfo"`
 }
 
+// CommandArgs passes the wevtutil that log_query starts to the command policy.
+func (in LogQueryInput) CommandArgs(string) ([]string, string) {
+	argv := []string{"wevtutil"} // An invalid argument fails the call on its own; only the program matters here.
+	if query, err := eventQuery(in, in.Cursor); err == nil {
+		argv = eventArgs(in, query, cmp.Or(in.MaxEntries, 100))
+	}
+	return argv[:1], strings.Join(argv, " ")
+}
+
+// eventArgs builds the wevtutil command line that reads the newest n events matching query.
+func eventArgs(in LogQueryInput, query string, n int) []string {
+	return []string{"wevtutil", "qe", cmp.Or(in.Log, "System"), "/q:" + query, "/c:" + strconv.Itoa(n), "/rd:true", "/f:RenderedXml", "/e:Events"}
+}
+
 // logPager reads the event log newest first (wevtutil /rd:true), continuing below the oldest event
 // read so far by its EventRecordID.
 func logPager(d *Deps, in LogQueryInput) (logPage, error) {
@@ -345,9 +359,8 @@ func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 	}
 	return func(ctx context.Context, n int, cursor string) ([]LogEntry, string, error) {
 		query, _ := eventQuery(in, cursor)
-		argv := []string{"wevtutil", "qe", cmp.Or(in.Log, "System"), "/q:" + query, "/c:" + strconv.Itoa(n), "/rd:true", "/f:RenderedXml", "/e:Events"}
 		// wevtutil output encoding varies (UTF-16, UTF-8, or console code page), so capture raw bytes and auto-detect.
-		res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: argv}), proc.Options{
+		res, err := proc.Run(ctx, d.procSpec(CommandSpec{Argv: eventArgs(in, query, n)}), proc.Options{
 			Groups:    d.groups(),
 			Timeout:   d.logTimeout(ctx),
 			MaxOutput: 64 << 20,

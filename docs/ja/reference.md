@@ -269,7 +269,7 @@ Table: 場所の検査の対象
 - `command` (シェル コマンド ライン) を使用する場合は、シェル自体 (`sh`、`bash`、`cmd`、`powershell`、`pwsh`) が許可されている必要があります。シェルを許可するとシェル経由で任意のプログラムを起動できるため、実行プログラムを絞る場合はシェルを許可せず、`argv` を使用させてください。
 - `exec_sudo` には `sudo` と `sh` の両方の許可が必要です。
 - Linux では、管理ツールにも適用します。`svc_list`、`svc_status`、`svc_control` は `systemctl`、`log_query` は `journalctl`、`source` が省略、`all`、`systemd` のいずれかの `sched_list` は `systemctl`、`sudo` を指定した `proc_kill` は `kill` を起動するため、これらのプログラムの許可が必要です。`sudo` を指定した呼び出しでは、`sudo` の許可も必要です (root で実行している場合は `sudo` を起動しないため不要です)。ユニット名は `--` の後に渡します。
-- Windows の管理ツールで対象になるのは `sched_list` だけです。`source` が省略、`all`、`windows` のいずれかのときに `schtasks` を起動するため、`schtasks` の許可が必要です。`log_query` は `wevtutil` を起動しますが、検査の対象外です。
+- Windows の管理ツールで対象になるのは `log_query` と `sched_list` です。`log_query` は `wevtutil`、`source` が省略、`all`、`windows` のいずれかの `sched_list` は `schtasks` を起動するため、これらのプログラムの許可が必要です。
 - `--deny-command` はコマンド ライン (`argv` の場合は空白連結文字列) が正規表現に一致する呼び出しを拒否します (表記変更で回避可能なため、誤操作防止用です)。検査するのは起動するコマンドだけで、シェルへの標準入力 (`stdin`) や実行中のジョブへの入力 (`job_write` の `input`) は検査しません。
 
 ### ネットワークの宛先 (--allow-host)
