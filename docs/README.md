@@ -14,7 +14,7 @@ Table: Documents
 | Operations Guide | [en/operations.md](en/operations.md) | [ja/operations.md](ja/operations.md) | Security model, restriction options, dedicated user and key, pinning the startup command, sudo configuration, audit log management |
 | Reference | [en/reference.md](en/reference.md) | [ja/reference.md](ja/reference.md) | Startup options, policy restrictions, MCP specification, audit log format, limitations |
 | Tools Reference | [en/tools.md](en/tools.md) | [ja/tools.md](ja/tools.md) | Common specification of all tools, encodings and line endings, tool list, tool inputs and outputs |
-| Client Subcommands Reference | [en/client.md](en/client.md) | [ja/client.md](ja/client.md) | Client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`) |
+| Client Subcommands Reference | [en/client.md](en/client.md) | [ja/client.md](ja/client.md) | Client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`, `profile`, `register`) |
 | Session environment | [en/session-env.md](en/session-env.md) | [ja/session-env.md](ja/session-env.md) | Importing setup-script environment variables into later commands, startup initialization, policy interactions |
 | Development Guide | [en/development.md](en/development.md) | [ja/development.md](ja/development.md) | Building, source layout, design rules, adding tools, process management, testing, releases |
 | Using backscratcher from agents without MCP | [en/cli-without-mcp.md](en/cli-without-mcp.md) | [ja/cli-without-mcp.md](ja/cli-without-mcp.md) | Using the tools through shell commands when the agent cannot register MCP servers (`backscratcher session`, `backscratcher call`, `backscratcher tools`) |
@@ -42,7 +42,7 @@ Table: 文書
 | 運用ガイド | [ja/operations.md](ja/operations.md) | [en/operations.md](en/operations.md) | セキュリティ設計、制限オプション、専用ユーザーと鍵、起動コマンドの固定、sudo 設定、操作ログ管理 |
 | リファレンス | [ja/reference.md](ja/reference.md) | [en/reference.md](en/reference.md) | 起動オプション、ポリシーによる制限、MCP 仕様、操作ログ形式、制限事項 |
 | ツール リファレンス | [ja/tools.md](ja/tools.md) | [en/tools.md](en/tools.md) | 全ツール共通の仕様、文字コードと改行、ツール一覧、各ツールの入出力 |
-| クライアント サブコマンド リファレンス | [ja/client.md](ja/client.md) | [en/client.md](en/client.md) | 接続元で使うサブコマンド (`bridge`、`connect`、`session`、`call`、`tools`) |
+| クライアント サブコマンド リファレンス | [ja/client.md](ja/client.md) | [en/client.md](en/client.md) | 接続元で使うサブコマンド (`bridge`、`connect`、`session`、`call`、`tools`、`profile`、`register`) |
 | セッション環境 | [ja/session-env.md](ja/session-env.md) | [en/session-env.md](en/session-env.md) | セットアップ スクリプトの環境変数の取り込み、起動時の初期化、制限オプションとの関係 |
 | 開発ガイド | [ja/development.md](ja/development.md) | [en/development.md](en/development.md) | ビルド、ソース構成、設計規約、ツールの追加手順、プロセス管理、テスト、リリース |
 | MCP を登録できないエージェントからの CLI での利用 | [ja/cli-without-mcp.md](ja/cli-without-mcp.md) | [en/cli-without-mcp.md](en/cli-without-mcp.md) | MCP サーバーを登録できないエージェントからのシェルのコマンドでの利用 (`backscratcher session`、`backscratcher call`、`backscratcher tools`) |

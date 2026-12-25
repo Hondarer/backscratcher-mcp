@@ -49,7 +49,7 @@ backscratcher --version
 
 - **`bridge`**: 接続元で、接続先の `backscratcher` を中継するサブコマンドです ([接続元との転送 (bridge)](client.md#接続元との転送-bridge))。`bridge` と `session start` は、接続元で処理する操作を [接続元の監査ログ](client.md#接続元の監査ログ) (`--log-file`、`--log-max-bytes`、`--no-log`) に記録し、`--reconnect` と `--reconnect-timeout` で切断後に接続を戻せます ([再接続](client.md#再接続---reconnect))。
 - **`connect`**: SSH 接続を SSH 経路プロキシ (HTTP の `CONNECT`) 経由で中継する、`ssh` の `ProxyCommand` 用サブコマンドです ([SSH 経路プロキシ (connect)](client.md#ssh-経路プロキシ-connect))。
-- **`ssh-pass`、`ssh`、`scp`**: `ssh-pass` はパスワード認証の SSH サーバー向けにパスワードを保存します。`bridge` と `backscratcher ssh` は、起動する `ssh` へ、保存したパスワードを `SSH_ASKPASS` で渡します。`backscratcher ssh`・`backscratcher scp` は `ssh`・`scp` のラッパーで、実行ファイルを `ssh`・`scp` の名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。
+- **`ssh-pass`、`ssh`、`scp`**: `ssh-pass` はパスワード認証の SSH サーバー向けにパスワードを保存します。`bridge`、`session start`、`backscratcher ssh` は、起動する `ssh` へ、保存したパスワードを `SSH_ASKPASS` で渡します。`backscratcher ssh`・`backscratcher scp` は `ssh`・`scp` のラッパーで、実行ファイルを `ssh`・`scp` の名前で置くとサブコマンドなしで同じ動作になります (VS Code の `remote.SSH.path` 用)。詳細は [SSH のパスワードの保存 (ssh-pass)](ssh-password.md) を参照してください。
 - **`session`、`call`、`tools`**: MCP サーバーを登録できないエージェントが、シェルのコマンドで接続先のツールを使うためのサブコマンドです ([シェルからの利用 (session、call、tools)](client.md#シェルからの利用-sessioncalltools))。`call` の出力の形は、`--pretty` (字下げした JSON) と `--field KEY` (最上位のキーの値だけ) で変えられます。`--session NAME` を複数回指定すると、複数のセッションで読み取りのツールだけを呼び出し、セッション名をキーとする 1 つの JSON オブジェクトで返します。この場合の終了コードは [複数のセッションでの呼び出し](cli-without-mcp.md#複数のセッションでの呼び出し) を参照してください。`session start --verbose` は保持したツールの一覧の使用をセッションのログに記録します。
 - **`completion`**: bash、zsh、fish、PowerShell の補完スクリプトを標準出力へ出力します (使い方は [シェルの補完](cli-without-mcp.md#シェルの補完))。シェルの指定がない場合と未知のシェルは終了コード 2 です。
 - **`args`**: `--args-b64` の値を作るサブコマンドです ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64))。
@@ -70,7 +70,7 @@ Table: 終了コード
 
 | 終了コード | 意味 |
 |---|---|
-| 0 | 成功。明示的なヘルプとバージョンの表示を含む。`--mcp`、`bridge`、フォアグラウンドの `session start` が SIGINT・SIGTERM で停止した場合も 0 |
+| 0 | 成功。明示的なヘルプとバージョンの表示を含む。`--mcp`、`bridge`、フォアグラウンドの `session start` が SIGINT・SIGTERM で停止した場合と、Unix で `--mcp` が SIGHUP で停止した場合も 0 |
 | 1 | 実行時の失敗 (ツールが報告したエラーを含む) |
 | 2 | 使い方の誤り |
 | 4 | セッションがない、またはセッションや接続先との接続が切れた |
@@ -98,7 +98,7 @@ Table: 起動オプション
 | `--max-jobs` | 0 以上の整数 (`0` = 無制限) | `32` | 実行中の `job_start` ジョブ数 (PTY ジョブを含む。終了済みは数えない) ([制限のオプション](operations.md#制限のオプション)) |
 | `--max-exec` | 0 以上の整数 (`0` = 無制限) | `16` | 実行中の `exec_run`・`exec_sudo` 呼び出し数 (調査ツールが内部で起動する固定コマンドは数えない) ([制限のオプション](operations.md#制限のオプション)) |
 | `--timeout` | 時間 (例: `90s`、`5m`) | `1m` | `timeout_sec` を省略したときのタイムアウト |
-| `--max-timeout` | 時間 | `30m` | ツールの時間の引数 (`timeout_sec`、`wait_sec`、`idle_ms`、`timeout_ms`。`job_start` の明示した `timeout_sec` を含む) の上限 (`--timeout` 以上)。超える値は入力エラー ([引数の範囲の規則](tools.md#出力の上限)) |
+| `--max-timeout` | 時間 | `30m` | ツールの時間の引数 (`timeout_sec`、`wait_sec`、`idle_ms`、`timeout_ms`。`job_start` の明示した `timeout_sec` を含む) の上限 (`--timeout` 以上)。`job_read` の `wait_sec` だけは対象外で、上限は 300 秒で固定。超える値は入力エラー ([引数の範囲の規則](tools.md#出力の上限)) |
 | `--windows-shell` | `cmd`、`powershell`、`pwsh` | `powershell` | Windows で `shell` 省略時に使用する既定シェル |
 | `--init-command` | コマンド ライン | | 接続後に 1 回、バックグラウンドで実行するセットアップ。変更された環境変数を `env_init` と同じセッション環境に保存する ([セッション環境](session-env.md#起動時の初期化)) |
 | `--init-shell` | Windows: `cmd`、`powershell`、`pwsh`。Linux: `sh`、`bash`、`pwsh` | 既定シェル | `--init-command` を解釈するシェル (`--init-command` が必要) |
@@ -169,7 +169,7 @@ Table: 入出力と終了
 | 標準エラー | 起動失敗などの診断メッセージを出力する |
 | 作業ディレクトリ | 起動時のカレント ディレクトリ (SSH 経由時は通常ユーザーのホーム ディレクトリ) |
 | 標準入力の終端 | 既定では SSH の切断として扱い、処理中の要求をキャンセルして終了する。`--finish-on-eof` を指定した場合は、読み取り済みの要求の応答をすべて書いてから終了する (各ツールのタイムアウトまで待つ) |
-| 正常終了 | 標準入力の終端、または SIGINT・SIGTERM 受信時 (終了コード 0) |
+| 正常終了 | 標準入力の終端、または SIGINT・SIGTERM (Unix では SIGHUP も) 受信時 (終了コード 0) |
 | 異常終了 | 応答を書いていない要求を残して標準入力の終端に達した場合は、件数を標準エラーに出力して終了コード 1 で終了する |
 | 終了時処理 | 実行中の全ジョブとコマンドを停止し、ポート転送・クライアント経由 HTTP プロキシ・名前解決 (`remote-dns`) の待ち受けを閉じる (プロキシの URL ファイルおよび `remote-dns` の一時ディレクトリも削除する) |
 
@@ -216,7 +216,7 @@ Table: --tools の例
 
 読み取り専用で動いているとき、接続先は `initialize` の応答の `instructions` に次の案内を加えます。
 
-- ファイルの変更、コマンドの実行、書き込みの転送には、接続先の起動オプション `--allow-write` が必要なこと
+- ファイルの変更、コマンドの実行、セッション環境の変更、書き込みの転送には、接続先の起動オプション `--allow-write` が必要なこと
 - 回避を試みず、利用者に伝えること
 
 `sys_get_info` の `restrictions` と、トピックを省略した `help_get` (`overview`) または `limits` の制限の表には、`Read-only (default)` の項目を示します。`policy` トピックにはこの表は付きません。
@@ -229,7 +229,7 @@ Table: --tools の例
 
 ### 利用者の確認 (--confirm)
 
-指定したツールの呼び出し時に MCP の elicitation で利用者に承認を求め、承認された場合のみ実行します (指定書式は `--tools` と同じ)。`destructive` は `destructiveHint` を持つ変更系のツールで、`fs_chmod` を含みます (Windows では公開しません)。
+指定したツールの呼び出し時に MCP の elicitation で利用者に承認を求め、承認された場合のみ実行します (指定書式は `--tools` と同じ)。`destructive` は `readOnlyHint` 注釈を持たない変更系のツールすべてです。`fs_chmod` (Windows では公開しません) のほか、`fs_mkdir` や `env_clear` のように `destructiveHint` が偽のツールも含みます。
 
 - プロトコル バージョン `2026-07-28` の MCP クライアントには、multi round-trip requests (SEP-2322) に従い確認要求 (`inputRequests`) を結果として返します。MCP クライアントが回答を添えて同一呼び出しを再送すると実行します (起動ごとの秘密鍵で署名した `requestState` により、同一ツール・同一引数と、尋ねた時点の対象の状態の再送のみを有効とします。[対象の照合](tools.md#対象の照合))。
 - その他の対応プロトコル バージョンの MCP クライアントには、SDK が `elicitation/create` を送信して回答を受け取り、処理を継続します。
@@ -268,8 +268,8 @@ Table: 場所の検査の対象
 - `--allow-command` 指定時は、起動プログラム名 (ベース名。Windows では小文字化し `.exe` 等の拡張子を除いた名前) がいずれかの glob に一致する必要があります。`argv[0]` にディレクトリを含める場合 (`/usr/bin/git` など) は、`backscratcher` の `PATH` で同じ名前を解決したファイルと同一のファイルである場合に限り許可します (`/tmp/git` や `./git` は拒否します)。
 - `command` (シェル コマンド ライン) を使用する場合は、シェル自体 (`sh`、`bash`、`cmd`、`powershell`、`pwsh`) が許可されている必要があります。シェルを許可するとシェル経由で任意のプログラムを起動できるため、実行プログラムを絞る場合はシェルを許可せず、`argv` を使用させてください。
 - `exec_sudo` には `sudo` と `sh` の両方の許可が必要です。
-- Linux では、管理ツールにも適用します。`svc_list`、`svc_status`、`svc_control` は `systemctl`、`log_query` は `journalctl`、`sudo` を指定した `proc_kill` は `kill` を起動するため、これらのプログラムの許可が必要です。`sudo` を指定した呼び出しでは、`sudo` の許可も必要です (root で実行している場合は `sudo` を起動しないため不要です)。ユニット名は `--` の後に渡します。
-- Windows の管理ツールは外部プログラムを起動しないため、対象外です。
+- Linux では、管理ツールにも適用します。`svc_list`、`svc_status`、`svc_control` は `systemctl`、`log_query` は `journalctl`、`source` が省略、`all`、`systemd` のいずれかの `sched_list` は `systemctl`、`sudo` を指定した `proc_kill` は `kill` を起動するため、これらのプログラムの許可が必要です。`sudo` を指定した呼び出しでは、`sudo` の許可も必要です (root で実行している場合は `sudo` を起動しないため不要です)。ユニット名は `--` の後に渡します。
+- Windows の管理ツールで対象になるのは `sched_list` だけです。`source` が省略、`all`、`windows` のいずれかのときに `schtasks` を起動するため、`schtasks` の許可が必要です。`log_query` は `wevtutil` を起動しますが、検査の対象外です。
 - `--deny-command` はコマンド ライン (`argv` の場合は空白連結文字列) が正規表現に一致する呼び出しを拒否します (表記変更で回避可能なため、誤操作防止用です)。検査するのは起動するコマンドだけで、シェルへの標準入力 (`stdin`) や実行中のジョブへの入力 (`job_write` の `input`) は検査しません。
 
 ### ネットワークの宛先 (--allow-host)
@@ -289,7 +289,7 @@ CIDR 範囲だけで許可された宛先は、名前の検査に加えて、直
 
 環境変数、クライアント経由のプロキシ、または `proxy` 引数のプロキシを経由する `net_request_http` では、要求先のホスト名を接続先の名前解決の結果と照合します。環境変数とクライアント経由のプロキシへの接続そのものは検査しませんが、`proxy` 引数の URL は `--allow-host` の対象です。`unix_socket`、`connect_to`、`proxy` が `none` の要求は直接接続です。プロキシが解決して接続するアドレスは検査しません。
 
-拒否範囲 (`--deny-private`) があり、そのホスト名を接続先で解決できないとき (名前解決の失敗、またはアドレスが空の応答) は、`--deny-unresolved` を指定していれば拒否し、エラーは `cannot resolve <ホスト> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it` です。指定していなければ要求を渡し、ツール呼び出しの `result.reason` に `unresolved: denied ranges not checked` を記録します。リテラルの IP アドレスはこの扱いには入りません。`--deny-private` がなければ `--deny-unresolved` は何もしません。リダイレクト先も同じ検査をします。解決できないまま要求を渡した宛先が複数ある場合は、最後の宛先についての `result.reason` を記録します。
+拒否範囲 (`--deny-private`) があり、そのホスト名を接続先で解決できないとき (名前解決の失敗、またはアドレスが空の応答) は、`--deny-unresolved` を指定していれば拒否し、エラーは `cannot resolve <ホスト> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it` です。指定していなければ要求を渡し、操作ログの `tool_call` の `result.reason` に `unresolved: denied ranges not checked` を記録します (ツールの応答には含めません)。リテラルの IP アドレスはこの扱いには入りません。`--deny-private` がなければ `--deny-unresolved` は何もしません。リダイレクト先も同じ検査をします。解決できないまま要求を渡した宛先が複数ある場合は、最後の宛先についての `result.reason` を記録します。
 
 接続先側のポート転送 (`forward_open` と SOCKS5) の宛先にも直接接続の検査を適用します。この検査で拒否した接続は、名前で拒否した場合と同じく「許可されていない」(`not_allowed`、SOCKS5 の応答は 0x02、操作ログは `denied`) として報告します。
 
@@ -339,7 +339,7 @@ Table: 伏せ字にする形
 これらの制限はツール引数に対する検査であり、OS の権限境界ではありません。
 
 - `exec` グループを公開している場合、起動されたコマンドはファイルやネットワークへ直接アクセスできます。アクセス範囲を厳密に制限するには `--tools` で `exec` を除外するか、`--allow-command` で実行可能プログラムを限定してください。
-- セッション環境または `exec_run` の `env` で `PATH` を変更すると、`--allow-command` で許可した名前が別の場所の同名プログラムを指す場合があります。セッション環境の変更は後続のすべての `exec_run` と `job_start` に及びます。
+- `--allow-command` を指定すると、`env` 引数と `env_init` による `PATH` などの変更を拒否します ([許可コマンドと環境変数](operations.md#許可コマンドと環境変数))。`exec_run` と `job_start` は起動時の `PATH` (`--init-command` による変更を含む) を使い、`argv[0]` がその `PATH` で見つかるファイルと違う場合は実行しません。ただし、許可したプログラムがさらに起動するプログラムは検査しません。
 - `--deny-command` は、起動するコマンドの文字列だけを検査するため、権限境界として使わないでください ([コマンド](#コマンド---allow-command--deny-command))。
 - 伏せ字は、結果の文字列に対するパターン照合です。`fs_read` の base64 読み取りは内容が一致するときに拒否しますが、`offset` と `max_bytes` でパターンを分割した読み取りや、`exec_run` で内容を変換して出力する方法は防げません。
 - 強制力のある権限境界が必要な場合は、`backscratcher` を最小権限の専用 OS ユーザーで実行してください ([運用ガイド](operations.md) を参照)。
@@ -374,7 +374,7 @@ Table: 接続先の進捗通知
 | `search_grep` | 検索の間 | 通知の回数 | 0 (`message` に走査したファイル数がある) |
 | `search_find`、`fs_manifest` | 走査の間 | 訪れた件数 | 0 |
 | `archive_list`、`archive_read` | エントリを読んでいる間 | エントリ数 | 0 |
-| `log_read_file` | ログ ファイルを読んでいる間 | 読んだ行数 (`message` はファイルの位置) | 0 |
+| `log_read_file` | ログ ファイルを読んでいる間 | 読んだ行数 (`message` は `file <番号> of <総数>: <パス>`。`merge` で読んでいる途中は `reading log files`) | 0 |
 | `env_init` | 初期化コマンドの実行中 | 経過秒数 | 0 |
 
 `exec_run`、`job_start`、`env_init`、`env_clear` は、起動時の初期化 (`--init-command`) の完了を待つ間も、経過秒数を `progress` にし、`total` は 0 です。
@@ -575,7 +575,7 @@ Table: 検証済みの範囲
 | 既定の読み取り専用 (`--allow-write` なしでの変更系ツールの非公開、書き込みの転送のエラー、`net_request_http` と `net_exchange` の制限、`instructions` の案内、`restrictions` と `help_get` の表示)、`--allow-write` でのツールの公開と `--tools`・`--allow-path`・`--confirm` との組み合わせ | 検証済 | 自動テスト (`go test ./cmd/backscratcher ./internal/policy ./internal/server ./internal/transfer ./internal/bridge`)。Linux (amd64) |
 | 全パッケージの単体・結合テスト (起動オプション、ポリシー、ツール、セッション環境、操作ログ、bridge、session、CLI) | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。`ubuntu-latest` は `-race` を含む) |
 | `--deny-private` (既定は制限しない)、操作ログの `session_id` と `pid`、`call_id`、`result`、`--log-max-bytes` による当日の切り替え、所有者だけのファイル権限 | 検証済 | 自動テスト (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`)。CI の行列は上の行と同じ |
-| パスワードが必要な `exec_sudo`、systemd システム ユニットの `svc_control` | 検証済 | CI (GitHub Actions の `ubuntu-latest`) |
+| パスワードが必要な `exec_sudo`、systemd システム ユニットの `svc_control` | 検証済 | CI (GitHub Actions)。`exec_sudo` は `ubuntu-latest` (sudo-rs) と `ubuntu-24.04` (従来の sudo)、`svc_control` は `ubuntu-latest` |
 | Windows 固有機能 (ConPTY、Windows サービス、イベント ログ、レジストリ、DACL) | 検証済 | CI (GitHub Actions の `windows-latest`、Windows Server 2025) および Windows 11 (amd64) 実機・仮想マシン |
 | macOS での `bridge` および接続元のサブコマンドの自動テスト | 検証済 | CI (GitHub Actions の `macos-latest` (`macos-26-arm64`、arm64) と `macos-26-intel` (amd64 の macOS)) |
 | macOS 実機での SSH 接続 (自動テスト以外) | 未検証 | なし |

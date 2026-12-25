@@ -136,10 +136,12 @@ vet-cross:
 	GOOS=windows go vet ./...
 	GOOS=darwin go vet ./...
 
-# The same checks as the Linux jobs of CI (.github/workflows/ci.yml), which calls these targets.
+# The checks shared with the Linux jobs of CI (.github/workflows/ci.yml), which calls these targets
+# except for vet and test: it runs vet-cross, and go vet and go test directly.
 # Checks that need an optional tool (node, shellcheck, python3, ruff) are skipped with a message when
 # the tool is missing, except in CI (the CI environment variable is set), where a missing tool is an error.
-# Tests that need containers or sudo (see docs/en/development.md) are not part of check.
+# Not part of check: cover, the shell completion check (scripts/check-completion.sh),
+# engine-range.test.py, and tests that need containers or sudo (see docs/en/development.md).
 check: check-modes check-encoding check-gofmt vet test test-race check-node check-shellcheck check-python check-vulncheck
 
 # Skills tell agents to run their scripts directly, so every script must be executable.

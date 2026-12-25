@@ -241,7 +241,7 @@ Table: 終わり方と設定の扱い
 
 #### 強制終了からの回復
 
-- **見張りプロセス**: 設定を追加した後、`backscratcher` は自身の実行ファイルを見張りプロセスとして起動します。見張りプロセスは `backscratcher` の終了を待ち、そのセッションの NRPT 規則が残っていれば削除します。ループバックのデフォルト ルートを追加していた場合は、稼働中の別 `backscratcher` が規則を持っていなければルートも削除し、空の揮発性 `DnsPolicyConfig` キーも削除して名前解決キャッシュを消去します。正常終了で設定が削除済みなら何もしません。SSH セッションの標準入出力は引き継がず、操作ログにも記録しません。
+- **見張りプロセス**: 設定を追加した後、`backscratcher` は自身の実行ファイルを見張りプロセスとして起動します。見張りプロセスは `backscratcher` の終了を待ち、そのセッションの NRPT 規則が残っていれば削除し、空の揮発性 `DnsPolicyConfig` キーがあれば削除します。ループバックのデフォルト ルートを追加していた場合は、稼働中の別 `backscratcher` が規則を持っていなければルートも削除します。いずれかを削除したときは、名前解決キャッシュを消去します。正常終了で設定が削除済みなら何もしません。SSH セッションの標準入出力は引き継がず、操作ログにも記録しません。
 - **見張りプロセスを起動できない場合**: `backscratcher` は子プロセスを自身の終了と同時に終わらせるため Job Object に入っており、見張りプロセスはそこから離脱して起動します。外側の Job Object (sshd が作るものなど) が離脱を許さない場合は、見張りプロセスなしで続行し、標準エラーに `remote DNS: the cleanup watcher could not leave the job object (<理由>); if backscratcher is killed, run "backscratcher remote-dns cleanup" as an administrator or restart Windows` を出力します。設定そのものは行います。
 - **手動の片付け**: 昇格済みの管理者の PowerShell で次を実行します。停止済みの `backscratcher` の規則、空の揮発性 `DnsPolicyConfig` キー、(稼働中の `backscratcher` の規則がなければ) メトリック 9999 のループバックのデフォルト ルートを削除し、変更ごとに 1 行出力します。稼働中の規則は残して `rule <サブキー> is in use by backscratcher (pid N); left in place` を出力し、対象がなければ `nothing to clean up` を出力します。昇格していない場合は、終了コード 1 で終わります。
 
@@ -371,7 +371,7 @@ flowchart LR
 
 Figure: 専用コピーでの DNS アダプター再設定の流れ
 
-`out/server-main.js`、`out/vs/workbench/api/node/extensionHostProcess.js`、`out/vs/platform/agentHost/node/agentHostMain.js` の子プロセス起動直前に処理を追加します。`NODE_OPTIONS` 等の除去は維持し、元の `LD_PRELOAD` 全体は復元しません。親から継承した `BACKSCRATCHER_DNS_LIBRARY` と `BACKSCRATCHER_DNS_SOCKET` を使い、同じセッションのアダプターだけを設定します。別セッションの値、所有者・権限が不適切な配置、シンボリック リンク、切断後のソケットは拒否します。
+専用コピーの `lib/vscode/out/server-main.js`、`lib/vscode/out/vs/workbench/api/node/extensionHostProcess.js`、`lib/vscode/out/vs/platform/agentHost/node/agentHostMain.js` の子プロセス起動直前に処理を追加します。`NODE_OPTIONS` 等の除去は維持し、元の `LD_PRELOAD` 全体は復元しません。親から継承した `BACKSCRATCHER_DNS_LIBRARY` と `BACKSCRATCHER_DNS_SOCKET` を使い、同じセッションのアダプターだけを設定します。別セッションの値、所有者・権限が不適切な配置、シンボリック リンク、切断後のソケットは拒否します。
 
 ブラウザー内の Web 拡張、独自 DNS API、拡張側が独自に除去する起動経路まではカバーしません。
 
@@ -383,7 +383,7 @@ Figure: 専用コピーでの DNS アダプター再設定の流れ
 
 `bridge` に `--remote-dns` を指定した場合だけ公開するツールです。接続先から届いた問い合わせの結果を、直近の 100 件まで返します。
 
-- **入力**: `forward_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`)。
+- **入力**: `forward_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`。`0` は省略と同じ)。
 - **出力**: `next_seq`、`truncated` と、次の表の項目。
 
 Table: dns_status の出力
@@ -397,7 +397,7 @@ Table: dns_status の出力
 | `active_connections` | チャネルの開いているストリーム数。HTTP プロキシとポート転送を含む |
 | `events` | 問い合わせのイベント (下記) |
 
-イベントは問い合わせごとに 1 件で、`seq`、`time`、`name`、`family` (`any`、`ipv4`、`ipv6`。形式不正で判別不能時は省略)、`result`、`reason`、`addresses` (解決したアドレス数。`resolved` のみ)、`duration_ms` を持ちます。解決したアドレス自体は記録しません。
+イベントは問い合わせごとに 1 件で、`seq`、`time`、`name`、`family` (`any`、`ipv4`、`ipv6`。形式不正で判別不能時は省略)、`result`、`reason`、`addresses` (解決したアドレス数。`resolved` のみ)、`duration_ms` を持ちます。解決したアドレス自体は記録しません。`--remote-dns-listen` の DNS サーバーは、A または AAAA の問い合わせが `ERR NONAME` になると `any` の問い合わせを追加で行うため、DNS の 1 つの問い合わせでイベントが 2 件になります。
 
 Table: dns_status の result と reason
 
@@ -434,11 +434,12 @@ Table: 診断の観点
 | HTTP `403`、`CONNECT tunnel failed, response 403` | プロキシの宛先拒否であり、DNS 障害ではない。`proxy_status` で拒否理由を確認する |
 | `a transport-level failure (DNS, connection, or TLS handshake)` などの曖昧な表示 | この表示だけで DNS 障害と判断せず、`proxy_status` で実際の拒否理由を確認する |
 | プロセスがアダプターを読み込んでいるか | 対象 PID の環境変数と `/proc/<pid>/maps` に `libbackscratcher_dns` があるかを確認する |
-| フックを通った問い合わせ | 起動時に `BACKSCRATCHER_DNS_TRACE=1` を設定すると、ホスト名とアドレス ファミリーを標準エラーへ記録する (下記) |
+| フックまたは `--remote-dns-listen` の DNS サーバーを通った問い合わせ | 起動時に `BACKSCRATCHER_DNS_TRACE=1` を設定すると、ホスト名とアドレス ファミリー (DNS サーバーではレコードの種別) を標準エラーへ記録する (下記) |
 
 `BACKSCRATCHER_DNS_TRACE=1` の記録は、次のように読んでください。
 
-- 記録は、問い合わせを送る前に書きます。応答のない問い合わせや、失敗した問い合わせも記録に残ります。値が空の場合は記録しません。
+- アダプターの記録は、問い合わせを送る前に書きます。応答のない問い合わせや、失敗した問い合わせも記録に残ります。値が空の場合は記録しません。
+- `--remote-dns-listen` の DNS サーバーは、`backscratcher` 自身の環境変数に従い、問い合わせごとに応答の内容を `remote DNS: <種別> <名前> -> <応答コード> answers=<件数> truncated=<真偽>` の形で記録します。値が空の場合は記録しません。
 - フォールバックした問い合わせは、もう 1 行 `backscratcher-dns: fallback getaddrinfo <host> family=<n>` を記録します。
 - code-server 専用コピー モードでは、`copilot-runtime` の記録が code-server の出力に `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` として現れます。エージェント ホストの中継分と合わせ、1 件につき 2 行です。
 - 記録に時刻はないため、操作前後の差分で対応付けてください。
@@ -498,7 +499,7 @@ Table: Windows の接続先での検証済みの範囲
 | 異常時 (同一アドレスの 2 セッション目の起動時停止、残存規則時の即時失敗) | 検証済 | 同上 |
 | デフォルト ルートの次ホップ (ループバック、オンリンク、転送しないホストのいずれでも `getaddrinfo` 成功・外部不通、直接接続は約 21 秒でタイムアウト) | 検証済 | 同上 |
 | 設定の永続性 (再起動後に `Add-DnsClientNrptRule` 残存、揮発性キー・`DnsPolicyConfig`・ActiveStore ルート消滅、DNS Client は追加・削除直後から追従) | 検証済 | 同上 |
-| `--remote-dns-configure` (揮発性規則とループバック デフォルト ルートの追加、各ツールの解決、終了時・接続元強制終了時の削除、接続先強制終了後の次回起動時削除と再起動消滅、手動永続規則の片付け、既存デフォルト ルート時のスキップ) | 検証済 | 同上 |
+| `--remote-dns-configure` (揮発性規則とループバック デフォルト ルートの追加、各ツールの解決、終了時・接続元強制終了時の削除、接続先強制終了後の次回起動時削除と再起動消滅、`Add-DnsClientNrptRule` で手動で追加した永続規則 (コメントが `backscratcher-remote-dns` だけのもの) の片付け、既存デフォルト ルート時のスキップ) | 検証済 | 同上 |
 | 手動設定手順 (揮発性の規則・ルート・作成 `DnsPolicyConfig` キーの追加と削除) | 検証済 | 同上 |
 | 片付け処理 (停止済みプロセスの規則削除、稼働中規則の維持、他コメントの非干渉、空の揮発性キー削除、見張りプロセスによる自セッション規則のみの削除)、Job Object 離脱子プロセスの親終了検出、`remote-dns cleanup` の引数と Windows・Linux 以外のエラー | 検証済 | 自動テスト (`internal/remotedns`、`internal/proc`、`cmd/backscratcher`)。CI (GitHub Actions `windows-latest`。レジストリはテスト用 `HKCU` キー、実際の NRPT 規則・ルート・キャッシュ消去は差し替えて確認)。Windows・Linux 以外のエラーは `macos-latest` と `macos-26-intel` |
 | 実際の NRPT 規則・ループバック デフォルト ルートでの強制終了後の見張りプロセスによる片付けと `remote-dns cleanup`、sshd の Job Object 下での離脱 | 未検証 | なし |

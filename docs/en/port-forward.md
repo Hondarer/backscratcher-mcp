@@ -97,7 +97,7 @@ Table: Destination checks by kind of forward
 | Local forward opened with `forward_open` | Allow and deny rules, when the forward is created | The target's `--allow-host` and `--deny-private`, and the `deny_cidrs` received from `bridge`, for every connection |
 | SOCKS5 | Allow and deny rules, for every connection | Same as above |
 | Persistent local forward | None | Same as above |
-| Remote forward opened with `forward_open` | Allow and deny rules, when the forward is created. The IP address actually connected to against the CIDR rules, for every connection | None |
+| Remote forward opened with `forward_open` | Allow and deny rules, when the forward is created. The IP address actually connected to against the CIDR rules, for every connection (the deny CIDR rules always; the allow CIDR rules only when the destination matches no host name allow rule) | None |
 | Persistent remote forward | None | None |
 
 ### Target options
@@ -163,10 +163,10 @@ Table: Forward tools
 
 ### forward_status
 
-- **Inputs**: Like `proxy_status`, `after_seq` and `max_events` (1–100, default `20`).
+- **Inputs**: Like `proxy_status`, `after_seq` and `max_events` (1–100, default `20`; `0` is the same as omitting it).
 - **Outputs**: `state`, `forwards` (`forward_id`, `direction`, `persistent`, `listen_address`, `listen_port`, `host`, `port`, `active_connections`), `local_allow_hosts`, `remote_allow_hosts`, `local_deny_hosts`, `remote_deny_hosts` (empty arrays when unset), `local_deny_private` (`true` when `--forward-local-deny-private` is set; omitted when off; pinned ranges are included in `local_deny_hosts`), `connections`, `active_connections`, `events`, `next_seq`, and `truncated`.
 
-`connections` is the array of open established forwarded connections (including persistent forwards) in ascending `connection_id` order. It never exceeds the concurrent connection limit (64), so it is never truncated.
+`connections` is the array of open established forwarded connections (including persistent forwards) in ascending `connection_id` order. It never exceeds the non-DNS concurrent connection limit (56), so it is never truncated.
 
 Table: connections fields
 
@@ -225,7 +225,7 @@ The same events are written to `bridge` standard error. Forwarded payload data i
 ## Limits and shutdown
 
 - **Concurrent connections**: A session supports up to 64 concurrent connections across port forwarding, the [HTTP proxy through the client](client-proxy.md), and [remote-dns](remote-dns.md) combined. Out of those 64 slots, 8 are reserved exclusively for `remote-dns`, so port forwarding, the HTTP proxy, and file transfers share up to 56 non-DNS connections. File transfers are further capped at 16.
-- **Limit per listener**: Each local forward and SOCKS5 listener accepts up to 64 connections; extras are closed and recorded as `connection limit reached` (`side` `bridge`). A remote forward connection refused at the limit on the target has `side` `target`.
+- **Limit per listener**: Each local forward and SOCKS5 listener accepts up to 56 connections; extras are closed and recorded as `connection limit reached` (`side` `bridge`). A remote forward connection refused at the limit on the target has `side` `target`.
 - **Forwards (listeners)**: A session supports at most 16 active forwards (persistent forwards and `forward_open` combined).
 - **Timeouts**: Establishing a connection to a destination times out after 30 seconds. Established forwarded connections have no idle timeout and stay open until either peer closes the connection, `forward_close` is called, or the MCP session ends.
 - **Half-close**: TCP half-closes are propagated to the peer socket on the other end.

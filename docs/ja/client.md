@@ -18,7 +18,7 @@
 
 ## 接続元との転送 (bridge)
 
-`backscratcher bridge` は接続元で動作する中継サブコマンドです。エージェントに対して MCP サーバーとして振る舞い、子プロセスとして起動した接続先の `backscratcher` と中継しつつ、接続元と接続先の間のファイル転送ツールを追加します。
+`backscratcher bridge` は接続元で動作する中継サブコマンドです。エージェントに対して MCP サーバーとして振る舞い、子プロセスとして起動した接続先の `backscratcher` と中継しつつ、オプションに応じて、ファイル転送、ポート転送、クライアント経由 HTTP プロキシ、remote-dns (`dns_status`) のツールを追加します。
 
 ```mermaid
 ---
@@ -72,8 +72,10 @@ Table: bridge のオプション
 | `--proxy-allow-rule-updates` | なし | セッション内の規則を再起動なしで置き換える `proxy_rules_update` を公開 ([詳細](client-proxy.md#proxy_rules_update-bridge)) |
 | `--forward-local`、`--forward-remote` | `[BIND:]PORT:HOST:HOSTPORT` (複数指定可) | 常設のローカル転送・リモート転送 ([ポート転送](port-forward.md)) |
 | `--forward-socks` | `[BIND:]PORT` (複数指定可) | 常設の SOCKS5 (`--forward-local-allow-host` が必要) |
-| `--forward-local-allow-host`、`--forward-remote-allow-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` と SOCKS5 で許可する宛先 |
-| `--forward-local-deny-host`、`--forward-remote-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` と SOCKS5 で拒否する宛先。許可より優先 |
+| `--forward-local-allow-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` のローカル転送と SOCKS5 で許可する宛先 |
+| `--forward-remote-allow-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` のリモート転送で許可する宛先 |
+| `--forward-local-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` のローカル転送と SOCKS5 で拒否する宛先。許可より優先。CIDR の規則は常設のローカル転送にも適用 |
+| `--forward-remote-deny-host` | `HOST[:PORT]` または `CIDR[:PORT]` (カンマ区切り、複数指定可) | `forward_open` のリモート転送で拒否する宛先。許可より優先 |
 | `--forward-local-deny-private` | なし | ローカル転送と SOCKS5 の宛先のうち、ループバック、リンク ローカル、プライベート、未指定アドレス (`0.0.0.0/8`、`::/128`) を拒否する。接続先が解決したアドレスも含め、接続先の発信時に強制する |
 | `--reconnect` | なし | 接続の確立の後に接続先との接続が切れたとき (`COMMAND` の終了、チャネルの切断、キープ アライブの時間切れ)、`COMMAND` を起動し直して状態を戻す ([再接続](#再接続---reconnect))。指定しない場合は、切断で終了コード 4 で終わる |
 | `--reconnect-timeout` | 時間 (既定 `5m`) | 最初の切断からこの時間が過ぎても再接続できなければ、終了コード 4 で終わる。正の値のみ。`--reconnect` が必要 |
@@ -90,7 +92,7 @@ Table: bridge のオプション
     - Resource Templates: `resources/templates/list` の一覧 (`backscratcher://file/{path}`) を公開し、テンプレートに合う URI の `resources/read` を接続先へ送ります。
     - Completions (`completions`): `completion/complete` を接続先へ送ります。
     - Logging (`logging`): 接続と再接続の後に、接続先へ `logging/setLevel` (`info`) を送ります。接続先の `notifications/message` は接続元のすべてのセッションへ送り、各セッションは、その MCP クライアントが `logging/setLevel` で設定した水準で絞ります (設定していないセッションには送りません)。接続先が通知する事象と水準は [リファレンスのログの通知](reference.md#ログの通知) を参照してください。
-- 初期化応答の `instructions` には、接続先の案内文にファイル転送ツールの案内を追記して返します。
+- 初期化応答の `instructions` には、接続先の案内文に、有効な `bridge` のツール (ファイル転送、クライアント経由 HTTP プロキシ、ポート転送、remote-dns) の案内を追記して返します。
 - 接続先へは、MCP クライアントの名前 `backscratcher-bridge` で接続します。
 - `fs_read` の `content_encoding: base64` は、直接の呼び出し、`bridge`、`session` のいずれでも `--redact` と `--max-output` の対象です。転送のバイト列は `fs_read` を通さないため、`--redact` と `--max-output` は適用されません。
 - 接続先とのセッションが切断された場合、`--reconnect` を指定していなければ `bridge` も終了します。
@@ -151,7 +153,7 @@ Table: transfer_push の引数
 
 1. 接続先の転送の `manifest` で既存ファイルの SHA-256 を確認し、一致すれば転送を省略 (`unchanged`)、不一致かつ `overwrite: false` ならスキップ (`exists`) します。`exclude` に当たる項目は、接続先が走査とハッシュの前に除きます。`bridge` も接続元で同じ除外を適用します。
 2. 接続先に部分ファイル `<転送先>.backscratcher-part` があるかを、同じ一覧で確かめます (単一ファイルの転送では、その部分ファイルだけの一覧を取ります)。部分ファイルが空でなく、接続元のファイル以下の大きさで、接続先が計算した SHA-256 が接続元のファイルの先頭の同じ長さの SHA-256 と一致する場合は、その位置から続きを送ります (再開)。一致しない場合、部分ファイルがない場合、空の場合、接続元のファイルより大きい場合は、先頭から送ります。空でない部分ファイルが接続元のファイルの全体と一致する場合、内容は再送しません。
-3. 1 つの `push` のストリームで、`<転送先>.backscratcher-part` へ 256 KiB 単位の生のバイト列を送ります。更新時刻は要求の `mod_time` (RFC 3339) で渡し、接続先が照合の後に設定します。Linux では実行権限を要求の `mode` で渡します (Windows では渡しません)。親ディレクトリは要求の `make_dirs` で作られ、権限は接続元のディレクトリによらず、接続先の umask で決まります。
+3. 1 つの `push` のストリームで、`<転送先>.backscratcher-part` へ 256 KiB 単位の生のバイト列を送ります。更新時刻は要求の `mod_time` (RFC 3339) で渡し、接続先が照合の後に設定します。接続元が Windows 以外の場合は、ファイルの権限 (`rwx` の 9 ビット) を要求の `mode` で渡します。接続先が Windows 以外の場合は、それを部分ファイルに設定し、`mode` がなければ `0644` にします。接続先が Windows の場合は反映しません。親ディレクトリは要求の `make_dirs` で作られ、権限は接続元のディレクトリによらず、接続先の umask で決まります。
 4. 接続先が部分ファイルの全体の SHA-256 を要求の値と照合し、一致したら本来のファイル名へリネームします。再開したファイルも、全体を照合します。
 
 呼び出しのキャンセルと、接続先とのセッションの切断 (チャネルまたは `ssh` の終了) で失敗した場合は、部分ファイルを残します。同じファイルの次の転送は、手順 2 で続きから送ります。それ以外の失敗 (書き込みまたは読み取りのエラー、照合の不一致、リネームの失敗) では、部分ファイルを削除します。
@@ -380,7 +382,7 @@ backscratcher session stop [--session NAME]
 backscratcher session list
 backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 backscratcher session approve [--session NAME]
-backscratcher call TOOL [--session NAME] [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
+backscratcher call TOOL [--session NAME]... [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
 backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
@@ -446,7 +448,7 @@ Table: session logs のオプション
 
 ### ツールの呼び出し (call)
 
-`TOOL` は `call` の直後に置いてください。引数は、次の書式で渡します。各書式の詳細は [ツールの呼び出し](cli-without-mcp.md#ツールの呼び出し) を参照してください。
+`TOOL` は `call` の直後に置いてください。`--session` を複数回指定すると、読み取り専用のツールを複数のセッションで呼び出せます (終了コードなどの詳細は [複数のセッションでの呼び出し](cli-without-mcp.md#複数のセッションでの呼び出し))。引数は、次の書式で渡します。各書式の詳細は [ツールの呼び出し](cli-without-mcp.md#ツールの呼び出し) を参照してください。
 
 Table: call の引数の書式
 
@@ -545,7 +547,7 @@ Table: compression のフィールド
 
 ```text
 backscratcher bridge --profile NAME [OPTIONS] [-- COMMAND]
-backscratcher session start --profile NAME [OPTIONS]
+backscratcher session start --profile NAME [OPTIONS] [-- COMMAND]
 backscratcher profile list
 backscratcher profile show NAME
 backscratcher profile dir
@@ -604,7 +606,7 @@ Table: register の --agent
 - `--profile` を指定すると、`bridge --profile PROFILE` を登録する形を表示します。プロファイルを読み、存在と検査 (名前、ファイルの権限、内容) を確かめます。`BRIDGE_OPTIONS` と `-- COMMAND` を加えた場合は、登録するコマンド ラインに、そのままの順で加えます。
 - `COMMAND` は最初の `--mcp` までで、その後ろを接続先のオプションとして扱います。接続先のオプションのうち、空白、引用符、`$`、`\`、`,` など英数字と `_ @ % + = : . / -` 以外の文字を含むものが 1 つでもあれば、接続先のオプションをすべて 1 つの `--args-b64` にします (オプションとその値は分けられないためです)。値は `backscratcher args encode` と同じです。
 - JSON と TOML の文字列は、それぞれの規則でエスケープします。シェルのコマンドは、空白や特殊な文字を含む語を一重引用符で囲みます (POSIX のシェルは語の中の `'` を `'\''` に、PowerShell は `''` にします)。PowerShell で、引用した最初の語は `&` を前に付けます。
-- 書式は、[コーディング エージェントの利用](coding-agents.md) とスキル `backscratcher-connect` の例 (`claude`、`vscode`) に合わせています。`codex`、`copilot`、`agy` の書式は、各エージェントの公開されている設定の形に従ったもので、この文書の例にはありません ([検証済みの範囲](#検証済みの範囲))。
+- 書式は、[利用ガイド](user-guide.md) とスキル `backscratcher-connect` の例 (`claude`、`vscode`) に合わせています。`codex`、`copilot`、`agy` の書式は、各エージェントの公開されている設定の形に従ったもので、この文書の例にはありません ([検証済みの範囲](#検証済みの範囲))。
 
 ## 検証済みの範囲
 
@@ -614,7 +616,7 @@ Table: 検証済みの範囲
 | --- | --- | --- |
 | 接続元の監査ログ: 各操作の記録の項目、秘密の値の伏せ字、`--no-log`、`--log-file`、書き込みの失敗での継続、中継するだけの呼び出しを記録しないこと、`session approve` の答えの記録 | 検証済 | 自動テスト (`internal/bridge`、`internal/session`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
 | チャネルの圧縮: 各レベルの交渉、`--compress off`、接続先の `--no-compress`、`compression` を返さない旧版の接続先と送らない旧版の `bridge`、知らないレベルと共通の方式がない場合、`MCP`・`MCP_PART`・`DATA` の往復、しきい値と縮まないフレーム、`flagCompressed` の不正 (未交渉、対象外の種類、展開後の上限、壊れたペイロード)、回線のバイト数と展開後のバイト数の数え方、標準エラーの行、`session status` の `compression` (再接続の後の合計を含む)、`--compress` の値の検査 | 検証済 | 自動テスト (`internal/channel`、`internal/bridge`、`internal/session`、`cmd/backscratcher`。`backscratcher` の実プロセスどうしの接続を含む)。Linux (WSL2、amd64、Go 1.27.5) |
-| 転送結果の省略 (優先行の 501 件が `truncated: true` と 500 行になり、`deleted` が 501 を数えること) | 検証済 | 自動テスト (`internal/bridge`)。Linux (amd64)、Go 1.27.5 |
+| 転送結果の省略 (`would-delete` の行 501 件が `truncated: true` と 500 行になり、`deleted` が 501 を数えること) | 検証済 | 自動テスト (`internal/bridge`)。Linux (amd64)、Go 1.27.5 |
 | チャネルの圧縮の自動テストの、Windows、macOS、arm64 での実行 | 未検証 | なし |
 | チャネルの圧縮の計測 (プロセス内、1 MiB/s の回線と抑えない回線) と、sshd 経由の計測 (1 MiB/s と抑えない回線) | 検証済 | Linux (WSL2、amd64、Intel Xeon Gold 6254、Go 1.27.5)。sshd 経由は Podman の Oracle Linux 10 のコンテナー (OpenSSH 9.9p1) |
 | チャネルの圧縮の計測 (Windows、macOS、arm64、実際の WAN) | 未検証 | なし |
@@ -625,10 +627,10 @@ Table: 検証済みの範囲
 | 多要素認証やパスワードの入力が要る経路での再接続 | 未検証 | なし |
 | 多段の SSH の実環境での再接続 | 未検証 | なし |
 | Windows と macOS の接続元から sshd 経由の再接続 | 未検証 | なし (自動テストはプロセス内の接続先を使う) |
-| プロファイルの読み込み (未知のキー、名前の検査、必須の `command`、`bridge` の `--` と `--profile` の拒否、ファイルの権限の検査)、オプションの合成と優先、`-- COMMAND` による上書き、`target` の `--args-b64`、`profile list`・`show`・`dir`、`bridge --profile` と `session start --profile` の誤りの終了コード | 検証済 | 自動テスト (`internal/profile`、`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。ファイルの権限の検査は Windows では省く |
+| プロファイルの読み込み (未知のキー、名前の検査、必須の `command`、`bridge` の `--` と `--profile` の拒否、ファイルの権限の検査)、オプションの合成と優先、`-- COMMAND` による上書き、`target` の `--args-b64`、`profile list`・`show`・`dir`、`bridge --profile` と `session start --profile` の誤りの終了コード | 検証済 | 自動テスト (`internal/profile`、`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。ファイルの権限の検査のテストは、Windows では実行しない |
 | 実際の `backscratcher --mcp` を接続先にした `bridge --profile` (`command` の起動、`target` のオプションの反映と、`--allow-write` なしの読み取り専用、`bridge` の `--no-transfer` の反映、`-- COMMAND` による置き換え) | 検証済 | 自動テスト (`cmd/backscratcher`、ビルドした `backscratcher` を接続先の代わりに起動する)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | `session start --detach --profile` による実際のセッションの開始 | 未検証 | なし (引数の展開は `bridge` と同じ実装で、誤りの終了コードだけを自動テストで確かめている) |
-| Windows でのプロファイルのファイルの権限 (DACL) の検査 | 未検証 | なし (`ssh-pass` と共通の検査を使うが、プロファイルでは試験していない) |
+| Windows でのプロファイルのファイルの権限 (DACL) の検査 | 未検証 | なし (検査に使う `ownerdir.OpenTrusted` は `internal/ownerdir` の自動テストで確かめているが、プロファイルを通しては試験していない) |
 | `register` の各 `--agent` の出力 (ゴールデン ファイル)、`--profile`、空白・引用符・`$`・`\` を含む接続先のオプションの `--args-b64`、POSIX のシェルと PowerShell の引用、JSON と TOML のエスケープ、使い方の誤り、スキルの例との一致 (`claude`、`vscode`) | 検証済 | 自動テスト (`cmd/backscratcher`)。CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5)。PowerShell の引用は、文字列の生成だけを確かめる |
 | 生成したコマンドや設定を各エージェント (Claude Code、Codex、Copilot CLI、VS Code、Antigravity) に登録して動かすこと | 未検証 | なし |
 | PowerShell で `claude mcp add NAME -- ...` の `--` が引数として渡ること | 未検証 | なし |

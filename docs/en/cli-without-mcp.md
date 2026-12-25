@@ -159,7 +159,7 @@ Table: Options of backscratcher call
 | `--pretty` | Print the JSON result indented by 2 spaces, without HTML escaping (as `tools --schema` does) |
 | `--field KEY` | Print only the value of the top-level key `KEY` of the structured result. A string is printed as it is, without quotes, with a trailing newline added if missing. Other types are printed as JSON (indented when combined with `--pretty`) |
 
-The tool's JSON result is printed as one line to standard output.  
+A structured result is printed to standard output as one line of JSON. A result with only text (such as that of `help_get`) is printed as it is.  
 It is the same content an agent receives through MCP.  
 Progress goes to standard error.
 
@@ -287,7 +287,7 @@ Names consist of 1 to 32 letters, digits, `.`, `_` or `-`.
 `backscratcher call` accepts `--session NAME` more than once (`--session web --session db`).  
 A comma-separated form such as `--session=web,db` is not accepted.  
 It is taken as one name that contains a comma, and the exit code is 4 when no session has that name.  
-Repeating a name and an empty name are usage errors (exit code 2).
+When it is given more than once, repeating a name and an empty name are usage errors (exit code 2).
 
 Only read-only tools (those whose `readOnlyHint` annotation is true, such as `sys_get_info`, `fs_read` and `job_read`) can be called in several sessions.  
 A tool that writes or runs commands, called in many sessions at once, would change many targets at one time because of a wrong session name or wrong arguments.  

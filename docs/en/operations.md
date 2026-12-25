@@ -303,7 +303,7 @@ Always edit `sudoers` files with `visudo -f /etc/sudoers.d/bsagent` to validate 
 
 ## Approval on the agent side
 
-Mutating tools carry the `destructiveHint` annotation, and read-only tools carry `readOnlyHint` ([Tools Reference](tools.md#tool-annotations)).  
+Mutating tools except `fs_mkdir` and `env_clear` carry the `destructiveHint` annotation, and read-only tools carry `readOnlyHint` ([Tools Reference](tools.md#tool-annotations)).  
 Configure the agent to require user approval before running at least the following tools:
 
 - `exec_run`, `job_start`, `job_write`, `job_stop`
@@ -402,7 +402,7 @@ Initial placement, replacement and removal also work with a read-only target. `d
 
 Update the local `backscratcher` (bridge and session) to the same version as the target. When you update `bin/` of the backscratcher-connect skill, also replace the executables copied from it (such as `~/.local/bin/backscratcher`). If only one side is updated, options and tool inputs may not match, and startup or calls may fail.
 
-In particular, protocol v3 (raw binary framing) is incompatible with protocol v2 and earlier, so mixing them fails during channel negotiation and requires updating both ends together. Direct MCP connections that do not use the channel, and relays given only `--no-transfer`, keep working as plain JSON-RPC even in this combination.
+In particular, protocol v3 (raw binary framing) is incompatible with protocol v2 and earlier, so mixing them fails during channel negotiation and requires updating both ends together. Direct MCP connections that do not use the channel, and relays given only `--no-transfer`, keep working as plain JSON-RPC even in this combination, provided that the target is started with neither `--permit-proxy` nor `--remote-dns`.
 
 After initializing with the target, the bridge compares its own version with the target's (the same string as `--version`). When they differ, it prints the following line on standard error (the session log for session) and appends the same notice to the instructions for the agent (`instructions`). It keeps running. Versions are compared only as strings; which one is newer is not decided.
 
@@ -423,14 +423,13 @@ Table: Items in which only the product name changes
 | Executable name | `<product>` / `<product>.exe` |
 | Release archive name | `<product>-mcp-<version>-bin.{tar.gz,zip}` |
 | Audit log location | Linux: `$XDG_STATE_HOME/<product>/audit.log` (default `~/.local/state/<product>/audit.log`) / Windows: `%LOCALAPPDATA%\<product>\audit.log` |
-| Session state location | Linux: `$XDG_RUNTIME_DIR/<product>/sessions` (`<product>-<uid>/sessions` under the temp directory if unset) / Windows: `%LOCALAPPDATA%\<product>\sessions` |
-| SSH password store | Linux: `~/.config/<product>/ssh-passwords` (`$XDG_CONFIG_HOME` preferred) / Windows: `%AppData%\<product>\ssh-passwords` |
+| Session state location | Linux: `$XDG_RUNTIME_DIR/<product>/sessions` (`<product>-<uid>/sessions` under the temp directory if unset) / macOS: same as Linux (`/tmp/<product>-<uid>/sessions` if `$XDG_RUNTIME_DIR` is unset) / Windows: `%LOCALAPPDATA%\<product>\sessions` |
+| SSH password store | Linux: `~/.config/<product>/ssh-passwords` (`$XDG_CONFIG_HOME` preferred) / macOS: `~/Library/Application Support/<product>/ssh-passwords` / Windows: `%AppData%\<product>\ssh-passwords` |
 | Default target deployment path (`deploy.sh` in the connect skill) | Linux: `/tmp/<product>-<uid>/<product>`, `.local/bin/<product>` / Windows: `%TEMP%/<product>/<product>.exe`, `%LOCALAPPDATA%/Programs/<product>/<product>.exe` |
 | Skill directories | `.agents/skills/<product>-{connect,cli,code-server,vscode-remote-ssh,coding-agents}` |
 | code-server skill installation directories (target) | `~/.local/lib/<product>-code-server`, `~/.local/share/<product>-code-server`, `~/.config/<product>-code-server` |
 | VS Code Remote - SSH skill installation directories (target) | `~/.local/share/<product>-vscode-remote-ssh`, `~/.vscode-server/<product>-cli` |
 | Example MCP registration name and help resource URI | Example `<product>`, `<product>://help/...` |
-| Channel method prefix (`version` remains `1`) | `<product>/channel/` |
 
 The environment variable prefix, the name resolution adapter filename, and the skill environment variable prefix change individually as follows.
 
@@ -444,7 +443,7 @@ Table: Items that change individually
 
 Follow these steps to update across a rename:
 
-1. **Update both ends together**: Because the channel method prefix differs, updating only the agent side (`bridge` or `session`) or only the target (`--mcp`) prevents them from connecting. Stop all active MCP connections and resident sessions, then deploy the `backscratcher` executables to both the client and the target (including the name resolution adapter `libbackscratcher_dns.so` on Linux targets). If the startup command is pinned in `authorized_keys` (`command=`) or `sshd_config` (`ForceCommand`), update the path and executable name there as well.
+1. **Update both ends together**: Because the versions under the old names do not support channel protocol v3 (raw binary framing), updating only the agent side (`bridge` or `session`) or only the target (`--mcp`) prevents them from connecting. Stop all active MCP connections and resident sessions, then deploy the `backscratcher` executables to both the client and the target (including the name resolution adapter `libbackscratcher_dns.so` on Linux targets). If the startup command is pinned in `authorized_keys` (`command=`) or `sshd_config` (`ForceCommand`), update the path and executable name there as well.
 2. **Re-register the MCP server**: Remove the old MCP server registration from the agent and register it again with the `backscratcher` executable and the new server name. Update any agent approval rules or settings that reference the old registration name or help resource URI (`backscratcher://help/...`).
 3. **Rename environment variables**: Old prefixes (`HOST_SHELL_*`, `REMOTE_HANDS_*`) and old skill prefixes (`HSCS_*`, `HSVR_*`) are not read. Update shell profiles, MCP registration configs, wrapper scripts, and CI settings to `BACKSCRATCHER_*`, `BSCS_*`, and `BSVR_*`.
 4. **Move or re-register stored data**:

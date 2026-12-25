@@ -72,7 +72,7 @@ Like `--allow-host` on the target, `--proxy-allow-host` and `--proxy-deny-host` 
 
 - **Client environment variables**: `bridge` honors the client's `HTTP_PROXY`, `HTTPS_PROXY`, and `NO_PROXY` environment variables (and their lowercase variants) at startup, so internet proxies are supported. Target environment variables are never copied to the client. Failed relay connections do not fall back to direct connections or retry automatically.
 - **Target child process environment**: Processes started on the target via `exec_run` and `job_start` first receive the session environment, then have `HTTP_PROXY` and `HTTPS_PROXY` (and their lowercase variants) set to the target relay proxy URL while keeping `NO_PROXY`. Automatic DNS settings, `--unset-env`, and per-call `env` arguments are applied afterward in that order (environment variable names on Windows are case-insensitive).
-- **Precedence in tools**: An explicit `proxy` argument (a proxy URL or `none`) in `net_request_http` takes precedence; when omitted, the target relay proxy and `NO_PROXY` apply (`unix_socket` requests always connect directly). `exec_sudo` follows `sudo`'s own environment preservation rules, so proxy variables are not guaranteed to propagate automatically.
+- **Precedence in tools**: An explicit `proxy` argument (a proxy URL or `none`) in `net_request_http` takes precedence; when omitted, the target relay proxy and `NO_PROXY` apply (requests with `unix_socket` or `connect_to` always connect directly). `exec_sudo` follows `sudo`'s own environment preservation rules, so proxy variables are not guaranteed to propagate automatically.
 - **Scope of restrictions**: This feature does not isolate all OS-level networking. Because `CONNECT` can carry arbitrary TCP streams to allowed ports, permit only the specific hosts and ports required. Any `--allow-host` rules on the target continue to apply to the `net_*` tools.
 
 ### Distinguishing DNS failures from denied destinations
@@ -121,7 +121,7 @@ Use the read-only `proxy_status` tool on `bridge` to inspect the proxy state and
 {"after_seq": 0, "max_events": 20}
 ```
 
-- **Inputs**: `after_seq` (non-negative integer, default `0`) and `max_events` (1–100, default `20`).
+- **Inputs**: `after_seq` (non-negative integer, default `0`) and `max_events` (1–100, default `20`; `0` is the same as omitting it).
 - **Outputs**: The fields in the following table.
 
 Table: proxy_status output

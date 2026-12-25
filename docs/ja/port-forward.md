@@ -97,7 +97,7 @@ Table: 転送の種類ごとの宛先の検査
 | `forward_open` のローカル転送 | 転送の作成時に、許可規則と拒否規則 | 接続ごとに、接続先の `--allow-host` と `--deny-private`、`bridge` から受け取った `deny_cidrs` |
 | SOCKS5 | 接続ごとに、許可規則と拒否規則 | 同上 |
 | 常設のローカル転送 | なし | 同上 |
-| `forward_open` のリモート転送 | 転送の作成時に、許可規則と拒否規則。接続ごとに、実際に接続する IP アドレスを CIDR 規則と照合 | なし |
+| `forward_open` のリモート転送 | 転送の作成時に、許可規則と拒否規則。接続ごとに、実際に接続する IP アドレスを CIDR 規則と照合 (拒否の CIDR 規則は常に、許可の CIDR 規則は宛先が許可のホスト名の規則に一致しない場合だけ) | なし |
 | 常設のリモート転送 | なし | なし |
 
 ### 接続先のオプション
@@ -163,10 +163,10 @@ Table: 転送ツール
 
 ### forward_status
 
-- **入力**: `proxy_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`)。
+- **入力**: `proxy_status` と同じく `after_seq` と `max_events` (1〜100、既定 `20`。`0` は省略と同じ)。
 - **出力**: `state`、`forwards` (`forward_id`、`direction`、`persistent`、`listen_address`、`listen_port`、`host`、`port`、`active_connections`)、`local_allow_hosts`、`remote_allow_hosts`、`local_deny_hosts`、`remote_deny_hosts` (未指定時は空配列)、`local_deny_private` (`--forward-local-deny-private` のとき `true`。無効時は省略。固定範囲は `local_deny_hosts` に含まれる)、`connections`、`active_connections`、`events`、`next_seq`、`truncated`。
 
-`connections` は確立して開いている転送の接続 (常設転送を含む) の配列で、`connection_id` の昇順です。同時接続数の上限 (64) を超えないため打ち切りはありません。
+`connections` は確立して開いている転送の接続 (常設転送を含む) の配列で、`connection_id` の昇順です。非 DNS の同時接続数の上限 (56) を超えないため打ち切りはありません。
 
 Table: connections の項目
 
@@ -225,7 +225,7 @@ Table: forward_status の reason
 ## 上限と終了
 
 - **同時接続数**: [クライアント経由 HTTP プロキシ](client-proxy.md) と [remote-dns](remote-dns.md) と合わせて 1 セッションあたり最大 64 接続です。うち 8 枠は `remote-dns` 専用に予約されるため、ポート転送・HTTP プロキシ・ファイル転送など非 DNS 種別の合計上限は 56 接続です。ファイル転送は、さらに最大 16 接続に制限されます。
-- **待ち受けごとの上限**: ローカル転送と SOCKS5 の待ち受けはそれぞれ 64 接続までを受け付け、超過した接続は閉じて `connection limit reached` (`side` が `bridge`) を記録します。リモート転送で接続先が上限に達した接続は `side` が `target` になります。
+- **待ち受けごとの上限**: ローカル転送と SOCKS5 の待ち受けはそれぞれ 56 接続までを受け付け、超過した接続は閉じて `connection limit reached` (`side` が `bridge`) を記録します。リモート転送で接続先が上限に達した接続は `side` が `target` になります。
 - **転送 (待ち受け) 数**: 常設転送と `forward_open` の合計で 1 セッションあたり最大 16 件です。
 - **タイムアウト**: 宛先への接続確立待ちは 30 秒です。確立後の転送ストリームには無通信タイムアウトはなく、両端のいずれかが閉じるか、`forward_close` を呼び出すか、MCP セッションが終了するまで維持されます。
 - **ハーフ クローズ**: 片方向の終了 (half-close) はそのまま相手側ソケットへ伝達されます。

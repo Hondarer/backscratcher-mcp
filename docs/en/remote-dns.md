@@ -241,7 +241,7 @@ Because a persistent key cannot be created under a volatile key, an administrato
 
 #### Recovery from a forced exit
 
-- **Watcher process**: After adding the settings, `backscratcher` starts its own executable as a watcher process. The watcher waits for `backscratcher` to exit and removes that session's NRPT rule if it still exists. If the session added the loopback default route, it also removes the route unless another running `backscratcher` owns a rule, removes an empty volatile `DnsPolicyConfig` key, and flushes the resolver cache. If a normal exit already removed the settings, it does nothing. The watcher does not inherit the SSH session's standard input and output, and records nothing in the audit log.
+- **Watcher process**: After adding the settings, `backscratcher` starts its own executable as a watcher process. The watcher waits for `backscratcher` to exit and removes that session's NRPT rule if it still exists, and an empty volatile `DnsPolicyConfig` key if there is one. If the session added the loopback default route, it also removes the route unless another running `backscratcher` owns a rule. When it removed any of these, it flushes the resolver cache. If a normal exit already removed the settings, it does nothing. The watcher does not inherit the SSH session's standard input and output, and records nothing in the audit log.
 - **When the watcher cannot be started**: `backscratcher` runs in a Job Object so its child processes end with it, and starts the watcher outside it. When an outer Job Object (such as one sshd creates) does not permit that, `backscratcher` continues without a watcher and writes `remote DNS: the cleanup watcher could not leave the job object (<reason>); if backscratcher is killed, run "backscratcher remote-dns cleanup" as an administrator or restart Windows` to standard error. The settings are still applied.
 - **Manual cleanup**: Run the following in an elevated administrator PowerShell. It removes rules of `backscratcher` processes that no longer run, an empty volatile `DnsPolicyConfig` key, and (when no running `backscratcher` owns a rule) the loopback default route with metric 9999, printing one line per change. Rules of a running `backscratcher` are left in place with `rule <subkey> is in use by backscratcher (pid N); left in place`; when nothing needs cleanup, it prints `nothing to clean up`. Without elevation, it exits with status 1.
 
@@ -371,7 +371,7 @@ flowchart LR
 
 Figure: Flow of restoring the DNS adapter in the patched copy
 
-The patch is inserted immediately before child launches in `out/server-main.js`, `out/vs/workbench/api/node/extensionHostProcess.js`, and `out/vs/platform/agentHost/node/agentHostMain.js`. It retains removal of `NODE_OPTIONS` and other variables and never restores the original `LD_PRELOAD` wholesale. It uses inherited `BACKSCRATCHER_DNS_LIBRARY` and `BACKSCRATCHER_DNS_SOCKET` and sets only the same session's adapter. Values from another session, unsafe ownership or permissions, symbolic links, and stale sockets after disconnect are rejected.
+The patch is inserted immediately before child launches in `lib/vscode/out/server-main.js`, `lib/vscode/out/vs/workbench/api/node/extensionHostProcess.js`, and `lib/vscode/out/vs/platform/agentHost/node/agentHostMain.js` of the patched copy. It retains removal of `NODE_OPTIONS` and other variables and never restores the original `LD_PRELOAD` wholesale. It uses inherited `BACKSCRATCHER_DNS_LIBRARY` and `BACKSCRATCHER_DNS_SOCKET` and sets only the same session's adapter. Values from another session, unsafe ownership or permissions, symbolic links, and stale sockets after disconnect are rejected.
 
 Browser Web extensions, custom DNS APIs, and extension-specific launch paths that remove the variable themselves are not covered.
 
@@ -383,7 +383,7 @@ Check name resolution, environment inheritance, and HTTP proxy destination rules
 
 This tool is published only when `bridge` has `--remote-dns`. It returns the results of the lookups that arrived from the target, up to the latest 100.
 
-- **Inputs**: Like `forward_status`, `after_seq` and `max_events` (1–100, default `20`).
+- **Inputs**: Like `forward_status`, `after_seq` and `max_events` (1–100, default `20`; `0` is the same as omitting it).
 - **Outputs**: `next_seq`, `truncated`, and the fields in the following table.
 
 Table: dns_status output
@@ -397,7 +397,7 @@ Table: dns_status output
 | `active_connections` | Open channel streams, including HTTP proxy and port forwarding |
 | `events` | Lookup events (below) |
 
-Each lookup produces one event with `seq`, `time`, `name`, `family` (`any`, `ipv4`, `ipv6`; omitted when a malformed request gave none), `result`, `reason`, `addresses` (count of resolved addresses, only for `resolved`), and `duration_ms`. The resolved addresses themselves are not recorded.
+Each lookup produces one event with `seq`, `time`, `name`, `family` (`any`, `ipv4`, `ipv6`; omitted when a malformed request gave none), `result`, `reason`, `addresses` (count of resolved addresses, only for `resolved`), and `duration_ms`. The resolved addresses themselves are not recorded. When an A or AAAA query gets `ERR NONAME`, the DNS server of `--remote-dns-listen` makes an additional `any` lookup, so one DNS query produces two events.
 
 Table: dns_status result and reason
 
@@ -434,11 +434,12 @@ Table: Diagnostic checks
 | HTTP `403`, `CONNECT tunnel failed, response 403` | A proxy destination denial, not a DNS failure. Check the reason with `proxy_status` |
 | Ambiguous messages such as `a transport-level failure (DNS, connection, or TLS handshake)` | Do not conclude DNS failure from the message alone; check the actual denial reason with `proxy_status` |
 | Whether a process loaded the adapter | Check the PID's environment and whether `/proc/<pid>/maps` contains `libbackscratcher_dns` |
-| Queries passing through the hook | Setting `BACKSCRATCHER_DNS_TRACE=1` at startup logs host names and address families to standard error (below) |
+| Queries passing through the hook or the DNS server of `--remote-dns-listen` | Setting `BACKSCRATCHER_DNS_TRACE=1` at startup logs host names and address families (record types for the DNS server) to standard error (below) |
 
 Read the output of `BACKSCRATCHER_DNS_TRACE=1` as follows.
 
-- An entry is written before the query is sent, so queries that fail or get no answer are logged too. An empty value logs nothing.
+- The adapter writes an entry before the query is sent, so queries that fail or get no answer are logged too. An empty value logs nothing.
+- The DNS server of `--remote-dns-listen` follows the environment of `backscratcher` itself and logs the response to each query as `remote DNS: <type> <name> -> <response code> answers=<count> truncated=<true or false>`. An empty value logs nothing.
 - Queries falling back to the target's resolver log an extra line: `backscratcher-dns: fallback getaddrinfo <host> family=<n>`.
 - In code-server patched-copy mode, `copilot-runtime` entries appear in code-server output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>`. Including the agent-host copy, there are two lines per query.
 - Entries carry no time, so correlate them by comparing output before and after an action.
@@ -498,7 +499,7 @@ Table: Verified scope on Windows targets
 | Failure cases (second session on same address stops at startup; leftover rule causes immediate lookup failure) | Verified | Same |
 | Next hop of default route (loopback, on-link, or non-forwarding host all allow `getaddrinfo` without external egress; direct outbound connections time out after ~21 s) | Verified | Same |
 | Persistence of settings (after reboot, `Add-DnsClientNrptRule` remains while volatile key, volatile `DnsPolicyConfig`, and ActiveStore route disappear; DNS Client follows volatile rules immediately) | Verified | Same |
-| `--remote-dns-configure` (adding volatile rule and loopback default route, resolution across clients, removal on exit or client kill, cleanup at next start and reboot after target kill, cleanup of manual persistent rule, skipping route when one exists) | Verified | Same |
+| `--remote-dns-configure` (adding volatile rule and loopback default route, resolution across clients, removal on exit or client kill, cleanup at next start and reboot after target kill, cleanup of a persistent rule added by hand with `Add-DnsClientNrptRule` (whose comment is `backscratcher-remote-dns` alone), skipping route when one exists) | Verified | Same |
 | Manual procedure (adding and removing volatile rule, route, and created `DnsPolicyConfig` key) | Verified | Same |
 | Cleanup logic (removing dead-process rules, keeping live-process rules, ignoring other comments, removing empty volatile key, watcher removing only own session's rule), Job Object-detached child detecting parent exit, `remote-dns cleanup` arguments and the error on systems other than Windows and Linux | Verified | Automated tests (`internal/remotedns`, `internal/proc`, `cmd/backscratcher`). CI (GitHub Actions `windows-latest`; registry tests use test key under `HKCU`, real NRPT rule/route/cache flush replaced); the error on systems other than Windows and Linux on `macos-latest` and `macos-26-intel` |
 | Cleanup by watcher after forced exit and `remote-dns cleanup` with real NRPT rule and loopback default route; watcher leaving sshd's Job Object | Unverified | None |

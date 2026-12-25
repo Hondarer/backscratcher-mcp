@@ -14,7 +14,7 @@ To check that the code compiles, run `go build ./...` or `go vet ./...`; they wr
 
 ## Documentation policy
 
-Documents describe the current, final specification. History belongs in `docs/prompts/past/`.
+Documents describe the current, final specification. History belongs in `docs/prompts/` (see [Updating](#updating)).
 
 This applies to `docs/ja/`, `docs/en/`, `README.md`, `docs/README.md`, and every `SKILL.md`.
 

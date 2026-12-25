@@ -192,7 +192,7 @@ Table: プロキシの許可先
 - プロキシの URL には、セッションごとのトークンが含まれます。動いている VS Code Server は起動したときの URL を使い続けるため、`start.sh` は最初に前のセッションの VS Code Server を止めます。
 - 次の宛先への接続は拒否されますが、動作には影響しません: テレメトリ (`mobile.events.data.microsoft.com`、`default.exp-tas.com`、`copilot-telemetry.githubusercontent.com`、Application Insights)、クラウドのメタデータ (`169.254.169.254`、`metadata.google.internal`)。
 - 拡張機能の署名の検証は、CRL・OCSP (`crl3.digicert.com:80`、`ocsp.digicert.com:80`) にも接続しようとします。許可しなくても、署名の検証は成功します。
-- 接続先の名前解決 ([remote-dns](remote-dns.md)) は使いません。VS Code Server は子プロセスの起動時に `LD_PRELOAD` を除くためです。接続先で自分で名前を解決する機能 (Copilot Chat の Web Fetch など) は失敗します。
+- 接続先の名前解決 ([remote-dns](remote-dns.md)) は使いません。`start.sh` は DNS アダプターの環境変数 (`LD_PRELOAD` と `BACKSCRATCHER_DNS_*`) を SSH のセッションに渡さず、VS Code Server も子プロセスの起動時に `LD_PRELOAD` を除くためです。接続先で自分で名前を解決する機能 (Copilot Chat の Web Fetch など) は失敗します。
 
 プロキシを使わない場合、Copilot Chat は動作しません。拡張機能は、VS Code からの中継で導入できます ([拡張機能と表示言語](#拡張機能と表示言語))。
 
@@ -237,8 +237,8 @@ VS Code と同じ版を `place.sh` で配置し直してから接続します ([
 
 `status.sh` は、スキルのプロセス (印のあるもの、[普段の接続との見分け](#普段の接続との見分け)) について、次の場合に警告し、終了コード 1 を返します。
 
-- スキルのプロセスが使う `Stable-*` に、ラッパーのない版がある (agent host か Remote - SSH が取得したもの)。
-- スキルのプロセスが使う版の `code-<COMMIT>` が、`place.sh` のラッパーではない。
+- スキルのプロセスが使う `Stable-*` に、CLI (`code-<COMMIT>`) のない版がある (agent host が取得したと考えられるもの)。
+- スキルのプロセスが使う版の `code-<COMMIT>` が `place.sh` のラッパーではなく、`start.sh --commit` でもその版に固定していない。
 - スキルの agent host が、自分と異なる commit のサーバーを動かしている。
 - スキルのプロセスが動かしているサーバーが、固定された版ではない。
 
@@ -291,7 +291,7 @@ Table: 拡張機能の導入方法
 - VS Code のターミナルは、接続先のシェルで動作します。プロキシを使う場合、ターミナルにも `HTTPS_PROXY` と `NO_PROXY` が渡ります。
 - ターミナルや Copilot CLI に表示される時刻は、接続先の時刻帯 (`/etc/localtime` または `TZ`) に従います。スキルは `TZ` を渡しません。
 - Copilot Chat は、接続先の agent host の下の `copilot-runtime` で動作し、認証は VS Code のサインインを使います。接続先の `~/.copilot` にトークンのファイルは作られません。
-- Copilot CLI をターミナルで使う場合は、[CLI 型 AI コーディング エージェントの導入](coding-agents.md) の手順で `~/.local/bin/copilot` に配置します。VS Code 1.144 のターミナルの PATH には、npm から Copilot CLI を導入しようとする `copilot` (`server/bin/copilot-shim`) が加わるため、PATH でそれより先に見つかる場所に置きます。Copilot CLI の認証情報 (`~/.copilot/config.json`) は、サーバーの版を更新しても引き継がれます。
+- Copilot CLI をターミナルで使う場合は、[CLI 型 AI コーディング エージェントの導入](coding-agents.md) の手順で接続先に転送し、さらに `~/.local/bin/copilot` に実行ファイルかそのリンクを置きます。VS Code 1.144 のターミナルの PATH には、npm から Copilot CLI を導入しようとする `copilot` (`server/bin/copilot-shim`) が加わるため、PATH でそれより先に見つかる場所に置きます。Copilot CLI の認証情報 (`~/.copilot/config.json`) は、サーバーの版を更新しても引き継がれます。
 
 ## 終了と削除
 
@@ -308,7 +308,7 @@ agent host の supervisor (`code-<COMMIT> ... agent host`) は、このあとも
 
 - **セッションの終了時**: セッションを終える前に `cleanup.sh` を実行します。`start.sh` も、起動時に前のセッションの VS Code Server を止めます。
 - **`cleanup.sh` の対象**:
-    - コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから起動したターミナルのシェルのうち、スキルの印があるもの ([普段の接続との見分け](#普段の接続との見分け))。TERM を送り、残ったものに KILL を送ります。
+    - コマンド ラインが `$HOME/.vscode-server` で始まるプロセスと、そこから `bash --init-file` の形で起動したターミナルのシェルのうち、スキルの印があるもの ([普段の接続との見分け](#普段の接続との見分け))。TERM を送り、残ったものに KILL を送ります。ほかの形で起動したシェル (zsh など) は検出しません。
     - 一時ディレクトリ (`TMPDIR`、既定は `/tmp`) の、接続先のユーザーが所有する `code-*` と `vscode-*`。`$HOME/.vscode-server` のプロセスが、印の有無にかかわらず 1 つも残っていないときだけ削除します。
 - **`cleanup.sh` の対象外**:
     - 印のないプロセス (普段の Remote - SSH の接続のサーバー)。残る場合は、その数を表示します。
@@ -338,7 +338,7 @@ Table: 印のないプロセスとラッパーのない版への対応
 | `cleanup.sh` | 印のあるプロセスだけを止め、印のないプロセスは残す |
 | `cleanup.sh --purge` | どちらかがあれば、何も削除しない |
 | `place.sh --prune` | ラッパーのない版は残す。削除する版から動いているプロセスがあれば、何も削除しない |
-| `status.sh` | 印のあるプロセスとないプロセスの数を分けて表示する。ラッパーのない版は、印のあるプロセスが使う場合だけ警告する |
+| `status.sh` | 印のあるプロセスとないプロセスの数を分けて表示する。ラッパーのない版は、印のあるプロセスが使い、CLI がないか `start.sh --commit` でその版に固定していない場合だけ警告する |
 
 `start.sh` が `VS Code Server started outside this skill is running` で終了した場合は、表示されたプロセスを使っている VS Code のウィンドウ (普段の Remote - SSH の接続) を閉じ、そのサーバーが終了してから、`start.sh` を起動し直します。  
 サーバーは、ウィンドウを閉じた後も、再接続の待ち時間のあいだ残ります ([終了と削除](#終了と削除))。  
@@ -348,9 +348,9 @@ Table: 印のないプロセスとラッパーのない版への対応
 
 ## 検証済みの範囲
 
-次の環境で確認しました。
+表の行に環境を書いていないものは、次の環境で確認しました。
 
-- **接続先**: Podman コンテナー (`--network none`)。Oracle Linux 10.2 / x86_64 / glibc 2.39、OpenSSH 9.9p1。bridge から `podman exec -i` の標準入出力で接続しました。SSH の標準入出力 (`ssh -T`) を経由する接続は、この確認に含みません。
+- **接続先**: Podman コンテナー (`--network none`)。Oracle Linux 10.2 / x86_64 / glibc 2.39、OpenSSH 9.9p1。bridge から `podman exec -i` の標準入出力で接続しました。SSH の標準入出力 (`ssh -T`) を経由する接続は、この環境での確認に含みません。
 - **接続元**: WSL2 上のエージェントと bridge。
 - **VS Code**: Windows の VS Code 1.144.0 (commit `2c33b50b16c472efe58357d1d2a8a5414bc23fbf`) と 1.144.1 (commit `261c84cb1eddf11235f9e2c921425e9663fbe556`)、Remote - SSH 0.128.0、OpenSSH_for_Windows 9.5p2、Windows PowerShell 5.1。
 

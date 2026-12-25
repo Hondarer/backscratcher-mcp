@@ -49,7 +49,7 @@ backscratcher --version
 
 - **`bridge`**: Local relay subcommand that connects to `backscratcher` on the target ([Transfer with the local machine (bridge)](client.md#transfer-with-the-local-machine-bridge)). `bridge` and `session start` record locally handled operations in the [local audit log](client.md#local-audit-log) (`--log-file`, `--log-max-bytes`, `--no-log`), and `--reconnect` and `--reconnect-timeout` restore the connection after a loss ([Reconnect](client.md#reconnect---reconnect)).
 - **`connect`**: Subcommand for the `ProxyCommand` of `ssh` that relays the SSH connection through an SSH route proxy (HTTP `CONNECT`) ([SSH route proxy (connect)](client.md#ssh-route-proxy-connect)).
-- **`ssh-pass`, `ssh`, `scp`**: `ssh-pass` stores passwords for password-authenticated SSH servers. `bridge` (for the `ssh` it starts) and `backscratcher ssh` pass stored passwords to `ssh` through `SSH_ASKPASS`. `backscratcher ssh` and `backscratcher scp` wrap `ssh` and `scp`; placed under the names `ssh` and `scp`, the executable behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).
+- **`ssh-pass`, `ssh`, `scp`**: `ssh-pass` stores passwords for password-authenticated SSH servers. `bridge` and `session start` (for the `ssh` they start) and `backscratcher ssh` pass stored passwords to `ssh` through `SSH_ASKPASS`. `backscratcher ssh` and `backscratcher scp` wrap `ssh` and `scp`; placed under the names `ssh` and `scp`, the executable behaves the same without the subcommand (for VS Code's `remote.SSH.path`). See [Storing SSH passwords (ssh-pass)](ssh-password.md).
 - **`session`, `call`, `tools`**: Let agents that cannot register MCP servers use the target's tools through shell commands ([Use from the shell (session, call, tools)](client.md#use-from-the-shell-session-call-tools)). `call` changes output shape with `--pretty` (indented JSON) and `--field KEY` (value of a top-level key only). Given `--session NAME` more than once, it calls only read-only tools in several sessions and prints one JSON object keyed by session name. For the exit codes in this case, see [Calling in several sessions](cli-without-mcp.md#calling-in-several-sessions). `session start --verbose` records use of the kept tool list in the session log.
 - **`completion`**: Prints the completion script for bash, zsh, fish, or PowerShell to standard output (see [Shell completion](cli-without-mcp.md#shell-completion)). A missing or unknown shell exits with code 2.
 - **`args`**: Makes values for `--args-b64` ([Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)).
@@ -70,7 +70,7 @@ Table: Exit codes
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Success, including explicit help and the version. Also when `--mcp`, `bridge` or a foreground `session start` stops on SIGINT or SIGTERM |
+| 0 | Success, including explicit help and the version. Also when `--mcp`, `bridge` or a foreground `session start` stops on SIGINT or SIGTERM, and when `--mcp` stops on SIGHUP on Unix |
 | 1 | A failure while running (including an error reported by a tool) |
 | 2 | Wrong usage |
 | 4 | No session, or the connection to the session or the target was lost |
@@ -98,7 +98,7 @@ Table: Startup options
 | `--max-jobs` | Integer, 0 or more (`0` = no limit) | `32` | Maximum number of running `job_start` jobs, including PTY jobs (finished jobs are not counted) ([Restriction options](operations.md#restriction-options)) |
 | `--max-exec` | Integer, 0 or more (`0` = no limit) | `16` | Maximum number of `exec_run` and `exec_sudo` calls running at once (fixed commands that investigation tools start internally are not counted) ([Restriction options](operations.md#restriction-options)) |
 | `--timeout` | Duration (e.g., `90s`, `5m`) | `1m` | Timeout used when `timeout_sec` is omitted |
-| `--max-timeout` | Duration | `30m` | Cap of every time argument of the tools (`timeout_sec`, `wait_sec`, `idle_ms`, `timeout_ms`, including the specified `timeout_sec` of `job_start`); it must be at least `--timeout`. A larger value is an input error ([argument ranges](tools.md#output-limits)) |
+| `--max-timeout` | Duration | `30m` | Cap of every time argument of the tools (`timeout_sec`, `wait_sec`, `idle_ms`, `timeout_ms`, including the specified `timeout_sec` of `job_start`); it must be at least `--timeout`. Only `wait_sec` of `job_read` is not covered: its cap is fixed at 300 seconds. A larger value is an input error ([argument ranges](tools.md#output-limits)) |
 | `--windows-shell` | `cmd`, `powershell`, `pwsh` | `powershell` | Default shell on Windows when `shell` is omitted |
 | `--init-command` | Command line | | Setup run once in the background after the client connects; the environment variables it changes are stored in the same session environment as `env_init` ([Session environment](session-env.md#startup-initialization)) |
 | `--init-shell` | Windows: `cmd`, `powershell`, `pwsh`. Linux: `sh`, `bash`, `pwsh` | Default shell | Shell that interprets `--init-command` (requires `--init-command`) |
@@ -169,7 +169,7 @@ Table: Input, output and exit
 | Standard error | Writes diagnostic messages such as startup errors |
 | Working directory | Current working directory at startup (typically the user's home directory over SSH) |
 | End of standard input | By default treated as an SSH disconnect: requests in progress are cancelled and `backscratcher` exits. With `--finish-on-eof`, it writes the responses to all requests already read first (waiting up to each tool's timeout) |
-| Normal exit | At the end of standard input, or upon receiving `SIGINT` or `SIGTERM` (exit code 0) |
+| Normal exit | At the end of standard input, or upon receiving `SIGINT` or `SIGTERM` (on Unix also `SIGHUP`) (exit code 0) |
 | Abnormal exit | When standard input ends with requests left unanswered, `backscratcher` prints their number to standard error and exits with code 1 |
 | Cleanup on exit | Terminates all running jobs and commands and closes port forwarding, client proxy, and `remote-dns` listeners (also deleting the proxy URL file and the `remote-dns` temporary directory) |
 
@@ -216,7 +216,7 @@ In read-only mode the target hides tools that do not carry the `readOnlyHint` an
 
 While it runs read-only, the target adds the following guidance to the `instructions` of the `initialize` result:
 
-- Changing files, running commands and write transfers need the target option `--allow-write`
+- Changing files, running commands, session environment changes and write transfers need the target option `--allow-write`
 - The agent must not try workarounds but tell the user
 
 The `restrictions` of `sys_get_info`, and the restrictions table of `help_get` when the topic is omitted (`overview`) or is `limits`, list a `Read-only (default)` entry. The `policy` topic does not include that table.
@@ -229,7 +229,7 @@ Initial placement, replacement and removal of `backscratcher` work with a read-o
 
 ### User confirmation (--confirm)
 
-Prompts the user for approval via MCP elicitation before running matching tools, and executes the call only if approved (accepts the same selector syntax as `--tools`). `destructive` is the mutating tools that carry `destructiveHint`, including `fs_chmod` (not published on Windows).
+Prompts the user for approval via MCP elicitation before running matching tools, and executes the call only if approved (accepts the same selector syntax as `--tools`). `destructive` is every mutating tool, that is, every tool without the `readOnlyHint` annotation. It includes `fs_chmod` (not published on Windows) and also tools whose `destructiveHint` is false, such as `fs_mkdir` and `env_clear`.
 
 - For clients using protocol version `2026-07-28`, `backscratcher` returns an `inputRequests` confirmation prompt in the tool result per SEP-2322 (multi round-trip requests). When the client resends the call with the user's response, `backscratcher` verifies the HMAC-signed `requestState` (bound to a per-startup secret, the tool name, the exact arguments, and the state of the targets when the user was asked; see [Checking the target](tools.md#checking-the-target)) before executing the tool.
 - For clients on other supported protocol versions, the SDK sends an `elicitation/create` request to the client and waits for the response before continuing.
@@ -268,8 +268,8 @@ Validates programs launched by `exec_run`, `job_start`, `exec_sudo`, and `env_in
 - When `--allow-command` is set, the base name of the executable (on Windows, lowercased and stripped of extensions such as `.exe`) must match at least one configured glob. When `argv[0]` includes a directory (such as `/usr/bin/git`), it is allowed only if it is the same file that `backscratcher` finds for that name through `PATH` (`/tmp/git` and `./git` are rejected).
 - Using `command` (shell command lines) requires the shell itself (`sh`, `bash`, `cmd`, `powershell`, `pwsh`) to be allowed. Because allowing a shell permits running arbitrary commands through it, omit shells from `--allow-command` and have the agent pass `argv` when restricting runnable binaries.
 - `exec_sudo` requires both `sudo` and `sh` to be allowed.
-- On Linux this also applies to the administrative tools. `svc_list`, `svc_status`, and `svc_control` start `systemctl`, `log_query` starts `journalctl`, and `proc_kill` with `sudo` starts `kill`, so these programs need to be allowed. A call with `sudo` also needs `sudo` to be allowed (not when running as root, which starts no `sudo`). Unit names are passed after `--`.
-- The administrative tools on Windows start no external program and are not covered.
+- On Linux this also applies to the administrative tools. `svc_list`, `svc_status`, and `svc_control` start `systemctl`, `log_query` starts `journalctl`, `sched_list` starts `systemctl` when `source` is omitted, `all` or `systemd`, and `proc_kill` with `sudo` starts `kill`, so these programs need to be allowed. A call with `sudo` also needs `sudo` to be allowed (not when running as root, which starts no `sudo`). Unit names are passed after `--`.
+- Of the administrative tools on Windows, only `sched_list` is covered. It starts `schtasks` when `source` is omitted, `all` or `windows`, so `schtasks` needs to be allowed. `log_query` starts `wevtutil`, but this is not checked.
 - `--deny-command` rejects calls whose command string (or space-joined `argv`) matches a regular expression. Because command strings can be rephrased, use `--deny-command` as a safeguard against accidental commands rather than a security boundary. Only the command that is launched is checked; standard input to a shell (`stdin`) and input to a running job (`input` of `job_write`) are not.
 
 ### Network destinations (--allow-host)
@@ -289,7 +289,7 @@ A destination permitted only by a CIDR range is checked by name and, just before
 
 A `net_request_http` that goes through a proxy from the environment, the client proxy, or the `proxy` argument checks the request host name against name resolution on the target. The connection to an environment proxy or the client proxy is not checked, while a `proxy` argument URL is checked against `--allow-host`. `unix_socket`, `connect_to`, and `proxy` set to `none` connect directly. The address the proxy resolves and connects to is not checked.
 
-When a deny range is set (`--deny-private`) and that host name cannot be resolved on the target (the lookup fails, or it returns no addresses), `--deny-unresolved` refuses the request with `cannot resolve <host> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`. When the flag is omitted, the request is sent and the tool call records `result.reason` `unresolved: denied ranges not checked`. A literal IP address is not treated this way. With no `--deny-private`, `--deny-unresolved` does nothing. Redirects are checked the same way. When requests to several unresolved destinations are sent on, `result.reason` is that of the last one.
+When a deny range is set (`--deny-private`) and that host name cannot be resolved on the target (the lookup fails, or it returns no addresses), `--deny-unresolved` refuses the request with `cannot resolve <host> locally to check it against the denied ranges (--deny-unresolved); the upstream proxy would resolve it`. When the flag is omitted, the request is sent and `result.reason` of the `tool_call` record in the audit log is `unresolved: denied ranges not checked` (the tool result does not include it). A literal IP address is not treated this way. With no `--deny-private`, `--deny-unresolved` does nothing. Redirects are checked the same way. When requests to several unresolved destinations are sent on, `result.reason` is that of the last one.
 
 The direct-connection check also applies to the destinations of port forwarding on the target (`forward_open` and SOCKS5). A connection it refuses is reported as not allowed (`not_allowed`, SOCKS5 reply 0x02, `denied` in the audit log), the same as a destination refused by name.
 
@@ -339,7 +339,7 @@ Because writing redacted file output back via `fs_write` would overwrite secrets
 Policy flags validate tool arguments only; they do not enforce OS-level sandboxing.
 
 - When the `exec` group is enabled, spawned commands can access files and the network directly. To enforce strict boundaries, exclude `exec` via `--tools` or restrict runnable executables via `--allow-command`.
-- Changing `PATH` through the session environment or `exec_run`'s `env` argument can make a name allowed by `--allow-command` refer to a same-named program in another location. A session change applies to all later `exec_run` and `job_start` calls.
+- With `--allow-command`, changes to `PATH` and similar variables through the `env` argument and `env_init` are refused ([Allowed commands and environment variables](operations.md#allowed-commands-and-environment-variables)). `exec_run` and `job_start` use the `PATH` of startup (including changes by `--init-command`), and do not run an `argv[0]` that differs from the file found through that `PATH`. However, programs that an allowed program starts in turn are not checked.
 - `--deny-command` checks only the command string that is launched, so do not rely on it as a security boundary ([Commands](#commands---allow-command---deny-command)).
 - Masking is a pattern match on the result strings. A base64 read by `fs_read` is refused when its content matches, but a read that splits the pattern with `offset` and `max_bytes`, or a command run through `exec_run` that transforms the content before printing it, is not prevented.
 - Where hard privilege isolation is required, run `backscratcher` under a dedicated low-privilege OS user (see the [Operations Guide](operations.md)).
@@ -374,7 +374,7 @@ Table: Progress notifications on the target
 | `search_grep` | During the search | Number of notifications | 0 (the message includes how many files were scanned) |
 | `search_find`, `fs_manifest` | During the walk | Entries visited | 0 |
 | `archive_list`, `archive_read` | While reading entries | Number of entries | 0 |
-| `log_read_file` | While reading log files | Lines read (the message names the file) | 0 |
+| `log_read_file` | While reading log files | Lines read (the message is `file <number> of <total>: <path>`, or `reading log files` while `merge` reads) | 0 |
 | `env_init` | While the setup command runs | Elapsed seconds | 0 |
 
 `exec_run`, `job_start`, `env_init`, and `env_clear` also report elapsed seconds as `progress`, with `total` 0, while they wait for startup initialization (`--init-command`) to finish.
@@ -575,7 +575,7 @@ Table: Verified scope
 | Default read-only mode (hiding the modifying tools without `--allow-write`, the error of a write transfer, the limits of `net_request_http` and `net_exchange`, the note in `instructions`, the display in `restrictions` and `help_get`) and publishing the tools with `--allow-write` together with `--tools`, `--allow-path` and `--confirm` | Verified | Automated tests (`go test ./cmd/backscratcher ./internal/policy ./internal/server ./internal/transfer ./internal/bridge`). Linux (amd64) |
 | Unit and integration tests across all packages (startup options, policy, tools, session environment, audit log, bridge, session, CLI) | Verified | Automated tests (`go test ./...`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS); `ubuntu-latest` includes `-race`) |
 | `--deny-private` (unrestricted by default), audit-log `session_id` and `pid`, `call_id`, `result`, same-day rotation with `--log-max-bytes`, and owner-only file permissions | Verified | Automated tests (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`). The CI matrix is the row above |
-| Password-authenticated `exec_sudo` and systemd system unit `svc_control` | Verified | CI (GitHub Actions `ubuntu-latest`) |
+| Password-authenticated `exec_sudo` and systemd system unit `svc_control` | Verified | CI (GitHub Actions). `exec_sudo` on `ubuntu-latest` (sudo-rs) and `ubuntu-24.04` (traditional sudo), `svc_control` on `ubuntu-latest` |
 | Windows-specific features (ConPTY, Windows services, event logs, registry, DACL) | Verified | CI (GitHub Actions `windows-latest`, Windows Server 2025) and Windows 11 (amd64) real/virtual machines |
 | Automated tests of `bridge` and local subcommands on macOS | Verified | CI (GitHub Actions `macos-latest` (`macos-26-arm64`, arm64) and `macos-26-intel` (amd64 macOS)) |
 | Real-machine SSH connections from macOS (beyond automated tests) | Unverified | None |

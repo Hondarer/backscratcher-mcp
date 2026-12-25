@@ -72,7 +72,7 @@ Figure: クライアント経由 HTTP プロキシの通信経路
 
 - **接続元の環境変数**: `bridge` は起動時の `HTTP_PROXY`、`HTTPS_PROXY`、`NO_PROXY` (および小文字版) を参照し、インターネット向けプロキシ経由の通信にも対応します。接続先の環境変数は接続元へ引き継がれません。中継失敗時に直接接続へ自動で切り替えたり再試行したりすることはありません。
 - **接続先子プロセスへの環境変数設定**: `exec_run` および `job_start` で起動するプロセスには、セッション環境の適用後に `HTTP_PROXY` と `HTTPS_PROXY` (および小文字版) へ接続先中継プロキシの URL を自動設定し、`NO_PROXY` は維持します。続けて DNS の自動設定、`--unset-env`、ツール引数の `env` の順に適用します (Windows では環境変数名の大文字・小文字を区別しません)。
-- **各ツールの優先順位**: `net_request_http` で `proxy` 引数 (プロキシ URL または `none`) を明示指定した場合はその指定が優先され、省略時は接続先中継プロキシ設定と `NO_PROXY` に従います (`unix_socket` 指定時は直接接続します)。`exec_sudo` は `sudo` 自身の環境変数引き継ぎ規則に従うため、プロキシ環境変数が自動伝播するとは限りません。
+- **各ツールの優先順位**: `net_request_http` で `proxy` 引数 (プロキシ URL または `none`) を明示指定した場合はその指定が優先され、省略時は接続先中継プロキシ設定と `NO_PROXY` に従います (`unix_socket` または `connect_to` の指定時は直接接続します)。`exec_sudo` は `sudo` 自身の環境変数引き継ぎ規則に従うため、プロキシ環境変数が自動伝播するとは限りません。
 - **制限の範囲**: 本機能は OS 全体の通信を隔離しません。`CONNECT` は許可されたポートへの任意の TCP ストリームを中継できるため、必要な宛先とポートのみを許可してください。接続先の `--allow-host` はネットワーク ツール (`net_*`) に対する制限として引き続き適用されます。
 
 ### DNS と許可対象外の切り分け
@@ -121,7 +121,7 @@ Invoke-WebRequest -UseBasicParsing -Proxy "http://$($u.Authority)" -ProxyCredent
 {"after_seq": 0, "max_events": 20}
 ```
 
-- **入力**: `after_seq` (0 以上の整数、既定 `0`)、`max_events` (1〜100、既定 `20`)。
+- **入力**: `after_seq` (0 以上の整数、既定 `0`)、`max_events` (1〜100、既定 `20`。`0` は省略と同じ)。
 - **出力**: 次の表の項目。
 
 Table: proxy_status の出力
@@ -152,7 +152,7 @@ Table: proxy_status の出力
 - 1 つの接続 (HTTP の要求ストリームまたは `CONNECT`) の試行につき、確立 (`allowed`) または失敗 (`denied` / `failed`) のイベントを 1 件記録します。HTTP の要求ストリームでは、最初の要求に応答が届いた時点で `allowed` が決まります。
 - 確立した接続の終了時には、同じ `connection_id`、`host`、`port` に加え、`reason`、`duration_ms` (確立から終了までのミリ秒)、`bytes_to_destination`、`bytes_from_destination` を持つ `closed` のイベントを 1 件記録します。確立イベントの `seq` を `after_seq` に渡すと、`closed` を含む後続イベントだけを読めます。失敗と拒否の接続に `closed` はありません。
 - HTTP の要求ストリームの 2 件目以降の要求を宛先の規則で拒否した場合は、新しい `connection_id` で `denied` のイベントを 1 件記録し、そのストリームを閉じます ([平文の HTTP の接続の再利用](#平文の-http-の接続の再利用))。
-- `connection_id` はポート転送と共通のカウンターから試行開始時に採番され、上限到達や認証失敗による拒否にも付きます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` と `closed` では省略します。
+- `connection_id` はポート転送と共通のカウンターから試行開始時に採番され、上限到達による拒否や認証失敗にも付きます。`side` は拒否または失敗が決まった側 (`bridge` または `target`) で、`allowed` と `closed` では省略します。
 
 接続の試行のイベント (`allowed`、`denied`、`failed`) の `reason` は、次の固定文字列のいずれかです。
 
