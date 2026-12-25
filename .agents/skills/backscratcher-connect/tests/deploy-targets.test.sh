@@ -16,7 +16,8 @@ cat >"$T/scripts/remote.sh" <<'EOF'
 #!/bin/sh
 # Logs "ROUTE|COMMAND" (a PowerShell command decoded) and answers by the kind of command. The upload reads its
 # standard input; STUB_FAIL_UPLOAD makes an upload to a path containing that text fail before it writes (for a
-# Linux target: its directory is reported as unsafe by the prepare command).
+# Linux target: its directory is reported as unsafe by the prepare command), and STUB_CUT_UPLOAD makes one fail
+# while it writes.
 cmd=$2
 case $cmd in
 *-EncodedCommand*)
@@ -56,6 +57,9 @@ C:\\Users\\u\\AppData\\Local$(printf '\r')
 	fi
 	cat >/dev/null
 	echo writing
+	if [ -n "${STUB_CUT_UPLOAD:-}" ] && printf '%s' "$text" | grep -q -F -e "$STUB_CUT_UPLOAD"; then
+		exit 1
+	fi
 	echo "$STUB_SUM"
 	;;
 *'sed "s/^/v:/"'*) echo "v:backscratcher test" ;;
@@ -94,7 +98,7 @@ has 'Test-Path -LiteralPath (Split-Path $p) -PathType Container' && ok "Windows:
 if [ -s "$T/raw" ] && ! grep -v -E '^powershell -NoProfile -NonInteractive -EncodedCommand [A-Za-z0-9+/=]+$' "$T/raw" | grep -q .; then ok "Windows: every command is one line of Base64"; else bad "Windows: a command is not a one-line EncodedCommand"; sed 's/^/     /' "$T/raw"; fi
 
 # 2. Windows, default paths: %TEMP% and %LOCALAPPDATA% from the target, with CR and backslashes normalized; a failure
-# of the first path (nothing written) leads to the second, and a .new file is not left behind.
+# of the first path (nothing written) leads to the second, and nothing is removed there.
 STUB_FAIL_UPLOAD=Temp/backscratcher/backscratcher.exe
 export STUB_FAIL_UPLOAD
 if run hop windows-amd64 && grep -q '^deployed: C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe (version test' "$T/out"; then
@@ -103,7 +107,18 @@ else
 	bad "Windows: no switch to the second default path"; show
 fi
 grep -q "skipped\|could not install at C:/Users/u/AppData/Local/Temp/backscratcher/backscratcher.exe" "$T/err" && ok "Windows: the first path's failure is reported" || bad "Windows: no failure message for the first path"
+has '[IO.File]::Delete($f)' && bad "Windows: a removal was sent although nothing was written" || ok "Windows: nothing is removed when nothing was written"
 unset STUB_FAIL_UPLOAD
+# An upload that breaks while writing leaves a .new file, which is removed; a binary installed before is not.
+STUB_CUT_UPLOAD=Temp/backscratcher/backscratcher.exe
+export STUB_CUT_UPLOAD
+if run hop windows-amd64 && grep -q '^deployed: C:/Users/u/AppData/Local/Programs/backscratcher/backscratcher.exe (version test' "$T/out" &&
+	has "\$p = 'C:/Users/u/AppData/Local/Temp/backscratcher/backscratcher.exe'; foreach (\$f in @( (\$p + \".new\"))) { try { [IO.File]::Delete(\$f) }"; then
+	ok "Windows: the .new file of a broken upload is removed"
+else
+	bad "Windows: no removal of the .new file of a broken upload"; show
+fi
+unset STUB_CUT_UPLOAD
 if run hop windows-amd64 && grep -q '^deployed: C:/Users/u/AppData/Local/Temp/backscratcher/backscratcher.exe (version test' "$T/out"; then
 	ok "Windows: the first default path is used when it works"
 else

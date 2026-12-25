@@ -92,11 +92,12 @@ func TestProfileShowRefusesWritableFile(t *testing.T) {
 }
 
 // The bridge started with --profile reaches a real backscratcher as the target: the profile's
-// command starts it, and its target options (--allow-path, through --args-b64) take effect and the target stays read-only by default.
+// command starts it, its target options (--allow-path, through --args-b64) take effect, and the target
+// stays read-only by default. A COMMAND on the line replaces the command and the target options.
 func TestBridgeProfileStartsTargetWithOptions(t *testing.T) {
 	binary := build(t)
 	command, _ := json.Marshal([]string{binary, "--mcp", "--no-log"})
-	target, _ := json.Marshal([]string{"--allow-path", "a b"})
+	target, _ := json.Marshal([]string{"--allow-path", "only here"})
 	profileFixture(t, map[string]string{"fake": `{"command":` + string(command) + `,"bridge":["--no-transfer"],"target":` + string(target) + `}`})
 
 	for _, tt := range []struct {
@@ -131,33 +132,44 @@ func TestBridgeProfileStartsTargetWithOptions(t *testing.T) {
 			send(map[string]any{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": map[string]any{"protocolVersion": "2025-06-18", "capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "profile-test", "version": "1"}}})
 			send(map[string]any{"jsonrpc": "2.0", "method": "notifications/initialized"})
 			send(map[string]any{"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-			got := make(chan string, 1)
+			send(map[string]any{"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": map[string]any{"name": "sys_get_info", "arguments": map[string]any{}}})
+			got := make(chan map[int]string, 1)
 			go func() {
 				sc := bufio.NewScanner(stdout)
 				sc.Buffer(nil, 4<<20)
+				answers := map[int]string{}
 				for sc.Scan() {
 					var m struct {
 						ID *int `json:"id"`
 					}
-					if json.Unmarshal(sc.Bytes(), &m) == nil && m.ID != nil && *m.ID == 2 {
-						got <- sc.Text()
-						io.Copy(io.Discard, stdout)
-						return
+					if json.Unmarshal(sc.Bytes(), &m) == nil && m.ID != nil && *m.ID >= 2 {
+						if answers[*m.ID] = sc.Text(); len(answers) == 2 {
+							got <- answers
+							io.Copy(io.Discard, stdout)
+							return
+						}
 					}
 				}
-				got <- ""
+				got <- answers
 			}()
 			select {
-			case list := <-got:
+			case answers := <-got:
+				list, info := answers[2], answers[3]
 				if !strings.Contains(list, `"fs_read"`) {
 					t.Fatalf("no tool list (stderr: %s): %.200s", stderr.String(), list)
 				}
-				// The first case runs with the profile's target options and no --allow-write: read-only by default.
+				if !strings.Contains(info, `"restrictions"`) && tt.name == "profile command" || !strings.Contains(info, `"hostname"`) {
+					t.Fatalf("no answer of sys_get_info (stderr: %s): %.300s", stderr.String(), info)
+				}
+				// The first case runs without --allow-write: read-only by default.
 				if tt.name == "profile command" && strings.Contains(list, `"fs_write"`) {
-					t.Error("the target options of the profile were not applied (the target must be read-only by default)")
+					t.Error("the target must be read-only by default")
 				}
 				if tt.name != "profile command" && !strings.Contains(list, `"fs_write"`) {
-					t.Error("a COMMAND on the command line must not use the target options of the profile")
+					t.Error("the COMMAND on the command line was not used")
+				}
+				if limited := strings.Contains(info, "only here"); limited != (tt.name == "profile command") {
+					t.Errorf("--allow-path of the profile applied: %v; %.2000s", limited, info)
 				}
 				if tt.name != "profile command" && strings.Contains(list, `"transfer_push"`) {
 					t.Error("the bridge options of the profile (--no-transfer) were not applied")

@@ -346,7 +346,8 @@ func TestFsReadTailLinesEdgeCases(t *testing.T) {
 		}
 	}
 
-	// A long file whose tail spans several backward chunks.
+	// The tail of a long file, with its line numbers (tools.TestTailStartAcrossChunks covers a tail of
+	// several backward chunks).
 	var sb strings.Builder
 	for i := range 20000 {
 		fmt.Fprintf(&sb, "%05d %s\n", i, strings.Repeat("z", 30))
