@@ -273,7 +273,8 @@ check_names() {
 	if ssh -F "$T/ssh_config" -T "$host_alias" 'tasklist /nh' >"$out" 2>"$err" </dev/null; then
 		echo "note: tasklist works in this logon"
 	else
-		echo "note: tasklist is refused in this logon: $(tr -d '\r' <"$err" | head -n 1)"
+		# Lines that start with ** are warnings of ssh.
+		echo "note: tasklist fails in this logon: $(tr -d '\r' <"$err" | grep -v '^\*\*' | tr '\n' ' ')"
 	fi
 	"$client" session start --detach --session "$sess" -- ssh -F "$Tm/ssh_config" -T "$host_alias" "$1" --mcp >"$out" 2>"$err" || fail "session start"
 	for t in net_list_listeners net_list_connections; do
