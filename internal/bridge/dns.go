@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
@@ -15,4 +16,33 @@ func registerDNSTools(srv *mcp.Server, g *remotedns.Gateway) {
 		out, err := g.Status(in)
 		return nil, out, err
 	})
+}
+
+// dnsNoticeMiddleware sends an agent's session the target's notice about remote-dns (see dns_status)
+// once, when the agent first sets a log level. The target sends its own message when the bridge sets
+// the target's level, which is before any agent is connected, so no agent gets that one.
+func (r *Relay) dnsNoticeMiddleware(next mcp.MethodHandler) mcp.MethodHandler {
+	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+		res, err := next(ctx, method, req)
+		if err != nil || method != "logging/setLevel" {
+			return res, err
+		}
+		ss, ok := req.GetSession().(*mcp.ServerSession)
+		notice := r.dns.Notice()
+		if !ok || notice == "" {
+			return res, nil
+		}
+		r.mu.Lock()
+		sent := r.noticed[ss]
+		r.noticed[ss] = true
+		r.mu.Unlock()
+		if !sent {
+			// The same form as the target's own message (tools.Notifier).
+			lctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = ss.Log(lctx, &mcp.LoggingMessageParams{Level: "warning", Logger: "backscratcher",
+				Data: map[string]any{"event": "remote_dns", "tool": "", "message": notice}})
+		}
+		return res, nil
+	}
 }

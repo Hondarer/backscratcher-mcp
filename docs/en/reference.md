@@ -460,7 +460,7 @@ Table: Log notifications
 
 - Nothing is sent until the client sets a level with `logging/setLevel`, and notifications below that level are not sent. When a request of protocol `2026-07-28` carries a level in `_meta` (`io.modelcontextprotocol/logLevel`), the events inside that request are filtered by that level.
 - Events of the same kind are sent at most once per 10 seconds. Events of that kind in between are not reported (the audit log still records the calls).
-- remote-dns without its adapter is reported once, when the client sets a level.
+- remote-dns without its adapter is reported when the client sets a level. Through `bridge`, the bridge reports the same text as `notice` of `dns_status`, once per client session, when that session first sets a level.
 - Jobs stopped because the session ends are not reported.
 
 ## Audit log

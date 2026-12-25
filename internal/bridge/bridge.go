@@ -441,6 +441,7 @@ type Relay struct {
 
 	mu       sync.Mutex
 	sessions map[*mcp.ServerSession]bool
+	noticed  map[*mcp.ServerSession]bool // sessions that were sent the remote-dns notice
 	routes   map[string]progressRoute
 	nextID   uint64
 	closed   bool
@@ -489,7 +490,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	r := &Relay{local: local, opt: opt, cancel: cancel, audit: opt.Audit, started: time.Now(), sessions: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
+	r := &Relay{local: local, opt: opt, cancel: cancel, audit: opt.Audit, started: time.Now(), sessions: map[*mcp.ServerSession]bool{}, noticed: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
 	if local.Confirm != nil {
 		r.local.Confirm = r.auditedConfirm(local.Confirm)
 	}
@@ -582,18 +583,23 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}
 	r.srv = mcp.NewServer(&mcp.Implementation{Name: "backscratcher", Title: "backscratcher (bridge)", Version: remoteVersion(init)}, sopt)
 
+	// Held from before the list is fetched, so that a tools/list_changed that arrives meanwhile drops
+	// this list and is not lost.
+	r.toolsMu.Lock()
 	tools, err := r.relayTools(ctx, cs)
+	if err == nil {
+		r.toolsFetched(tools)
+	}
+	r.toolsMu.Unlock()
 	if err != nil {
 		return nil, err
 	}
-	r.toolsMu.Lock()
-	r.toolsFetched(tools)
-	r.toolsMu.Unlock()
 	r.srv.AddReceivingMiddleware(r.toolsListMiddleware)
 	registerProxyTools(r.srv, gateway, opt.ProxyAllowRuleUpdates, r.audit)
 
 	if dns != nil {
 		registerDNSTools(r.srv, dns)
+		r.srv.AddReceivingMiddleware(r.dnsNoticeMiddleware)
 	}
 	if r.forwards.Enabled() {
 		registerForwardTools(r.srv, r.forwards, r.audit)
@@ -634,6 +640,7 @@ func (r *Relay) Connect(ctx context.Context, t mcp.Transport) (*mcp.ServerSessio
 		_ = ss.Wait()
 		r.mu.Lock()
 		delete(r.sessions, ss)
+		delete(r.noticed, ss)
 		r.mu.Unlock()
 	}()
 	return ss, nil

@@ -58,7 +58,7 @@ Release archives include `libbackscratcher_dns-linux-amd64.so` and `libbackscrat
 
 To build from source, run `make dns-lib` on a system with the same CPU architecture and a glibc version no newer than the target's. Without `--remote-dns-library`, the target compiles the adapter from the embedded C source with `cc` at session startup.
 
-The adapter carries a version marker (the symbol `backscratcher_dns_adapter_v2`). If the library passed with `--remote-dns-library` lacks this marker (for example, one built from the source of another version), the target does not load it and continues without the adapter. With `--remote-dns-require`, it stops with an error at startup. Use the adapter from the same release archive as the `backscratcher` binary.
+The adapter carries a version marker (the symbol `backscratcher_dns_adapter_v3`). If the library passed with `--remote-dns-library` lacks this marker (for example, one built from the source of another version), the target does not load it and continues without the adapter. With `--remote-dns-require`, it stops with an error at startup. Use the adapter from the same release archive as the `backscratcher` binary.
 
 ### Behavior when enabled
 
@@ -438,6 +438,7 @@ Table: Diagnostic checks
 
 Read the output of `BACKSCRATCHER_DNS_TRACE=1` as follows.
 
+- An entry is written before the query is sent, so queries that fail or get no answer are logged too. An empty value logs nothing.
 - Queries falling back to the target's resolver log an extra line: `backscratcher-dns: fallback getaddrinfo <host> family=<n>`.
 - In code-server patched-copy mode, `copilot-runtime` entries appear in code-server output as `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>`. Including the agent-host copy, there are two lines per query.
 - Entries carry no time, so correlate them by comparing output before and after an action.
@@ -464,7 +465,7 @@ Table: Verified scope on Linux targets
 | Building on the target (compiling and loading embedded source) | Verified | OL10 container |
 | Prebuilt adapters (amd64 and arm64 loading and hook behavior on glibc 2.28 and newer glibc) | Verified | CI (AlmaLinux 8 container and GitHub runners) |
 | Adapter placement by `deploy.sh` (placement, hash comparison on update, load check, musl exclusion, removal of unloadable adapters) | Verified | Podman containers (Oracle Linux 10, Oracle Linux 8, Alpine) |
-| Rejection of invalid adapters (wrong format, architecture, or version, including `backscratcher_dns_adapter_v1`) | Verified | Automated tests |
+| Rejection of invalid adapters (wrong format, architecture, or version, including `backscratcher_dns_adapter_v2`) | Verified | Automated tests |
 | Copilot CLI (terminal) built-in Web Fetch (fails without remote-dns, succeeds with it) | Verified | OL10 container, Copilot CLI 1.0.83 |
 | Node.js (`dns.lookup()` succeeds; `dns.resolve4()` is out of scope with `ECONNREFUSED`) | Verified | OL10 container |
 | code-server patched-copy mode (original files retained, modified files rejected, cleanup after syntax errors, unchanged behavior when disabled, two-session isolation, rejection of unsafe permissions, links, and stale sockets) | Verified | Automated tests |

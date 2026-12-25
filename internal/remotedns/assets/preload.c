@@ -22,7 +22,7 @@
 #error remote_dns_requires_glibc
 #endif
 
-const int backscratcher_dns_adapter_v2 = 2;
+const int backscratcher_dns_adapter_v3 = 3;
 
 static int (*real_gai)(const char *, const char *, const struct addrinfo *, struct addrinfo **);
 static pthread_once_t once = PTHREAD_ONCE_INIT;
@@ -62,6 +62,12 @@ static int query(const char *host, int family, char *reply, size_t capacity) {
     return ok && used ? 0 : -1;
 }
 
+/* BACKSCRATCHER_DNS_TRACE, when set and not empty, writes each lookup to standard error. */
+static void trace(const char *what, const char *node, int family) {
+    const char *on = getenv("BACKSCRATCHER_DNS_TRACE");
+    if (on && *on) fprintf(stderr, "backscratcher-dns: %s %s family=%d\n", what, node, family);
+}
+
 int getaddrinfo(const char *node, const char *service, const struct addrinfo *hints, struct addrinfo **result) {
     pthread_once(&once, load_real);
     if (!real_gai) return EAI_SYSTEM;
@@ -77,12 +83,12 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
     struct addrinfo settings = hints ? *hints : (struct addrinfo){0};
     if (settings.ai_family != AF_UNSPEC && settings.ai_family != AF_INET && settings.ai_family != AF_INET6) return EAI_FAMILY;
     char reply[8192];
+    trace("getaddrinfo", node, settings.ai_family);
     if (query(node, settings.ai_family == AF_INET ? 4 : settings.ai_family == AF_INET6 ? 6 : 0, reply, sizeof(reply)) != 0) return EAI_AGAIN;
-    if (getenv("BACKSCRATCHER_DNS_TRACE")) fprintf(stderr, "backscratcher-dns: getaddrinfo %s family=%d\n", node, settings.ai_family);
     if (strncmp(reply, "ERR NONAME", 10) == 0) {
         const char *fallback = getenv("BACKSCRATCHER_DNS_FALLBACK");
         if (!fallback || strcmp(fallback, "1") != 0) return EAI_NONAME;
-        if (getenv("BACKSCRATCHER_DNS_TRACE")) fprintf(stderr, "backscratcher-dns: fallback getaddrinfo %s family=%d\n", node, settings.ai_family);
+        trace("fallback getaddrinfo", node, settings.ai_family);
         return real_gai(node, service, hints, result);
     }
     if (strncmp(reply, "ERR AGAIN", 9) == 0) return EAI_AGAIN;

@@ -58,7 +58,7 @@ backscratcher bridge --remote-dns -- \
 
 ソースからビルドする場合は、接続先と同じ CPU アーキテクチャーかつ接続先以下のバージョンの glibc を持つ環境で `make dns-lib` を実行します。`--remote-dns-library` を省略すると、接続先の `cc` で同梱の C ソースからセッション開始時にアダプターを作成します。
 
-アダプターにはバージョンの印 (シンボル `backscratcher_dns_adapter_v2`) があります。`--remote-dns-library` に指定したライブラリにこの印がない場合 (別のバージョンのソースから作成したものなど) は、読み込まず、アダプターなしで続行します。`--remote-dns-require` を指定した場合は、起動時にエラーで停止します。`backscratcher` 本体と同じリリース アーカイブのアダプターを使ってください。
+アダプターにはバージョンの印 (シンボル `backscratcher_dns_adapter_v3`) があります。`--remote-dns-library` に指定したライブラリにこの印がない場合 (別のバージョンのソースから作成したものなど) は、読み込まず、アダプターなしで続行します。`--remote-dns-require` を指定した場合は、起動時にエラーで停止します。`backscratcher` 本体と同じリリース アーカイブのアダプターを使ってください。
 
 ### 有効時の動作
 
@@ -438,6 +438,7 @@ Table: 診断の観点
 
 `BACKSCRATCHER_DNS_TRACE=1` の記録は、次のように読んでください。
 
+- 記録は、問い合わせを送る前に書きます。応答のない問い合わせや、失敗した問い合わせも記録に残ります。値が空の場合は記録しません。
 - フォールバックした問い合わせは、もう 1 行 `backscratcher-dns: fallback getaddrinfo <host> family=<n>` を記録します。
 - code-server 専用コピー モードでは、`copilot-runtime` の記録が code-server の出力に `[CLI subprocess] backscratcher-dns: getaddrinfo <host> family=<n>` として現れます。エージェント ホストの中継分と合わせ、1 件につき 2 行です。
 - 記録に時刻はないため、操作前後の差分で対応付けてください。
@@ -464,7 +465,7 @@ Table: Linux の接続先での検証済みの範囲
 | 接続先でのビルド (同梱ソースのコンパイルと読み込み) | 検証済 | OL10 コンテナー |
 | ビルド済みアダプター (amd64・arm64 とも glibc 2.28 と新しい glibc での読み込みとフック動作) | 検証済 | CI (AlmaLinux 8 コンテナーと GitHub ランナー) |
 | `deploy.sh` によるアダプター配置 (配置、更新時の照合、読み込み確認、musl 除外、読込不能アダプターの削除) | 検証済 | Podman コンテナー (Oracle Linux 10、Oracle Linux 8、Alpine) |
-| 不正なアダプターの拒否 (形式・アーキテクチャー・バージョン不一致、`backscratcher_dns_adapter_v1`) | 検証済 | 自動テスト |
+| 不正なアダプターの拒否 (形式・アーキテクチャー・バージョン不一致、`backscratcher_dns_adapter_v2`) | 検証済 | 自動テスト |
 | Copilot CLI (ターミナル) の内蔵 Web Fetch (remote-dns なしで失敗、ありで成功) | 検証済 | OL10 コンテナー、Copilot CLI 1.0.83 |
 | Node.js (`dns.lookup()` 成功、`dns.resolve4()` の `ECONNREFUSED` 対象外挙動) | 検証済 | OL10 コンテナー |
 | code-server 専用コピー モード (元ファイル保持、変更済み拒否、構文エラー後の後片付け、無効時の既存動作、2 セッション分離、危険な権限・リンク・期限切れソケットの拒否) | 検証済 | 自動テスト |
