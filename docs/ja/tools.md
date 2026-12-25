@@ -2670,7 +2670,7 @@ Table: 検証済みの範囲
 | `tls` の `cipher_suite`、`alpn`、`ip_sans`、`sha256`、`tls_chain` の `chain` (`h2` と `http/1.1` の合意、サーバーが送る証明書の順、`is_ca`) | 検証済 | `httptest` の TLS サーバーによる自動テスト (`internal/tools`)。CI は `net_check` の `dns_types` の行と同じ |
 | `net_list_listeners` の Linux での、プロセスごとの走査と `processes` (複数のプロセスが共有するソケット、同じソケットを複数の FD で持つ場合、持ち主のない待ち受け、存在しない `/proc`) | 検証済 | 用意した `/proc` の木を使う自動テスト (`internal/tools`)。実際の待ち受けでの `pid` の確認は、CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、Go 1.27.5) |
 | 実際の nginx の worker など、実環境で複数のプロセスが共有するソケットの `processes` | 未検証 | なし |
-| `tasklist` が拒否される接続 (管理者でないユーザーの SSH など) での、Windows の `net_list_listeners` と `net_list_connections` の `process` | 未検証 | なし |
+| `tasklist` が拒否される接続 (管理者でないユーザーの SSH など) での、Windows の `net_list_listeners` と `net_list_connections` の `process` | 検証済 | CI (`ssh-windows` ジョブの `ssh-windows-space.test.sh`、Windows Server 2025)。グループ `Users` と `openssh users` のユーザーの SSH 接続で、`tasklist` が `Access denied` になり、sshd のソケットの `process` が返ることを確認 |
 | macOS での `net_list_interfaces` の `stats` の省略 | 未検証 | なし |
 | `sys_get_info` の `cgroup` (cgroup v2) | 検証済 | 自動テストと CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)) |
 | `sys_get_info` の `cgroup` の cgroup v1、hybrid、cgroup namespace のないコンテナー、上の階層の上限、読めない項目の省略 | 検証済 | 用意した `mountinfo`、`/proc/self/cgroup`、cgroup のファイルの木を使う自動テスト (`internal/tools`)。実環境では未検証 |
