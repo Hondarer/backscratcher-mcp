@@ -113,7 +113,7 @@ Table: 出力の上限
 | `net_request_http` | レスポンス本文 | 先頭のみを返し `response_body_truncated: true` にする (`save_to` 使用時は上限なし) |
 | `net_exchange` | 受信データ | 上限到達時点で受信を打ち切り `truncated: true` にする |
 | `log_query` | 出力全体 | 古いログ項目から除外し `truncated: true` にする |
-| `container_logs` | 出力全体 | 古い行から除外し `truncated: true` にする |
+| `container_logs` | 出力全体 | 古い行から除外し `truncated: true` にする。エンジンの応答が 64 MiB を超えるとエラー |
 | `container_list`、`sched_list` | 出力全体 | 上限に収まる件までを返し `truncated: true` にする。続きを読む引数はないため、`filter` (`sched_list` は `source` も) で絞る |
 | `data_query`、`sqlite_query` | `max_results`、`max_rows` の件数と出力全体 | 上限に収まる件までを返し `truncated: true` にする。続きを読む引数はないため、式や SQL で絞る |
 | `fs_list`、`search_*`、`fs_manifest`、`reg_read`、`archive_list`、`log_read_file`、`net_list_listeners`、`net_list_interfaces`、`net_list_connections`、`net_get_config` (`routes`)、`disk_list`、`job_list` | 出力全体と、引数で指定した最大件数 | 上限に収まる件までを返し、`truncated: true` と続きの位置 `next_offset` を返す。`offset` に `next_offset` を渡すと続きを読める |
@@ -1197,8 +1197,9 @@ Table: fs_copy の出力
 `source` は読み取りとして検査します。`destination` は、リンクをたどらずに、書き込みとして検査します ([パスの検査](#パスの検査))。  
 ディレクトリのコピーで、`overwrite` によりコピー先の中の項目を置き換える場合も、置き換える項目のリンクはたどりません。
 
-ファイルのパーミッションと更新時刻を引き継ぎ、シンボリック リンクは同じリンク先を指すリンクとして再作成します。ディレクトリの中にある、通常ファイル・ディレクトリ・シンボリック リンク以外の特殊ファイルはスキップし、`source` 自体が特殊ファイルの場合はエラーにします。コピー先がコピー元ディレクトリの内部にある場合はエラーにします。
+ファイルのパーミッションと更新時刻、ディレクトリのパーミッションを引き継ぎ (ディレクトリの更新時刻は引き継ぎません)、シンボリック リンクは同じリンク先を指すリンクとして再作成します。ディレクトリの中にある、通常ファイル・ディレクトリ・シンボリック リンク以外の特殊ファイルはスキップし、`source` 自体が特殊ファイルの場合はエラーにします。コピー先がコピー元ディレクトリの内部にある場合はエラーにします。
 
+- Linux と macOS では、コピーするファイルと新しく作るディレクトリに、umask によらず、コピー元と同じパーミッション (所有者、グループ、その他の `rwx`) を設定します。厳しい umask (`077` など) を設定していても、コピー元で許可していれば、ほかのユーザーが読めるファイルとディレクトリができます。ディレクトリには、コピーに必要な所有者の権限 (`0700`) を加えます。すでにあるディレクトリと、`make_dirs` で作る親ディレクトリには適用しません。パーミッションを設定できないファイル システムでも、コピーはエラーにしません。
 - `overwrite` の指定時、コピー先にあるシンボリック リンクは、リンク先へ書き込まず、リンクを削除してファイルに置き換えます。コピー先の同名の項目がファイルまたはシンボリック リンクで、コピー元がディレクトリの場合はエラーにします。
 - コピーの前に、コピー元のファイルの合計の大きさとコピー先の空き容量を比べ、足りない場合は何も書かずにエラーにします。
 - リクエストに `progressToken` がある場合は、コピーの間、`notifications/progress` を送ります。`progress` はコピーしたバイト数、`total` は事前に数えた通常ファイルの合計のバイト数、`message` はコピー中のファイルの名前 (パスの最後の要素) です。最初の通知はすぐに送り、続きは 1 秒に 1 回まで、コピーの完了時の通知は間隔にかかわらず送ります。失敗や取り消しで終わった場合は、完了の通知を送りません。
@@ -1354,7 +1355,7 @@ Table: archive_read の出力
 | `decompressed_bytes` | integer | この呼び出しで展開した項目のバイト数 |
 | `warning` | string | 警告 |
 
-- 展開は `max_decompressed_bytes` で止まります。それを超える項目は、そこまでを返して `truncated` を `true` にします。
+- 展開は `max_decompressed_bytes` で止まります。それを超える項目は、そこまでを返して `truncated` を `true` にします。行の途中で止まった場合は、その行の途中までを返し、`next_line_start` をその行の番号にします。`max_decompressed_bytes` を増やしてそこから読むと、行の全体を返します。
 - 圧縮形式の判定は、アーカイブでは拡張子、拡張子のない単独のファイルでは先頭のバイトです。単独の圧縮ファイルは、拡張子の示す形式と内容が違う場合にエラーにします。
 - zstd はウィンドウの大きさ、xz は辞書の大きさが 64 MiB を超える入力をエラーにします。zstd の展開は 1 つの goroutine で行います。
 - 全 OS で動作します。`path` は読み取りとして検査します ([パスの検査](#パスの検査))。
@@ -1584,7 +1585,7 @@ Table: fs_diff の引数
 | `context_lines` | integer | | 各変更の前後に付ける行数 (省略時は `3`、上限は `50`。超えるとエラー) |
 | `ignore_whitespace` | boolean | | 行頭・行末・連続する空白とタブ、改行コードの違いを無視する |
 | `charset` | string | | 両方のファイルの文字コード (省略時は `auto`、[文字コードの指定](#文字コードの指定)) |
-| `max_bytes` | integer | | 返す差分の最大バイト数 (省略時と上限は出力の上限。超えるとエラー) |
+| `max_bytes` | integer | | 返す差分の最大バイト数 (省略時と上限は出力の上限。超えるとエラー)。先頭のファイル名の 2 行は、これを超えても返す |
 
 Table: fs_diff の出力
 
@@ -1593,7 +1594,7 @@ Table: fs_diff の出力
 | `path_a`、`path_b` | string | 指定したパス |
 | `identical` | boolean | 差がない場合に `true` (`ignore_whitespace` 指定時は、空白以外に差がない場合) |
 | `diff` | string | unified diff (差がない場合は空) |
-| `hunks` | integer | `diff` のハンク数 |
+| `hunks` | integer | `diff` に含まれるハンク数 (差分の行を 1 行も返せない場合は `0`) |
 | `truncated` | boolean | `max_bytes` で、ハンクの境界で打ち切った場合に `true` |
 | `approximate` | boolean | 差が大きく、最小の差分ではなく、異なる範囲をまとめて置き換える差分にした場合に `true` |
 
@@ -1978,7 +1979,7 @@ Table: tls に常に加わる項目
 
 ### net_list_listeners
 
-待ち受け中の TCP・UDP ソケットと所有プロセスを返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` と `tasklist` から取得)。
+待ち受け中の TCP・UDP ソケットと所有プロセスを返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` とプロセスのスナップショット (Toolhelp API) から取得)。
 
 Table: net_list_listeners の引数
 
@@ -1992,7 +1993,8 @@ Table: net_list_listeners の引数
 出力は `listeners`、`note`、`truncated`、`next_offset` です。  
 出力の上限で打ち切った場合は `truncated: true` と続きの位置 `next_offset` を返します。  
 `listeners` の各要素は `protocol` (`tcp`、`tcp6`、`udp`、`udp6`)、`address`、`port`、`pid`、`process` です。  
-Linux で非 root 実行時は他ユーザー所有プロセスの `pid` が空になり、`note` にその旨が入ります。
+Linux で非 root 実行時は他ユーザー所有プロセスの `pid` が空になり、`note` にその旨が入ります。  
+Windows でプロセスの一覧を取得できない場合は `process` が空になり、`note` にその理由が入ります。
 
 Linux は、プロセスごとに `/proc/<pid>/fd` を読み、待ち受けのソケットの inode に一致するものだけを記録します (待ち受けがない場合はプロセスを読みません)。  
 複数のプロセスが同じソケットを共有する場合 (nginx の worker など)、`pid` と `process` には最も小さい PID のプロセスを入れ、`processes` (`{ pid, process }` の配列、PID の昇順) にすべてのプロセスを入れます。  
@@ -2026,7 +2028,7 @@ Table: stats の項目 (累積値)
 
 ### net_list_connections
 
-確立済みを含む TCP・UDP の接続を、`ss` や `netstat` のように返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` と `tasklist` から取得)。  
+確立済みを含む TCP・UDP の接続を、`ss` や `netstat` のように返します (Linux は `/proc/net/{tcp,tcp6,udp,udp6}` と `/proc/<pid>/fd`、Windows は `netstat -ano` とプロセスのスナップショット (Toolhelp API) から取得)。  
 Linux と Windows のみで、その他の OS ではエラーを返します。変更を行わないツールで、`--allow-write` を指定しない既定の状態でも公開します。
 
 Table: net_list_connections の引数
@@ -2057,7 +2059,7 @@ Table: net_list_connections の出力
 
 ### net_get_config
 
-ルーティング テーブル、DNS リゾルバーの設定、hosts ファイルの項目を返します (Linux は `/proc/net/route`、`/proc/net/ipv6_route`、`/etc/resolv.conf`、`/etc/hosts`、Windows は `route print`、`ipconfig /all`、`hosts` ファイル)。  
+ルーティング テーブル、DNS リゾルバーの設定、hosts ファイルの項目を返します (Linux は `/proc/net/route`、`/proc/net/ipv6_route`、`/etc/resolv.conf`、`/etc/hosts`、Windows は `route print`、`GetAdaptersAddresses` (動作中のアダプターの DNS の設定)、`hosts` ファイル)。  
 Linux と Windows のみで、その他の OS ではエラーを返します。変更を行わないツールで、`--allow-write` を指定しない既定の状態でも公開します。
 
 Table: net_get_config の引数
@@ -2078,7 +2080,7 @@ Table: net_get_config の出力
 | `hosts_truncated` | boolean | 出力の上限の半分に収めるため `hosts_entries` を切った場合に `true` |
 | `truncated` | boolean | `max_routes` または出力の上限で `routes` を打ち切った場合に `true` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
-| `note` | string | 補足 (Windows で `ipconfig /all` に失敗した場合など) |
+| `note` | string | 補足 (Windows でアダプターの DNS の設定を取得できない場合など) |
 
 ## 管理
 
@@ -2196,7 +2198,7 @@ Table: svc_list の引数
 | 引数 | 型 | 必須 | 内容 |
 |---|---|---|---|
 | `filter` | string | | サービス名または説明にこの文字列を含むもののみ (大文字・小文字区別なし) |
-| `state` | string | | `running`、`stopped`、`failed`、`all` (既定) |
+| `state` | string | | 状態で絞り込む。`running`、`stopped`、`failed`、`starting`、`stopping`、`paused` (Windows)、`all` (既定)。それ以外の値はエラー |
 | `user` | boolean | | Linux でユーザーの systemd ユニット (`systemctl --user`) を対象にする |
 | `offset` | integer | | 読み飛ばす件数 (前回の `next_offset` を渡すと続きを返す) |
 
@@ -2242,7 +2244,7 @@ Table: svc_control の引数
 | `action` | string | ○ | 両 OS: `start`、`stop`、`restart`、`enable`、`disable`。Linux: `reload`、`mask`、`unmask`、`reset-failed`、`daemon-reload`。Windows: `pause`、`continue`。OS に合わない操作は、使える操作を示すエラー |
 | `user` | boolean | | Linux でユーザーのユニットを対象にする |
 | `sudo` | boolean | | Linux で `sudo -n systemctl ...` を使用する |
-| `wait_sec` | integer | | 操作の完了を待つ秒数 (省略時は `30`、上限は `--max-timeout`。超えるとエラー)。Linux は `systemctl` をこの時間を上限に実行し、Windows は目的の状態になるまで待つ |
+| `wait_sec` | integer | | 操作の完了を待つ秒数 (省略時は `30`、上限は `--max-timeout`。超えるとエラー)。Linux は `systemctl` をこの時間を上限に実行し、Windows は目的の状態になるまで待つ (`restart` は、停止と開始を合わせた時間) |
 
 Table: svc_control の出力
 
@@ -2251,6 +2253,8 @@ Table: svc_control の出力
 | `service`、`properties`、`status_text` | | 操作後の状態 ([`svc_status`](#svc_status) の出力と同一)。`daemon-reload` では返さない |
 | `in_progress` | boolean | `wait_sec` までに操作が終わらなかった場合に `true`。`service` はその時点の状態で、サービスの管理機構 (systemd、Service Control Manager) は操作を続ける |
 | `output` | string | 操作コマンドの出力 |
+
+Windows の `restart` は、`wait_sec` までに停止が終わらない場合、開始を指示せずにエラーを返します。停止は続くため、[`svc_status`](#svc_status) で停止を確かめてから、`start` を実行します。
 
 ### log_query
 
@@ -2485,6 +2489,7 @@ Table: container_logs の引数
 
 - 出力は `lines` (`stream` (`stdout` または `stderr`)、`time`、`text`) と `truncated` です。TTY のコンテナーのログは標準出力と標準エラー出力が分かれないため、`stream` を省きます。
 - 出力の上限を超える場合は、古い行から除外して `truncated: true` を返します。
+- エンジンの応答が 64 MiB を超える場合は、エラーです。`tail_lines` を減らすか、`since` で範囲を絞ります。
 - 存在しないコンテナーは、`container_list` の使用を案内するエラーです。`container` は ID または名前に使える文字 (英数字、`_`、`.`、`-`) だけを受け付けます。
 - 接続先の検査、時間の上限、対象外の範囲は `container_list` と同じです。
 
@@ -2717,7 +2722,7 @@ Table: 検証済みの範囲
 | `svc_control` の、Linux のシステム ユニット (`sudo: true`) の `start`、`stop`、`mask`、`unmask`、`reset-failed`、`daemon-reload`、起動に失敗したユニットのエラー、`wait_sec` の時間切れの `in_progress` | 検証済 | 自動テスト (テスト専用のユニットを `/run/systemd/system` に置く)。CI の ubuntu-latest (systemd 259) |
 | `svc_control` の、Linux の `--user` の `daemon-reload` | 検証済 | 自動テスト。CI の ubuntu-latest |
 | `svc_control` の、Windows の `pause` と `continue` | 検証済 | Windows 11 (ビルド 26300.9974、amd64) の仮想マシンへ ssh (OpenSSH_for_Windows 9.5p2) で接続し、昇格した管理者の `backscratcher` から `seclogon` に対して実行 |
-| `svc_control` の、Windows の実際のサービスでの時間切れ (`in_progress`) | 検証済 | 自動テスト (テスト専用のサービスを登録する)。CI の windows-latest (Windows Server 2025) |
+| `svc_control` の、Windows の実際のサービスでの時間切れ (`stop` の `in_progress` と、`restart` のエラー) | 検証済 | 自動テスト (テスト専用のサービスを登録する)。CI の windows-latest (Windows Server 2025) |
 
 ## 制限
 
@@ -2757,7 +2762,7 @@ Table: 検証済みの範囲
 - 承認時点の照合は、シンボリック リンクについてはリンク自身の有無、種類、同一性、サイズ、更新時刻、参照先の文字列を見ます。リンクの参照先の内容が変わっても、リンク自身が変わらなければ、この照合では見えません。
 - プロキシ経由の `net_request_http` では、接続先の `backscratcher` が解決したアドレスと、プロキシが解決して接続するアドレスが同じである保証はありません。`--deny-unresolved` を指定しても、アドレスが異なる場合は防げません。
 - `container_list` と `container_logs` は、containerd (`crictl`、`ctr`) と Kubernetes に対応しません。Engine API のソケットへの接続は、そのホストの root と同等の権限につながります ([`container_list`](#container_list))。
-- `container_logs` は、応答全体を最大 64 MiB まで読んでから行に分けます。`tail_lines` は最大 `10000` で、続きを読む引数 (`offset`) はありません。出力の上限を超えるときは、古い行を除外します。
+- `container_logs` は、応答全体を最大 64 MiB まで読んでから行に分けます。64 MiB を超える応答はエラーです。`tail_lines` は最大 `10000` で、続きを読む引数 (`offset`) はありません。出力の上限を超えるときは、古い行を除外します。
 - `container_list` の `health` と `restart_count` は、動作中の最初の 50 件だけです。出力の上限で打ち切ったときの続きを読む引数はなく、`filter` で絞ります。
 - Windows の名前付きパイプは、標準ライブラリの `os.OpenFile` で開きます (専用のライブラリは使いません)。パイプがすべて使用中のときは約 1 秒再試行して、エラーにします。
 - `sched_list` の cron は Linux だけです。cron の `schedule` は書かれたままで、`next_run` と `last_run` は返しません。`/etc/cron.<期間>` のファイルは、実行できるものを `@hourly` などの予定として返し、`run-parts` の名前の規則 (拡張子のあるファイルの除外など) は適用しません。

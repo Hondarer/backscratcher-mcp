@@ -3,17 +3,21 @@ package tools
 import (
 	"context"
 	"net"
+	"os"
 	"strconv"
 	"strings"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
 
-// listeners parses listening sockets from netstat -ano and resolves process names via tasklist.
+// listeners parses listening sockets from netstat -ano and adds the names of their processes.
 func (d *Deps) listeners(ctx context.Context) ([]Listener, string, error) {
 	res, err := d.runTool(ctx, []string{"netstat", "-ano"}, false)
 	if err != nil {
 		return nil, "", err
 	}
-	names := d.processNames(ctx)
+	names, note := socketProcessNames()
 	var out []Listener
 	for _, line := range strings.Split(res.Stdout, "\n") {
 		f := strings.Fields(line)
@@ -45,25 +49,30 @@ func (d *Deps) listeners(ctx context.Context) ([]Listener, string, error) {
 		}
 		out = append(out, Listener{Protocol: proto, Address: host, Port: port, PID: pid, Process: names[pid]})
 	}
-	return out, "", nil
+	return out, note, nil
 }
 
-// processNames maps process IDs to names from tasklist.
-func (d *Deps) processNames(ctx context.Context) map[int]string {
-	res, err := d.runTool(ctx, []string{"tasklist", "/fo", "csv", "/nh"}, false)
-	out := map[int]string{}
+// socketProcessNames is processNames for a list of sockets; note says why the names are missing.
+func socketProcessNames() (names map[int]string, note string) {
+	names, err := processNames()
 	if err != nil {
-		return out
+		note = "process is empty because the processes could not be listed: " + err.Error()
 	}
-	for _, line := range strings.Split(res.Stdout, "\n") {
-		f := strings.Split(strings.TrimSpace(line), `","`)
-		if len(f) < 2 {
-			continue
-		}
-		pid, err := strconv.Atoi(strings.Trim(f[1], `"`))
-		if err == nil {
-			out[pid] = strings.Trim(f[0], `"`)
-		}
+	return names, note
+}
+
+// processNames maps process IDs to names from a Toolhelp snapshot, as proc_list does. It works in
+// logons that tasklist refuses, such as SSH as a user who is not an administrator.
+func processNames() (map[int]string, error) {
+	snap, err := windows.CreateToolhelp32Snapshot(windows.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil, os.NewSyscallError("CreateToolhelp32Snapshot", err)
 	}
-	return out
+	defer windows.CloseHandle(snap)
+	out := map[int]string{}
+	e := windows.ProcessEntry32{Size: uint32(unsafe.Sizeof(windows.ProcessEntry32{}))}
+	for err = windows.Process32First(snap, &e); err == nil; err = windows.Process32Next(snap, &e) {
+		out[int(e.ProcessID)] = windows.UTF16ToString(e.ExeFile[:])
+	}
+	return out, nil
 }

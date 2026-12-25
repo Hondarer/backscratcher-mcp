@@ -186,9 +186,9 @@ func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action str
 	case "stop":
 		err = stopService(ctx, s, wait)
 	case "restart":
-		if err = stopService(ctx, s, wait); err == nil {
-			err = startService(ctx, s, wait)
-		}
+		err = restartWithin(wait,
+			func(wait time.Duration) error { return stopService(ctx, s, wait) },
+			func(wait time.Duration) error { return startService(ctx, s, wait) })
 	case "pause":
 		if _, err = s.Control(svc.Pause); err == nil {
 			err = waitServiceState(ctx, s, svc.Paused, wait)
@@ -233,6 +233,18 @@ func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action str
 		}
 	}
 	return out, nil
+}
+
+// restartWithin stops a service and starts it again, for at most wait in all. When the stop takes
+// longer, nothing would start the service later, so that is an error and not errInProgress.
+func restartWithin(wait time.Duration, stop, start func(wait time.Duration) error) error {
+	deadline := time.Now().Add(wait)
+	if err := stop(wait); errors.Is(err, errInProgress) {
+		return fmt.Errorf("the service did not stop within wait_sec (%d s), so it was not started; check with svc_status that it has stopped, then use action start", int(wait.Seconds()))
+	} else if err != nil {
+		return err
+	}
+	return start(max(time.Until(deadline), 0))
 }
 
 func waitServiceState(ctx context.Context, s *mgr.Service, want svc.State, wait time.Duration) error {

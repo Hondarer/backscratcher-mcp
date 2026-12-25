@@ -2,7 +2,6 @@ package policy
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -54,15 +53,26 @@ func TestAllowedProgramWithDirectory(t *testing.T) {
 
 // A program that PATH finds through a symbolic link is still the same file.
 func TestAllowedProgramThroughLink(t *testing.T) {
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Skip("git is not installed")
+	name := "rhtool"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
 	}
-	p, err := New(Options{AllowCommands: []string{"git"}}, nil)
+	binDir, elsewhere := t.TempDir(), t.TempDir()
+	file, link := filepath.Join(elsewhere, name), filepath.Join(binDir, name)
+	if err := os.WriteFile(file, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(file, link); err != nil {
+		t.Skipf("cannot create a symbolic link here: %v", err)
+	}
+	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	p, err := New(Options{AllowCommands: []string{"rhtool"}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := p.CheckCommand([]string{git}, git+" status"); err != nil {
-		t.Errorf("%s: %v", git, err)
+	for _, prog := range []string{"rhtool", link, file} {
+		if err := p.CheckCommand([]string{prog}, prog); err != nil {
+			t.Errorf("%s: %v", prog, err)
+		}
 	}
 }

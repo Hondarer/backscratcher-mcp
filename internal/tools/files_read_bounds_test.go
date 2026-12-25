@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -205,6 +206,10 @@ func TestFsReadTruncatedMeansOutputLimit(t *testing.T) {
 	}
 	big := writeBytes(t, "big.txt", []byte(strings.Repeat("x", limit+1000)))
 	for _, enc := range []string{"text", "base64"} {
+		max := limit
+		if enc == "base64" {
+			max = limit / 4 * 3
+		}
 		// No max_bytes: the range is up to the limit, so stopping there is not a cut.
 		out := readOK(t, FsReadInput{Path: big, ContentEncoding: enc})
 		if out.Truncated || out.EOF || out.NextOffset == 0 || out.SHA256 != "" {
@@ -216,9 +221,27 @@ func TestFsReadTruncatedMeansOutputLimit(t *testing.T) {
 			t.Errorf("%s, max_bytes 100: truncated=%v eof=%v", enc, out.Truncated, out.EOF)
 		}
 		// A max_bytes at the limit on a file that goes on returns the range asked for: not a cut.
-		out = readOK(t, FsReadInput{Path: big, ContentEncoding: enc, MaxBytes: limit / 4 * 3})
+		out = readOK(t, FsReadInput{Path: big, ContentEncoding: enc, MaxBytes: max})
 		if out.Truncated || out.EOF || out.SHA256 != "" {
-			t.Errorf("%s, max_bytes at the budget: truncated=%v eof=%v", enc, out.Truncated, out.EOF)
+			t.Errorf("%s, max_bytes at the limit: truncated=%v eof=%v", enc, out.Truncated, out.EOF)
 		}
+	}
+}
+
+// The start of the last lines is found across several of the 64 KiB chunks read backward.
+func TestTailStartAcrossChunks(t *testing.T) {
+	const lines, width, n = 20000, 37, 5000 // the last n lines take 185000 bytes, nearly three chunks
+	var sb strings.Builder
+	for i := range lines {
+		fmt.Fprintf(&sb, "%05d %s\n", i, strings.Repeat("z", 30))
+	}
+	f, err := os.Open(writeBytes(t, "long.log", []byte(sb.String())))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	start, capped, err := tailStart(t.Context(), f, 0, int64(sb.Len()), n)
+	if err != nil || capped || start != (lines-n)*width {
+		t.Errorf("start %d capped %v (%v), want %d", start, capped, err, (lines-n)*width)
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"unicode"
 )
 
 // privateCIDRs are the loopback, link-local (including the instance metadata
@@ -72,7 +73,7 @@ func ParseHostRules(option string, values []string, unix bool) (HostRules, error
 	var rs HostRules
 	for _, v := range values {
 		for s := range strings.SplitSeq(v, ",") {
-			// Spaces around a comma are dropped; a control character is an error, not trimmed.
+			// Spaces around a comma are dropped; a control character anywhere is an error, not trimmed.
 			s = strings.Trim(s, " ")
 			r, err := parseHostRule(s, unix)
 			if err != nil {
@@ -86,6 +87,9 @@ func ParseHostRules(option string, values []string, unix bool) (HostRules, error
 
 func parseHostRule(s string, unix bool) (hostRule, error) {
 	r := hostRule{spec: s}
+	if strings.ContainsFunc(s, unicode.IsControl) {
+		return r, errors.New("a control character is not allowed")
+	}
 	if p, ok := strings.CutPrefix(s, "unix:"); ok {
 		if !unix {
 			return r, errors.New("unix: rules are not accepted here, the destinations are TCP host:port")
@@ -96,7 +100,7 @@ func parseHostRule(s string, unix bool) (hostRule, error) {
 		r.unix = p
 		return r, nil
 	}
-	if s == "" || strings.ContainsAny(s, "\r\n\t @") {
+	if s == "" || strings.ContainsAny(s, " @") {
 		return r, errors.New("give a host glob or CIDR with an optional :PORT")
 	}
 	host, port := s, ""

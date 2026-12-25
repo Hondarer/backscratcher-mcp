@@ -116,6 +116,20 @@ func TestParseCIDRRules(t *testing.T) {
 	}
 }
 
+// Without a numeric port the checks cannot run, so nothing is dialed.
+func TestDialContextNeedsNumericPort(t *testing.T) {
+	for _, addr := range []string{"127.0.0.1:http", "127.0.0.1", "127.0.0.1:"} {
+		c, err := Unrestricted().DialContext(context.Background(), "tcp", addr)
+		if c != nil {
+			c.Close()
+		}
+		var op *net.OpError
+		if err == nil || errors.As(err, &op) {
+			t.Errorf("%s: err = %v, want an error before dialing", addr, err)
+		}
+	}
+}
+
 func TestDenyPrivatePolicy(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

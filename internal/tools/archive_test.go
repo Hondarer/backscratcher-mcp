@@ -454,3 +454,42 @@ func TestArchivePathArgs(t *testing.T) {
 		t.Errorf("read: %v %v", r, w)
 	}
 }
+
+// When max_decompressed_bytes falls inside a line, next_line_start is that line, so that a call with a
+// larger limit loses nothing. At a line boundary it is the line after.
+func TestArchiveReadCappedInsideLine(t *testing.T) {
+	utf16 := func(s string) string {
+		b := []byte{0xff, 0xfe}
+		for _, c := range []byte(s) {
+			b = append(b, c, 0)
+		}
+		return string(b)
+	}
+	text := "aaaa\nbbbbXXXX\ncccc\n"
+	dir := t.TempDir()
+	p := writeTemp(t, dir, "c.zip", zipBytes(t, []testEntry{{name: "a.txt", body: text}, {name: "u.txt", body: utf16(text)}}))
+	for _, tc := range []struct {
+		name, entry, grep string
+		limit             int64
+		content           string
+		next              int
+	}{
+		{"inside line 2", "a.txt", "", 9, "aaaa\nbbbb\n", 2},
+		{"inside line 1", "a.txt", "", 2, "aa\n", 1},
+		{"after the text of line 1", "a.txt", "", 4, "aaaa\n", 1},
+		{"after the newline of line 1", "a.txt", "", 5, "aaaa\n", 2},
+		{"inside line 2 of UTF-16", "u.txt", "", 2 + 2*9, "aaaa\nbbbb\n", 2},
+		{"after the newline of line 1 of UTF-16", "u.txt", "", 2 + 2*5, "aaaa\n", 2},
+		{"the cut line does not match yet", "a.txt", "XXXX", 9, "", 2},
+	} {
+		_, out, err := logDeps().archiveRead(context.Background(), nil, ArchiveReadInput{Path: p, Entry: tc.entry, Grep: tc.grep, MaxDecompressedBytes: tc.limit})
+		if err != nil || !out.Truncated || out.Content != tc.content || out.NextLineStart != tc.next {
+			t.Errorf("%s: content %q next %d truncated %v (%v), want %q next %d", tc.name, out.Content, out.NextLineStart, out.Truncated, err, tc.content, tc.next)
+			continue
+		}
+		_, rest, err := logDeps().archiveRead(context.Background(), nil, ArchiveReadInput{Path: p, Entry: tc.entry, LineStart: out.NextLineStart})
+		if err != nil || !strings.Contains(rest.Content, "bbbbXXXX\ncccc\n") {
+			t.Errorf("%s: the rest is %q (%v)", tc.name, rest.Content, err)
+		}
+	}
+}

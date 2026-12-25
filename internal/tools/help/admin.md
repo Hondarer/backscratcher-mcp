@@ -14,9 +14,9 @@
 
 ## Services
 
-- `svc_list`: lists services with `state` (`running`, `stopped`, `failed`, etc.), `start_mode` (`enabled`/`disabled` on Linux; `auto`/`manual`/`disabled` on Windows), and `pid`. Supports `filter`, `state`, and paging via `offset`/`next_offset`.
+- `svc_list`: lists services with `state` (`running`, `stopped`, `failed`, etc.), `start_mode` (`enabled`/`disabled` on Linux; `auto`/`manual`/`disabled` on Windows), and `pid`. Supports `filter`, `state` (`running`, `stopped`, `failed`, `starting`, `stopping`, `paused`, or `all`; anything else is an error), and paging via `offset`/`next_offset`.
 - `svc_status`: returns status and details for one service (recent `systemctl status` log lines on Linux). Read-only, so it works in default read-only mode without confirmation.
-- `svc_control`: runs `action` (required: `start`, `stop`, `restart`, `enable`, `disable`; Linux also supports `reload`, `mask`, `unmask`, `reset-failed`, and `daemon-reload` without `name`; Windows also supports `pause`, `continue`). Waits up to `wait_sec` (default 30; max `--max-timeout`, larger values are an error) and returns the resulting status; if unfinished, sets `in_progress: true` with current state (re-check with `svc_status`).
+- `svc_control`: runs `action` (required: `start`, `stop`, `restart`, `enable`, `disable`; Linux also supports `reload`, `mask`, `unmask`, `reset-failed`, and `daemon-reload` without `name`; Windows also supports `pause`, `continue`). Waits up to `wait_sec` (default 30; max `--max-timeout`, larger values are an error) and returns the resulting status; if unfinished, sets `in_progress: true` with current state (re-check with `svc_status`). On Windows, a `restart` whose stop does not finish within `wait_sec` is an error and starts nothing: wait for `stopped` in `svc_status`, then use `start`.
 - Privileges: on Linux, system units require root—pass `sudo: true` (`sudo -n`, needs a NOPASSWD rule) unless backscratcher runs as root, or `user: true` for user units (`systemctl --user`). On Windows, modifications require an elevated session.
 
 ## Logs
@@ -62,7 +62,7 @@
 ## Containers
 
 - `container_list`: queries the Docker or Podman Engine API (`GET` only) and returns `id`, `names`, `image`, `state`, `status`, `health`, `restart_count`, `created`, `ports`, `labels`, `runtime` (`docker` or `podman`), and `api_version`. `all: true` includes stopped containers; `filter` matches names and image by substring. `health` and `restart_count` are populated for the first 50 running containers.
-- `container_logs`: reads logs for one `container` (ID, prefix, or name) with `tail_lines` (default 200, max 10000; larger values are an error), `since`/`until` (as in `log_query`), `grep` (Go RE2, case-insensitive unless `case_sensitive`), `timestamps` (adds `time`), and `max_line_bytes`. Lines carry `stream` (`stdout`/`stderr`) except with a TTY. Exceeding the output limit drops oldest lines and sets `truncated`.
+- `container_logs`: reads logs for one `container` (ID, prefix, or name) with `tail_lines` (default 200, max 10000; larger values are an error), `since`/`until` (as in `log_query`), `grep` (Go RE2, case-insensitive unless `case_sensitive`), `timestamps` (adds `time`), and `max_line_bytes`. Lines carry `stream` (`stdout`/`stderr`) except with a TTY. Exceeding the output limit drops oldest lines and sets `truncated`; an engine response over 64 MiB is an error (lower `tail_lines` or set `since`).
 - `socket`: Unix socket path, or Windows named pipe (`//./pipe/docker_engine`). Defaults to the first existing of `/var/run/docker.sock`, `/run/podman/podman.sock`, `$XDG_RUNTIME_DIR/podman/podman.sock`, and `~/.docker/run/docker.sock`. Checked against `--allow-host` `unix:` rules. A permission error means the user lacks access to the socket (e.g. `docker` group or Podman's socket); socket access is root-equivalent on the host.
 - containerd (`crictl`, `ctr`) and Kubernetes are not covered; use `exec_run`.
 

@@ -443,7 +443,7 @@ func grepFileStatus(ctx context.Context, path string, opt grepOptions, emit func
 	var buf []byte
 	for n := 1; !cm.stopped; n++ {
 		var long bool
-		if buf, long = nextLine(lines.Reader, buf, maxGrepLineBytes); buf == nil {
+		if buf, long, _ = nextLine(lines.Reader, buf, maxGrepLineBytes); buf == nil {
 			break // The end of the file, or a read error, which ends this file with the results so far.
 		}
 		if long && opt.longLine != nil {
@@ -484,8 +484,9 @@ const maxGrepLineBytes = 1 << 20
 
 // nextLine reads the next line into buf (reused) and returns it without its line ending (\n or
 // \r\n), cut to max bytes; long reports a cut. It returns nil at the end of the input or on a
+// read error. ended reports that a newline ended the line, rather than the end of the input or a
 // read error.
-func nextLine(r *bufio.Reader, buf []byte, max int) (line []byte, long bool) {
+func nextLine(r *bufio.Reader, buf []byte, max int) (line []byte, long, ended bool) {
 	buf = buf[:0]
 	total, newline := 0, false
 	for {
@@ -499,7 +500,7 @@ func nextLine(r *bufio.Reader, buf []byte, max int) (line []byte, long bool) {
 		}
 		newline = err == nil
 		if total == 0 {
-			return nil, false
+			return nil, false, false
 		}
 		break
 	}
@@ -508,13 +509,13 @@ func nextLine(r *bufio.Reader, buf []byte, max int) (line []byte, long bool) {
 		size--
 	}
 	if size > max {
-		return buf[:max], true
+		return buf[:max], true, newline
 	}
 	buf = buf[:size]
 	if newline && size > 0 && buf[size-1] == '\r' {
 		buf = buf[:size-1]
 	}
-	return buf, false
+	return buf, false, newline
 }
 
 // contextMatches collects matches with up to before leading and after trailing context lines. A

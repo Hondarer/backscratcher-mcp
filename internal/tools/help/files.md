@@ -59,7 +59,7 @@ Replaces exact text in an existing file and returns a unified `diff` (also on `d
 | `sqlite_query` | Runs one read-only SQL statement or lists schema on a SQLite file. See below |
 | `fs_mkdir` | Creates the directory and parents. Existing directories return `created: false` |
 | `fs_move` | Renames or moves to full path `destination`. `overwrite` replaces a file, never a directory. Across file systems, copies like `fs_copy` then deletes source |
-| `fs_copy` | Copies a file, or directory with `recursive: true`, recreating symlinks unfollowed. `overwrite` replaces files via a temporary file and merges directories. Checks free space first; failed/cancelled copies clean up. Progress token reports copied/total bytes and file name |
+| `fs_copy` | Copies a file, or directory with `recursive: true`, recreating symlinks unfollowed. Permissions are those of the source regardless of the umask (not on Windows); file mtimes are kept, directory mtimes are not. `overwrite` replaces files via a temporary file and merges directories. Checks free space first; failed/cancelled copies clean up. Progress token reports copied/total bytes and file name |
 | `fs_symlink` | Creates a symbolic link in an existing directory. See below |
 | `fs_remove` | Deletes a file or directory (`recursive: true` for non-empty directories). Refuses file system roots and home. `missing_ok` ignores missing paths. Cancellation stops recursive deletion; already-deleted items stay deleted |
 | `fs_chmod` | Changes octal mode `perm` (e.g. `0755`, no symbolic modes like `u+x`) of an existing file or directory (follows symlinks; non-recursive; no owner/group change) |
@@ -83,7 +83,7 @@ Reads archives without extracting to disk (read-checked; available in default re
 
 - `archive_list`: returns `entries` (`name`, `type`, `size`, `compressed_size` for zip, `mode`, `mod_time`, `link_target`), `format`, and `total_entries`. `glob` matches base name (`*.log`) or full entry name if it contains `/` (`logs/**/*.txt`). Paged by `max_entries` (default 1000, max 10000; larger values are an error) and `offset`. `incomplete: true` means reading stopped early (damaged archive, or compressed tar expanding past 1 GiB); see `warnings`.
 - `archive_read`: reads one `entry` (as listed by `archive_list`) as text via `line_start`, `max_lines` (default 2000, max 100000), `line_numbers`, `tail_lines` (max 10000), or `grep` (Go RE2, case-insensitive unless `case_sensitive`, returning `matches` with line numbers). Continue `truncated` output with `line_start: next_line_start`. Encoding is auto-detected like `fs_read` (`charset`).
-- Bomb protection: stops at `max_decompressed_bytes` per entry (default 32 MiB, max 64 MiB; larger values are an error), setting `truncated` and reporting `decompressed_bytes`. `tail_lines` requires the full entry to fit under that cap.
+- Bomb protection: stops at `max_decompressed_bytes` per entry (default 32 MiB, max 64 MiB; larger values are an error), setting `truncated` and reporting `decompressed_bytes`. If it stops inside a line, `next_line_start` is that same line: raise the limit and read on from it. `tail_lines` requires the full entry to fit under that cap.
 
 ## Creating symbolic links with fs_symlink
 

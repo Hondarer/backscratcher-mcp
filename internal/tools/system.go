@@ -330,8 +330,8 @@ func (d *Deps) sysGetInfo(ctx context.Context, _ *mcp.CallToolRequest, in SysGet
 func (d *Deps) enabledGroups() []string {
 	var out []string
 	for _, g := range groups {
-		if d.groupEnabled(g[0]) {
-			out = append(out, g[0])
+		if d.groupEnabled(g) {
+			out = append(out, g)
 		}
 	}
 	return out

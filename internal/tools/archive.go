@@ -644,7 +644,9 @@ func (d *Deps) readArchiveText(ctx context.Context, src *capReader, ch textenc.C
 
 	var ring []tailLine
 	next := 0
+	scanned := 0 // number of the last line read
 	cs, binary, err := scanLines(ctx, src, ch, func(n int, line []byte) bool {
+		scanned = n
 		if tail > 0 {
 			tl := tailLine{n: n, text: clipBytes(line, limit), matched: re == nil || re.Match(line)}
 			if len(ring) < tail {
@@ -673,7 +675,12 @@ func (d *Deps) readArchiveText(ctx context.Context, src *capReader, ch textenc.C
 		}
 		out.Truncated = true
 		out.Warning = fmt.Sprintf("decompression stopped at max_decompressed_bytes (%d bytes); the rest of the entry was not read. Raise it (at most %d) to read further", src.n, maxArchiveReadBytes)
-		if out.NextLineStart == 0 && lastLine > 0 {
+		switch {
+		case errors.Is(err, errCappedInLine) && scanned >= first:
+			// Only the start of the last line was read: go on from that line, so that a call with a
+			// larger max_decompressed_bytes returns all of it.
+			out.NextLineStart = scanned
+		case lastLine > 0:
 			out.NextLineStart = lastLine + 1
 		}
 	case err != nil:

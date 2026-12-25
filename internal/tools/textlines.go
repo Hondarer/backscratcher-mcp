@@ -19,6 +19,10 @@ import (
 // errCapped marks a stream that was cut at its byte cap (see capReader).
 var errCapped = errors.New("decompressed size limit reached")
 
+// errCappedInLine is errCapped when the cap fell inside a line, whose first part scanLines passed on
+// as the last line.
+var errCappedInLine = fmt.Errorf("%w inside a line", errCapped)
+
 // openRegular opens a regular file. Anything else (a directory, FIFO, socket or device) is refused
 // before opening, because opening a FIFO or a device can block. The result is checked again after
 // opening, so that a path replaced in between does not slip through.
@@ -122,7 +126,8 @@ func clipBytes(line []byte, n int) string {
 // scanLines reads text from r line by line, converting it to UTF-8 for ch, and passes each line
 // (without its line ending, valid until the next call, cut at maxGrepLineBytes) to fn with its
 // 1-based number. fn returns false to stop. binary is true when the content is not text (the scan
-// then does not start). charset names the encoding the text was read as.
+// then does not start). charset names the encoding the text was read as. A stream that ends with
+// errCapped inside a line gives errCappedInLine.
 func scanLines(ctx context.Context, r io.Reader, ch textenc.Choice, fn func(n int, line []byte) bool) (charset string, binary bool, err error) {
 	br := bufio.NewReaderSize(r, 64*1024)
 	ch, ok := fileEncoding(br, ch)
@@ -131,16 +136,18 @@ func scanLines(ctx context.Context, r io.Reader, ch textenc.Choice, fn func(n in
 	}
 	lines := ch.NewLines(br, 64*1024)
 	var buf []byte
+	ended := true
 	for n := 1; ; n++ {
 		if n%1024 == 0 {
 			if err := ctx.Err(); err != nil {
 				return lines.Charset(), false, err
 			}
 		}
-		buf, _ = nextLine(lines.Reader, buf, maxGrepLineBytes)
-		if buf == nil {
+		next, _, newline := nextLine(lines.Reader, buf, maxGrepLineBytes)
+		if next == nil {
 			break
 		}
+		buf, ended = next, newline
 		line, _ := lines.Decode(buf)
 		if !fn(n, line) {
 			return lines.Charset(), false, nil
@@ -148,6 +155,9 @@ func scanLines(ctx context.Context, r io.Reader, ch textenc.Choice, fn func(n in
 	}
 	// nextLine ends at EOF or at a read error alike; ask the reader which it was.
 	if _, err := lines.Reader.Peek(1); err != nil && !errors.Is(err, io.EOF) {
+		if !ended && errors.Is(err, errCapped) {
+			err = errCappedInLine
+		}
 		return lines.Charset(), false, err
 	}
 	return lines.Charset(), false, nil

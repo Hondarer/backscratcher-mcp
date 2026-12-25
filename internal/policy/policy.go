@@ -648,15 +648,22 @@ func (p *Policy) Control(host string, port int) func(network, address string, c 
 }
 
 // DialContext connects to addr like net.Dialer.DialContext and, after CheckHost has accepted the
-// destination, applies Control to the address actually connected to.
+// destination, applies Control to the address actually connected to. addr must be host:port with a
+// numeric port: the checks need the number, so anything else is refused without connecting. The path of
+// a Unix socket has no port; its callers check the path before (CheckUnixSocket).
 func (p *Policy) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
-	var control func(string, string, syscall.RawConn) error
-	if host, ps, err := net.SplitHostPort(addr); err == nil {
-		if port, err := strconv.Atoi(ps); err == nil {
-			control = p.Control(host, port)
-		}
+	if network == "unix" {
+		return DialContext(ctx, net.Dialer{}, nil, network, addr)
 	}
-	return DialContext(ctx, net.Dialer{}, control, network, addr)
+	host, ps, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, err
+	}
+	port, err := strconv.Atoi(ps)
+	if err != nil {
+		return nil, fmt.Errorf("policy: the port of %s must be a number", addr)
+	}
+	return DialContext(ctx, net.Dialer{}, p.Control(host, port), network, addr)
 }
 
 // CheckUnixSocket checks whether connecting to a Unix domain socket is allowed.

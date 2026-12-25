@@ -196,6 +196,18 @@ func TestSvcControlWindowsServiceTimeout(t *testing.T) {
 	}
 	// svc_control rejects action "status"; looking at a service is svc_status.
 	waitReportedServiceState(t, d, name, "stopped", 30*time.Second)
+
+	// A restart that runs out of time while the service stops is an error: nothing starts it later.
+	if err := s.Start(); err != nil {
+		t.Fatalf("start %s again: %v", name, err)
+	}
+	waitReportedServiceState(t, d, name, "running", 30*time.Second)
+	_, out, err = d.svcControl(context.Background(), nil, SvcControlInput{Name: name, Action: "restart", WaitSec: 1})
+	t.Logf("restart: in_progress=%v err=%v", out.InProgress, err)
+	if err == nil || !strings.Contains(err.Error(), "was not started") {
+		t.Errorf("restart with wait_sec 1: in_progress=%v err=%v", out.InProgress, err)
+	}
+	waitReportedServiceState(t, d, name, "stopped", 30*time.Second)
 }
 
 func createWindowsTestService(t *testing.T, m *mgr.Mgr, name, exe string) {

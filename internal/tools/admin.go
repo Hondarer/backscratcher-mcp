@@ -149,10 +149,13 @@ func (d *Deps) procKill(ctx context.Context, _ *mcp.CallToolRequest, in ProcKill
 
 // ---- svc_list / svc_control ----
 
+// svcListStates are the values of the state argument of svc_list, on every OS.
+var svcListStates = []string{"running", "stopped", "failed", "starting", "stopping", "paused", "all"}
+
 // SvcListInput is the input of svc_list.
 type SvcListInput struct {
 	Filter string `json:"filter,omitempty" jsonschema:"case-insensitive name or description substring"`
-	State  string `json:"state,omitempty" jsonschema:"running, stopped, failed or all (default)"`
+	State  string `json:"state,omitempty" jsonschema:"running, stopped, failed, starting, stopping, paused (Windows) or all (default)"`
 	User   bool   `json:"user,omitempty" jsonschema:"Linux: list user systemd units (systemctl --user)"`
 	Offset int    `json:"offset,omitempty" jsonschema:"matching services to skip; pass next_offset to continue a truncated listing"`
 }
@@ -178,6 +181,10 @@ func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListIn
 	if err := nonNegativeArg("offset", in.Offset); err != nil {
 		return nil, SvcListOutput{}, err
 	}
+	state := cmp.Or(in.State, "all")
+	if !slices.Contains(svcListStates, state) {
+		return nil, SvcListOutput{}, fmt.Errorf("unknown state %q (use one of %s)", in.State, strings.Join(svcListStates, ", "))
+	}
 	all, err := listServices(ctx, d, in.User)
 	if err != nil {
 		return nil, SvcListOutput{}, err
@@ -188,7 +195,7 @@ func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListIn
 		if filter != "" && !strings.Contains(strings.ToLower(s.Name+" "+s.Description), filter) {
 			continue
 		}
-		if st := cmp.Or(in.State, "all"); st != "all" && s.State != st {
+		if state != "all" && s.State != state {
 			continue
 		}
 		matched = append(matched, s)
@@ -229,7 +236,7 @@ type SvcControlInput struct {
 	Action  string `json:"action" jsonschema:"start, stop, restart, enable or disable; Linux also reload, mask, unmask, reset-failed and daemon-reload (without name); Windows also pause and continue"`
 	User    bool   `json:"user,omitempty" jsonschema:"Linux: user unit (systemctl --user)"`
 	Sudo    bool   `json:"sudo,omitempty" jsonschema:"Linux: run systemctl via sudo -n (needed for system units when not root; if sudo needs a password, use exec_sudo)"`
-	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait for the action to finish (default 30; max: the server's maximum timeout (--max-timeout), larger values are an error); when it runs out the result has in_progress"`
+	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait for the action to finish (default 30; max: the server's maximum timeout (--max-timeout), larger values are an error); when it runs out the result has in_progress; on Windows, a restart that has not stopped the service by then is an error and starts nothing"`
 }
 
 // SvcControlOutput is the output of svc_control.
