@@ -7,8 +7,7 @@
 # The script prints lines about the environment and its progress, and the result in one line:
 #   share: rate=... link=... fwdbytes=... forward=...% seconds=... size_mib=... parallel=4 compress=... forward_data=...
 # link is the bytes the relay passed from this machine to the container, and fwdbytes is the
-# bytes the sink received, both from the start of the transfer to about one second after its end
-# (only the sender runs in that second, so a short transfer gives a slightly larger forward).
+# bytes the sink received, both from the start of the transfer to its end.
 # seconds is the time of the transfer alone. forward is the ratio of fwdbytes to link. link
 # includes the overhead of SSH and the channel, and fwdbytes is counted after decompression,
 # so set BACKSCRATCHER_TEST_COMPRESS=off to read forward as a share of the link.
@@ -160,7 +159,7 @@ printf '%s %s\n' "$host_alias" "$hostkey" >"$T/known_hosts"
 
 # The relay: a ProxyCommand that copies stdin to the TCP port and back, each direction at no more
 # than rate bytes per second. It writes the bytes passed (up: ssh to sshd, down: sshd to ssh) to
-# the stats file twice a second.
+# the stats file 20 times a second.
 cat >"$T/relay.py" <<'EOF'
 import os, socket, sys, threading, time
 
@@ -198,7 +197,7 @@ def report():
         with open(stats + ".tmp", "w") as f:
             f.write("%d %d\n" % (count["up"], count["down"]))
         os.replace(stats + ".tmp", stats)
-        time.sleep(0.5)
+        time.sleep(0.05)
 
 for fn in (up, down, report):
     threading.Thread(target=fn, daemon=True).start()
@@ -220,7 +219,7 @@ def report():
         with open(sys.argv[2] + ".tmp", "w") as f:
             f.write("%d\n" % count[0])
         os.replace(sys.argv[2] + ".tmp", sys.argv[2])
-        time.sleep(0.2)
+        time.sleep(0.05)
 
 threading.Thread(target=report, daemon=True).start()
 conn, _ = srv.accept()
@@ -335,8 +334,7 @@ t0=$(date +%s%N)
 call transfer_push local_path="$T/blob" remote_path=/tmp/bs-measure-blob parallel=4
 t1=$(date +%s%N)
 # Read the counters in the order of the baseline (link, then sink), so that the delay between the two reads
-# mostly cancels out. Both update at most 0.5 s late, which is small against the transfer.
-sleep 1
+# mostly cancels out. Both files are at most about 0.05 s old.
 link1=$(up_bytes)
 sink1=$(sink_bytes)
 kill "$sender" 2>/dev/null || true

@@ -327,12 +327,12 @@ Table: Measurement through sshd (1 MiB/s)
 
 | `--compress` | `link` (bytes) | `fwdbytes` (bytes) | Transfer time (s) | `sent_bytes` and `sent_wire_bytes` of `session status` |
 | --- | --- | --- | --- | --- |
-| `off` | 41,451,520 | 24,536,064 | 37.7 | 46,402,872 and 46,402,872 |
-| `default` | 24,133,632 | 31,248,979 | 21.0 | 68,332,215 and 28,445,402 |
+| `off` | 40,431,616 | 23,663,616 | 37.7 | 45,407,544 and 45,407,544 |
+| `default` | 22,921,216 | 27,524,096 | 21.0 | 64,194,872 and 27,500,017 |
 
 The random file does not shrink, so with `default` more text passes in the same time and the transfer of the random file ends sooner (37.7 s down to 21.0 s).
 
-With an unlimited relay (rate `0`, a 64 MiB random file and a text port forward), `link` was 638,568,888 bytes (1.1 s) with `off` and 128,888,056 bytes (0.7 s) with `default`. The relay is a Python `ProxyCommand`, so the limit of the unlimited case is the speed of the relay.
+With an unlimited relay (rate `0`, a 64 MiB random file and a text port forward), `link` was 459,355,088 bytes (1.0 s) with `off` and 108,267,420 bytes (0.6 s) with `default`. The relay is a Python `ProxyCommand`, so the limit of the unlimited case is the speed of the relay.
 
 ### Client HTTP proxy, port forwarding, and name resolution
 
