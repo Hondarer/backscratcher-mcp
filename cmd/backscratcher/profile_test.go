@@ -15,6 +15,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/argsb64"
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
 func runCLI(args ...string) (code int, stdout, stderr string) {
@@ -25,7 +26,11 @@ func runCLI(args ...string) (code int, stdout, stderr string) {
 
 func profileFixture(t *testing.T, files map[string]string) string {
 	t.Helper()
-	dir := t.TempDir()
+	// Only the user may write a profile, whatever access the temporary directory grants to others.
+	dir := filepath.Join(t.TempDir(), "profiles")
+	if err := ownerdir.Ensure(dir); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("BACKSCRATCHER_PROFILE_DIR", dir)
 	for name, content := range files {
 		path := filepath.Join(dir, name+".json")

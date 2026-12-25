@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/hondarer/backscratcher-mcp/internal/argsb64"
+	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
 func writeProfile(t *testing.T, dir, name, content string, mode os.FileMode) {
@@ -24,7 +25,11 @@ func writeProfile(t *testing.T, dir, name, content string, mode os.FileMode) {
 
 func profileDir(t *testing.T) string {
 	t.Helper()
-	dir := t.TempDir()
+	// Only the user may write a profile, whatever access the temporary directory grants to others.
+	dir := filepath.Join(t.TempDir(), "profiles")
+	if err := ownerdir.Ensure(dir); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv(DirEnv, dir)
 	return dir
 }
