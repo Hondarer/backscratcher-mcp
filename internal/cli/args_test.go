@@ -132,7 +132,7 @@ func TestReadArgsFileKeepsIntegers(t *testing.T) {
 	if args["n"] != int64(9007199254740993) || args["r"] != 0.5 || !reflect.DeepEqual(args["a"], []any{int64(1)}) {
 		t.Errorf("args = %#v", args)
 	}
-	for _, bad := range []string{`[1]`, `{"a": 1} {}`, `{`} {
+	for _, bad := range []string{`null`, `[1]`, `{"a": 1} {}`, `{`} {
 		if _, err := readArgsFile("-", func() ([]byte, error) { return []byte(bad), nil }); err == nil {
 			t.Errorf("%s: no error", bad)
 		}

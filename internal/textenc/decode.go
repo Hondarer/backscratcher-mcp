@@ -47,13 +47,13 @@ func (w Whole) Lossless() bool {
 // DecodeLine converts one line, or any piece of text that starts at the start of a character, to
 // UTF-8. With automatic detection a piece that is valid UTF-8 is kept as it is and any other is
 // decoded with the fallback encoding; a fixed encoding always decodes. charset names the encoding
-// the piece was decoded from, or is "" when it was kept as UTF-8.
+// the piece was decoded from, or is "" when it was read as UTF-8, whose invalid bytes become U+FFFD.
 func (c Choice) DecodeLine(b []byte) (s, charset string) {
 	e := c.Enc
 	if e.enc == nil {
 		e = UTF8
 	}
-	if c.Auto {
+	if c.Auto && !e.IsUTF8() {
 		if s, decoded := e.DecodeUnlessUTF8(b); decoded {
 			return s, e.Name
 		}

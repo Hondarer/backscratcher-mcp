@@ -45,6 +45,18 @@ func waitActive(t *testing.T, c *Conn, want int) {
 	}
 }
 
+// A canceled context ends a relay normally: it is not a connection that was cut off.
+func TestAbortiveErrors(t *testing.T) {
+	for _, err := range []error{context.Canceled, net.ErrClosed, io.ErrClosedPipe, os.ErrDeadlineExceeded} {
+		if abortive(&net.OpError{Op: "read", Err: err}) {
+			t.Errorf("%v is taken as a connection cut off", err)
+		}
+	}
+	if !abortive(&net.OpError{Op: "read", Err: syscall.ECONNRESET}) {
+		t.Error("a reset is not taken as a connection cut off")
+	}
+}
+
 // When the peer closes a stream, a write waiting for credit returns at once, and the stream's slot is
 // freed even before the application closes its side.
 func TestPeerCloseReleasesWriterAndSlot(t *testing.T) {

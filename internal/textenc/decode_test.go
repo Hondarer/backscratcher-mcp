@@ -51,6 +51,10 @@ func TestDecodeLine(t *testing.T) {
 	if s, cs := (Choice{Auto: true, Enc: sjis}).DecodeLine(jp); s != "日本" || cs != "shift_jis" {
 		t.Errorf("auto, shift_jis: %q %q", s, cs)
 	}
+	// With UTF-8 as the fallback nothing is converted, so no encoding is named.
+	if s, cs := (Choice{Auto: true, Enc: UTF8}).DecodeLine([]byte("a\xFF")); s != "a�" || cs != "" {
+		t.Errorf("auto with UTF-8 as the fallback: %q %q", s, cs)
+	}
 	if s, cs := (Choice{Enc: UTF8}).DecodeLine([]byte("a\xFF")); s != "a�" || cs != "" {
 		t.Errorf("utf-8 fixed: %q %q", s, cs)
 	}

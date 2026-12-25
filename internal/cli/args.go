@@ -239,10 +239,12 @@ func readArgsFile(name string, stdin func() ([]byte, error)) (map[string]any, er
 	}
 	v, err := decodeJSON(b)
 	args, ok := v.(map[string]any)
-	if err != nil || (!ok && v != nil) {
-		if err == nil {
-			err = fmt.Errorf("got %T", v)
-		}
+	if err == nil && v == nil {
+		err = errors.New("got null")
+	} else if err == nil && !ok {
+		err = fmt.Errorf("got %T", v)
+	}
+	if err != nil {
 		return nil, fmt.Errorf("--json %s: not a JSON object: %w", name, err)
 	}
 	return args, nil
