@@ -1,0 +1,94 @@
+<!--
+生成元: agree-before-implement スキル
+文書種別: 最終仕様 (design)
+最終更新日時: 2026-12-26 10:09:57 JST
+最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
+稼働 OS: Windows
+上流文書: `261226-comment-inventory-bl005-overview.md`、`261226-comment-inventory-bl005-lightadr.md` (削除あり)
+再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。上流の `overview.md` がある場合はそこから進行位置を確認し、なければ単体の最終仕様として扱います。
+-->
+
+# 261226 残課題 BL-005 の実機確認 最終仕様
+
+## 目的と範囲
+
+自動テストだけで確かめていた次の 2 項目を実際の環境で確かめ、文書の「検証済みの範囲」を更新します。
+
+- 停止に時間のかかる既存の Windows のサービスの、`svc_control` による再起動
+- VS Code から開いた bash 以外のターミナルを、`backscratcher-vscode-remote-ssh` の `status.sh` と `cleanup.sh` が検出すること
+
+製品のコード、スキルのスクリプト、テストは変えません。想定と違う動作を見つけた場合は、文書を変えずに作業を止め、利用者に確認します。
+
+## 確認の環境
+
+Table: 確認の環境
+
+| 役割 | 環境 |
+| --- | --- |
+| Windows の接続先、VS Code を動かす PC | 仮想マシン `test-bed` (Windows 11 Enterprise 10.0.26300、x64) |
+| VS Code の接続先 | WSL2 の Podman のコンテナー (Oracle Linux 9.8、OpenSSH 9.9p1)。zsh、ksh、tmux と、一般ユーザーを加える |
+| `backscratcher` | `main` (`9697b89`) からリポジトリの外にビルドしたもの |
+| 仮想マシンの操作 | `tweezers` のセッション (利用者が開始したもの) |
+
+ホストから `test-bed` へは SSH で接続します。鍵はこの確認のために作り、`test-bed` の管理者の公開鍵に加えます。利用者の既存の鍵と `~/.ssh/config` は使わず、変えません。
+
+`test-bed` の VS Code からコンテナーへは、次の順に通ります。ホストのファイアウォールは変えません。
+
+```mermaid
+flowchart LR
+    A["test-bed の VS Code"] -->|"127.0.0.1:42222"| B["SSH の逆方向の転送<br/>(ssh -R)"]
+    B --> C["ホストの backscratcher の<br/>ポート フォワード"]
+    C --> D["コンテナーのスキルの sshd<br/>(127.0.0.1:2222)"]
+```
+
+Figure: VS Code からコンテナーまでの経路
+
+## 確認の内容
+
+### サービスの再起動
+
+対象は IIS の `W3SVC` です。Windows に含まれるサービスで、処理中の要求が終わるまで停止を待ちます。`test-bed` の `backscratcher` に SSH で接続し、`svc_control` を呼び出します。
+
+Table: サービスの再起動の確認
+
+| 条件 | 期待する結果 |
+| --- | --- |
+| 15[秒] かかる要求の処理中に、`wait_sec` を既定の 30 で `restart` | 停止を待ってから開始する。状態は `running` で、PID が変わり、処理中だった要求は応答を返す |
+| 15[秒] かかる要求の処理中に、`wait_sec: 3` で `restart` | 停止が終わらず、開始していないことを示すエラーを返す |
+| 上のエラーの後 | `svc_status` が `stopping` から `stopped` に変わり、30[秒] 待っても自動では開始しない。`start` で `running` になる |
+
+### ターミナルの検出
+
+スキルの手順 1〜5 で、VS Code 1.151.1 と Remote - SSH 0.128.0 から接続します。VS Code の画面で、zsh と ksh のターミナルを開きます。
+
+Table: ターミナルの検出の確認
+
+| 対象 | 期待する結果 |
+| --- | --- |
+| VS Code から開いた zsh と ksh のターミナル | `status.sh` がこのスキルのプロセスとして数え、`cleanup.sh` が止める |
+| VS Code のターミナルで開いた tmux の中の zsh | `cleanup.sh` の後も残る |
+| VS Code を通さずに開いた zsh | `cleanup.sh` の後も残る |
+
+## 文書への反映
+
+- `docs/ja/tools.md` の「`svc_control` の `restart` の、停止に時間のかかる既存の Windows のサービス」の行を `検証済` にし、方法と環境を書きます。
+- `docs/ja/vscode-remote-ssh.md` の「VS Code から開いた zsh などのターミナルの検出」の行を `検証済` にし、確かめたシェルと環境を書きます。
+- `docs/en/` の 2 つの文書に、同じ変更を同じコミットで入れます。
+
+## 後片付け
+
+- `test-bed` は、作業の前のチェックポイント `before-bl005-verify` に戻し、このチェックポイントを削除します。元からある 4 つのチェックポイントは変えません。電源は、作業の前と同じオフにします。
+- ホストでは、この確認で作ったコンテナー、イメージ、鍵、実行ファイルを消します。
+- `tweezers` のセッションの終了と、保存したアカウントの削除は、利用者が行います。
+
+## 受入条件
+
+1. 「確認の内容」の期待する結果が、すべて得られること。
+2. 日本語版と英語版の記載が一致し、日本語の表記検査と `internal/doclinks` のテスト、CI が成功すること。
+3. `test-bed` が作業の前の状態に戻り、この案件で作ったチェックポイントが残っていないこと。
+
+## 記録とリポジトリの操作
+
+作業ブランチ `docs/bl005-real-machine` にコミットして push し、PR を作ります。`main` へのマージとブランチの削除は、成果物の承認の後に行います。
+
+残課題が残らなければ、`261224-comment-inventory` とこの案件の記録を、マージの前に `docs/prompts/past/` へ移します。
