@@ -2721,7 +2721,7 @@ Table: Verified scope
 | `daemon-reload` of `svc_control` on Linux with `--user` | Verified | Automated tests on CI ubuntu-latest |
 | `pause` and `continue` of `svc_control` on Windows | Verified | `backscratcher` as an elevated administrator on a Windows 11 (build 26300.9974, amd64) virtual machine over ssh (OpenSSH_for_Windows 9.5p2), on `seclogon` |
 | Running out of time in `svc_control` on a real Windows service (`in_progress` of `stop`, and the error of `restart`) | Verified | Automated tests (registering a test-only service). CI windows-latest (Windows Server 2025) |
-| `restart` of `svc_control` on an existing Windows service that takes long to stop | Unverified | None (only automated tests with a test-only service) |
+| `restart` of `svc_control` on an existing Windows service that takes long to stop | Verified | Connected over SSH to Windows 11 Enterprise (build 26300, x64, a Hyper-V virtual machine) and restarted `W3SVC` of IIS while it handled an ASP request that takes 15 seconds to respond. With the default `wait_sec` of 30, it waited about 15 seconds for the request to finish and then started the service. With `wait_sec: 3`, it returned the error that the service did not stop in time and was not started, and once stopped, the service stayed `stopped` until `start` |
 
 ## Limitations
 

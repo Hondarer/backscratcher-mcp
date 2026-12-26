@@ -2727,7 +2727,7 @@ Table: 検証済みの範囲
 | `svc_control` の、Linux の `--user` の `daemon-reload` | 検証済 | 自動テスト。CI の ubuntu-latest |
 | `svc_control` の、Windows の `pause` と `continue` | 検証済 | Windows 11 (ビルド 26300.9974、amd64) の仮想マシンへ ssh (OpenSSH_for_Windows 9.5p2) で接続し、昇格した管理者の `backscratcher` から `seclogon` に対して実行 |
 | `svc_control` の、Windows の実際のサービスでの時間切れ (`stop` の `in_progress` と、`restart` のエラー) | 検証済 | 自動テスト (テスト専用のサービスを登録する)。CI の windows-latest (Windows Server 2025) |
-| `svc_control` の `restart` の、停止に時間のかかる既存の Windows のサービス | 未検証 | なし (テスト専用のサービスによる自動テストだけ) |
+| `svc_control` の `restart` の、停止に時間のかかる既存の Windows のサービス | 検証済 | Windows 11 Enterprise (ビルド 26300、x64、Hyper-V の仮想マシン) へ SSH で接続し、IIS の `W3SVC` を、応答に 15 秒かかる ASP の要求の処理中に再起動した。`wait_sec` が既定の 30 では、要求が終わるまで約 15 秒待って開始した。`wait_sec: 3` では、停止が終わらず開始していないことを示すエラーになり、停止した後は、`start` を実行するまで `stopped` のままだった |
 
 ## 制限
 
