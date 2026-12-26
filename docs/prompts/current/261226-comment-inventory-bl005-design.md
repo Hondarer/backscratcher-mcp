@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-26 10:09:57 JST
+最終更新日時: 2026-12-26 11:55:10 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261226-comment-inventory-bl005-overview.md`、`261226-comment-inventory-bl005-lightadr.md` (削除あり)
@@ -17,7 +17,7 @@
 - 停止に時間のかかる既存の Windows のサービスの、`svc_control` による再起動
 - VS Code から開いた bash 以外のターミナルを、`backscratcher-vscode-remote-ssh` の `status.sh` と `cleanup.sh` が検出すること
 
-製品のコード、スキルのスクリプト、テストは変えません。想定と違う動作を見つけた場合は、文書を変えずに作業を止め、利用者に確認します。
+この確認の中で見つけた、Windows の `svc_control` が開始に失敗したサービスを処理中と返す問題も直します。スキルのスクリプトは変えません。想定と違う動作を見つけた場合は、作業を止め、利用者に確認します。
 
 ## 確認の環境
 
@@ -53,7 +53,7 @@ Table: サービスの再起動の確認
 
 | 条件 | 期待する結果 |
 | --- | --- |
-| 15[秒] かかる要求の処理中に、`wait_sec` を既定の 30 で `restart` | 停止を待ってから開始する。状態は `running` で、PID が変わり、処理中だった要求は応答を返す |
+| 15[秒] かかる要求の処理中に、`wait_sec` を既定の 30 で `restart` | 停止を待ってから開始する。状態は `running` で、稼働時間のカウンターが 0 から数え直され、処理中だった要求は応答を返す |
 | 15[秒] かかる要求の処理中に、`wait_sec: 3` で `restart` | 停止が終わらず、開始していないことを示すエラーを返す |
 | 上のエラーの後 | `svc_status` が `stopping` から `stopped` に変わり、30[秒] 待っても自動では開始しない。`start` で `running` になる |
 
@@ -69,6 +69,31 @@ Table: ターミナルの検出の確認
 | VS Code のターミナルで開いた tmux の中の zsh | `cleanup.sh` の後も残る |
 | VS Code を通さずに開いた zsh | `cleanup.sh` の後も残る |
 
+## 開始に失敗したサービスの扱い
+
+Windows の `svc_control` は、待っている間にサービスが止まっても気付かず、`wait_sec` の時間いっぱい待って `in_progress: true` を返します。止まったことがわかった時点で、待つのをやめるように直します。
+
+Table: サービスが止まったときの結果
+
+| 操作 | 条件 | 変更前 | 変更後 |
+| --- | --- | --- | --- |
+| `start`、`restart` | 0 以外の終了コードで止まった | `wait_sec` まで待って `in_progress` | すぐに、終了コードと、`log_query` で原因を調べる案内を含むエラー |
+| `start`、`restart` | 終了コード 0 で止まった (仕事を終えて自分で終わるサービス) | 同上 | すぐに成功を返す。`service.state` は `stopped` |
+| `start` | 停止の途中のサービスに実行し、そのまま止まった | 同上 | 開始していないことと、`start` をやり直すことを示すエラー |
+| `pause`、`continue` | 目的の状態にならずに止まった | 同上 | すぐに、終了コードを含むエラー |
+
+- `wait_sec` までに開始や停止が終わらない場合の `in_progress` と、`restart` の停止が終わらない場合のエラーは変えません。
+- サービス固有の終了コードがある場合 (Windows の終了コード 1066)、エラーにはその値を示します。`svc_status` と `svc_control` の `properties` にも、`ServiceSpecificExitCode` として加えます。
+- Linux の動作は変えません。
+
+> [!NOTE]
+> 終了コード 0 で止まった場合を成功とするのは、Linux で systemd の `Type=oneshot` のユニットを開始したときの結果と合わせるためです。止まったことは `service.state` でわかります。
+
+変更するファイルは次のとおりです。
+
+- **コード**: `internal/tools/admin_windows.go`、`internal/tools/admin.go` の引数と出力の説明、`internal/tools/help/admin.md`
+- **テスト**: 状態の並びを与えて判定を確かめるテストと、実際のサービスのテスト (`admin_svc_windows_test.go`)。後者では、開始の直後にサービス固有の終了コードで終わるサービス、終了コード 0 で終わるサービス、停止の途中での `start` を加えます。実際のサービスのテストは、管理者で動く CI の windows-latest で実行します。
+- **文書**: `docs/ja/tools.md` の `svc_status` と `svc_control` の説明と「検証済みの範囲」、および英語版
 ## 文書への反映
 
 - `docs/ja/tools.md` の「`svc_control` の `restart` の、停止に時間のかかる既存の Windows のサービス」の行を `検証済` にし、方法と環境を書きます。
@@ -86,9 +111,11 @@ Table: ターミナルの検出の確認
 1. 「確認の内容」の期待する結果が、すべて得られること。
 2. 日本語版と英語版の記載が一致し、日本語の表記検査と `internal/doclinks` のテスト、CI が成功すること。
 3. `test-bed` が作業の前の状態に戻り、この案件で作ったチェックポイントが残っていないこと。
+4. 「開始に失敗したサービスの扱い」の新しいテストが、変更前のコードで失敗し、変更後に成功すること。
+5. Windows と Linux の全テストと `make check`、CI が成功すること。
 
 ## 記録とリポジトリの操作
 
 作業ブランチ `docs/bl005-real-machine` にコミットして push し、PR を作ります。`main` へのマージとブランチの削除は、成果物の承認の後に行います。
 
-残課題が残らなければ、`261224-comment-inventory` とこの案件の記録を、マージの前に `docs/prompts/past/` へ移します。
+コードの変更は同じブランチに別のコミットで加え、PR #378 の題名と説明を合わせて直します。残課題が残らなければ、`261224-comment-inventory` とこの案件の記録を、マージの前に `docs/prompts/past/` へ移します。
