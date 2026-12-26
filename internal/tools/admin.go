@@ -236,7 +236,7 @@ type SvcControlInput struct {
 	Action  string `json:"action" jsonschema:"start, stop, restart, enable or disable; Linux also reload, mask, unmask, reset-failed and daemon-reload (without name); Windows also pause and continue"`
 	User    bool   `json:"user,omitempty" jsonschema:"Linux: user unit (systemctl --user)"`
 	Sudo    bool   `json:"sudo,omitempty" jsonschema:"Linux: run systemctl via sudo -n (needed for system units when not root; if sudo needs a password, use exec_sudo)"`
-	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait for the action to finish (default 30; max: the server's maximum timeout (--max-timeout), larger values are an error); when it runs out the result has in_progress; on Windows, a restart that has not stopped the service by then is an error and starts nothing"`
+	WaitSec int    `json:"wait_sec,omitempty" jsonschema:"seconds to wait for the action to finish (default 30; max: the server's maximum timeout (--max-timeout), larger values are an error); when it runs out the result has in_progress; on Windows, a restart that has not stopped the service by then is an error and starts nothing, and a service that fails to start is an error at once"`
 }
 
 // SvcControlOutput is the output of svc_control.

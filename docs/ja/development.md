@@ -333,7 +333,7 @@ add(r, groupFiles, &mcp.Tool{
 - **`internal/bridge`、`internal/session`、`internal/cli`**: `internal/bridge` は「エージェント - bridge - 接続先 backscratcher」の 3 者をインメモリ トランスポートで接続し、中継とファイル転送を検証します。`internal/session` はインメモリの接続先に対してセッションをソケットで動かし、確認、進捗の届け先、キャンセルを検証します。`internal/cli` はテスト バイナリ自身を接続先 (`backscratcher --mcp` の代わり) と切り離したセッションとして再起動し、`call`、`tools`、`session` をコマンドとして検証します。macOS の一時ディレクトリはソケットのパスには長すぎるため、これらのテストは `BACKSCRATCHER_SESSION_DIR` に短いディレクトリを指定します。
 - **OS 依存テストとオプトイン**: OS ごとに挙動が異なるツールは `runtime.GOOS` でテスト用コマンドを切り替えます。実行環境に存在しない機能 (systemd のないコンテナー環境での `svc_list` など) は、失敗とせずスキップしてログに記録します。次のテストは、環境変数を指定したときだけ動きます。
     - システム ユニットを変えるテスト (`TestSvcControlSystemUnit`): 開発機のユニットを変えないよう、`BACKSCRATCHER_TEST_SYSTEM_UNITS=1` のときだけ動きます (CI の `ubuntu-latest` の `Test` で指定)。
-    - Windows のサービスを登録するテスト (`TestSvcControlWindowsServiceTimeout`): 管理者の権限が必要なため既定では実行せず、`BACKSCRATCHER_TEST_WINDOWS_SERVICE=1` のときだけ動きます (CI の `windows-latest` の `Test` で指定)。
+    - Windows のサービスを登録するテスト (`TestSvcControlWindowsServiceTimeout`、`TestSvcControlWindowsServiceEnds`): 管理者の権限が必要なため既定では実行せず、`BACKSCRATCHER_TEST_WINDOWS_SERVICE=1` のときだけ動きます (CI の `windows-latest` の `Test` で指定)。
 - **`internal/ownerdir` (Windows)**: `TestEnsureRefusesADirectoryOfAnotherOwner`、`TestEnsureAcceptsAdministratorsAsOwner`、`TestOpenRefusesAFileOfAnotherOwner` は所有者を別の SID に変えるため、Windows の非昇格の実行では SKIP になり、CI の `windows-latest` (管理者で実行) で実行されます。
 
 環境の初期化と `probe.sh` のテストは次のとおりです。

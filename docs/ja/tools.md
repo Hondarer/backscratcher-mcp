@@ -2230,7 +2230,7 @@ Table: svc_status の出力
 | 出力 | 型 | 内容 |
 |---|---|---|
 | `service` | object | [`svc_list`](#svc_list) と同一形式の状態 |
-| `properties` | object | 詳細プロパティ (Linux は `FragmentPath`、`MainPID`、`Result` 等、Windows は `BinaryPath`、`Account`、`Dependencies`、`ExitCode` 等) |
+| `properties` | object | 詳細プロパティ (Linux は `FragmentPath`、`MainPID`、`Result` 等、Windows は `BinaryPath`、`Account`、`Dependencies`、`ExitCode` 等。サービス固有のエラーで終了した場合は `ExitCode` が `1066` で、`ServiceSpecificExitCode` にその値) |
 | `status_text` | string | Linux の `systemctl status --lines=20` 出力 |
 
 ### svc_control
@@ -2256,6 +2256,12 @@ Table: svc_control の出力
 | `output` | string | 操作コマンドの出力 |
 
 Windows の `restart` は、`wait_sec` までに停止が終わらない場合、開始を指示せずにエラーを返します。停止は続くため、[`svc_status`](#svc_status) で停止を確かめてから、`start` を実行します。
+
+Windows では、目的の状態になる前にサービスが止まると、`wait_sec` の残りを待たずに結果を返します。
+
+- 0 以外の終了コードで止まった場合は、終了コードを含むエラーを返します。原因は [`log_query`](#log_query) で調べます。
+- `start` と `restart` で、終了コード 0 で止まった場合 (仕事を終えて自分で終わるサービス) は、成功を返します。`service` の `state` は `stopped` です。
+- 停止の途中のサービスに `start` を実行した場合は、開始していないことを示すエラーを返します。`start` をやり直します。
 
 ### log_query
 
@@ -2727,6 +2733,8 @@ Table: 検証済みの範囲
 | `svc_control` の、Linux の `--user` の `daemon-reload` | 検証済 | 自動テスト。CI の ubuntu-latest |
 | `svc_control` の、Windows の `pause` と `continue` | 検証済 | Windows 11 (ビルド 26300.9974、amd64) の仮想マシンへ ssh (OpenSSH_for_Windows 9.5p2) で接続し、昇格した管理者の `backscratcher` から `seclogon` に対して実行 |
 | `svc_control` の、Windows の実際のサービスでの時間切れ (`stop` の `in_progress` と、`restart` のエラー) | 検証済 | 自動テスト (テスト専用のサービスを登録する)。CI の windows-latest (Windows Server 2025) |
+| `svc_control` の、開始の途中で終了する Windows のサービスのエラー (`start`、`restart`)、終了コード 0 で終わるサービスの `start`、停止の途中での `start` のエラー | 検証済 | 同上 |
+| `svc_control` の `pause` と `continue` の、途中で止まった Windows のサービスのエラー | 検証済 | 自動テスト (用意した状態の並びを使う)。実際のサービスでは未検証 |
 | `svc_control` の `restart` の、停止に時間のかかる既存の Windows のサービス | 検証済 | Windows 11 Enterprise (ビルド 26300、x64、Hyper-V の仮想マシン) へ SSH で接続し、IIS の `W3SVC` を、応答に 15 秒かかる ASP の要求の処理中に再起動した。`wait_sec` が既定の 30 では、要求が終わるまで約 15 秒待って開始した。`wait_sec: 3` では、停止が終わらず開始していないことを示すエラーになり、停止した後は、`start` を実行するまで `stopped` のままだった |
 
 ## 制限

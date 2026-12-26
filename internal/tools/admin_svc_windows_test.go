@@ -98,23 +98,47 @@ func (slowStopService) Execute(_ []string, r <-chan svc.ChangeRequest, changes c
 	return false, 0
 }
 
+// The other bodies of the test-only service, selected by the argument after the service name.
+const (
+	windowsTestServiceFails = "fails" // ends while it starts, with windowsTestServiceExitCode
+	windowsTestServiceOnce  = "once"  // runs, and ends by itself without an error
+
+	windowsTestServiceExitCode = 42
+)
+
+type endingService struct{ fails bool }
+
+func (s endingService) Execute(_ []string, _ <-chan svc.ChangeRequest, changes chan<- svc.Status) (bool, uint32) {
+	changes <- svc.Status{State: svc.StartPending}
+	if s.fails {
+		return true, windowsTestServiceExitCode
+	}
+	changes <- svc.Status{State: svc.Running}
+	return false, 0
+}
+
 func runWindowsTestService(args []string) int {
 	if len(args) < 3 || args[2] == "" {
 		fmt.Fprintln(os.Stderr, "backscratcher test service: service name is required")
 		return 1
 	}
-	if err := svc.Run(args[2], slowStopService{}); err != nil {
+	var body svc.Handler = slowStopService{}
+	if len(args) > 3 {
+		body = endingService{fails: args[3] == windowsTestServiceFails}
+	}
+	if err := svc.Run(args[2], body); err != nil {
 		fmt.Fprintf(os.Stderr, "backscratcher test service: %v\n", err)
 		return 1
 	}
 	return 0
 }
 
-// TestSvcControlWindowsServiceTimeout registers this test binary as a demand-start
-// service that stops only after windowsTestServiceStopDelay. It runs only when
-// BACKSCRATCHER_TEST_WINDOWS_SERVICE=1, because registering a service needs an
+// registerWindowsTestService registers this test binary as a demand-start service with the given
+// further arguments, removes it when the test ends, and returns its name. The test is skipped
+// unless BACKSCRATCHER_TEST_WINDOWS_SERVICE=1, because registering a service needs an
 // administrator. The skip happens before any service is opened or created.
-func TestSvcControlWindowsServiceTimeout(t *testing.T) {
+func registerWindowsTestService(t *testing.T, args ...string) string {
+	t.Helper()
 	if os.Getenv("BACKSCRATCHER_TEST_WINDOWS_SERVICE") != "1" {
 		t.Skip("set BACKSCRATCHER_TEST_WINDOWS_SERVICE=1 to register a test service")
 	}
@@ -134,7 +158,7 @@ func TestSvcControlWindowsServiceTimeout(t *testing.T) {
 	}
 	exe = strings.TrimPrefix(exe, `\\?\`)
 	t.Logf("service %s binary %s", name, exe)
-	createWindowsTestService(t, m, name, exe)
+	createWindowsTestService(t, m, name, exe, args...)
 	// Cleanup runs after this function returns. Connect again there: the Mgr
 	// opened above is closed by the deferred Disconnect first.
 	t.Cleanup(func() {
@@ -168,7 +192,49 @@ func TestSvcControlWindowsServiceTimeout(t *testing.T) {
 			time.Sleep(300 * time.Millisecond)
 		}
 	})
+	return name
+}
 
+// A service that ends instead of running ends the wait of a start at once.
+func TestSvcControlWindowsServiceEnds(t *testing.T) {
+	const waitSec = 25
+	ctx := context.Background()
+	t.Run("fails", func(t *testing.T) {
+		name := registerWindowsTestService(t, windowsTestServiceFails)
+		d := newSessionEnvDeps(t)
+		for _, action := range []string{"start", "restart"} {
+			begin := time.Now()
+			_, out, err := d.svcControl(ctx, nil, SvcControlInput{Name: name, Action: action, WaitSec: waitSec})
+			t.Logf("%s after %v: in_progress=%v err=%v", action, time.Since(begin), out.InProgress, err)
+			if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("service-specific exit code %d", windowsTestServiceExitCode)) || time.Since(begin) > waitSec*time.Second/2 {
+				t.Errorf("%s: in_progress=%v err=%v after %v", action, out.InProgress, err, time.Since(begin))
+			}
+		}
+		if got := waitReportedServiceState(t, d, name, "stopped", 30*time.Second).Properties["ServiceSpecificExitCode"]; got != fmt.Sprint(windowsTestServiceExitCode) {
+			t.Errorf("ServiceSpecificExitCode %q, want %d", got, windowsTestServiceExitCode)
+		}
+	})
+	t.Run("once", func(t *testing.T) {
+		name := registerWindowsTestService(t, windowsTestServiceOnce)
+		d := newSessionEnvDeps(t)
+		begin := time.Now()
+		_, out, err := d.svcControl(ctx, nil, SvcControlInput{Name: name, Action: "start", WaitSec: waitSec})
+		t.Logf("start after %v: in_progress=%v err=%v", time.Since(begin), out.InProgress, err)
+		if err != nil || out.InProgress || time.Since(begin) > waitSec*time.Second/2 {
+			t.Errorf("start: in_progress=%v err=%v after %v", out.InProgress, err, time.Since(begin))
+		}
+		waitReportedServiceState(t, d, name, "stopped", 30*time.Second)
+	})
+}
+
+// A service that takes windowsTestServiceStopDelay to stop runs out of wait_sec.
+func TestSvcControlWindowsServiceTimeout(t *testing.T) {
+	name := registerWindowsTestService(t)
+	m, err := mgr.Connect()
+	if err != nil {
+		t.Fatalf("connect service control manager: %v", err)
+	}
+	defer m.Disconnect()
 	s, err := m.OpenService(name)
 	if err != nil {
 		t.Fatalf("open %s: %v", name, err)
@@ -194,6 +260,12 @@ func TestSvcControlWindowsServiceTimeout(t *testing.T) {
 	if err != nil || !out.InProgress || state != "stopping" {
 		t.Fatalf("stop with wait_sec 1: in_progress=%v state=%q err=%v", out.InProgress, state, err)
 	}
+	// A start while the service stops starts nothing, which is an error once it has stopped.
+	_, out, err = d.svcControl(context.Background(), nil, SvcControlInput{Name: name, Action: "start", WaitSec: 25})
+	t.Logf("start while stopping: in_progress=%v err=%v", out.InProgress, err)
+	if err == nil || !strings.Contains(err.Error(), "was not started") {
+		t.Errorf("start while stopping: in_progress=%v err=%v", out.InProgress, err)
+	}
 	// svc_control rejects action "status"; looking at a service is svc_status.
 	waitReportedServiceState(t, d, name, "stopped", 30*time.Second)
 
@@ -210,7 +282,7 @@ func TestSvcControlWindowsServiceTimeout(t *testing.T) {
 	waitReportedServiceState(t, d, name, "stopped", 30*time.Second)
 }
 
-func createWindowsTestService(t *testing.T, m *mgr.Mgr, name, exe string) {
+func createWindowsTestService(t *testing.T, m *mgr.Mgr, name, exe string, args ...string) {
 	t.Helper()
 	deadline := time.Now().Add(20 * time.Second)
 	var err error
@@ -219,8 +291,8 @@ func createWindowsTestService(t *testing.T, m *mgr.Mgr, name, exe string) {
 		s, err = m.CreateService(name, exe, mgr.Config{
 			StartType:   mgr.StartManual,
 			DisplayName: name,
-			Description: "temporary service created by TestSvcControlWindowsServiceTimeout",
-		}, windowsTestServiceArg, name)
+			Description: "temporary service created by the tests of svc_control",
+		}, append([]string{windowsTestServiceArg, name}, args...)...)
 		if err == nil {
 			s.Close()
 			return

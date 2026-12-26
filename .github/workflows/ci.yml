@@ -45,7 +45,7 @@ jobs:
         env:
           # Lets TestSvcControlSystemUnit change test-only system units. Set only on ubuntu-latest.
           BACKSCRATCHER_TEST_SYSTEM_UNITS: ${{ matrix.os == 'ubuntu-latest' && '1' || '' }}
-          # Lets TestSvcControlWindowsServiceTimeout register a test-only service. Set only on windows-latest.
+          # Lets TestSvcControlWindowsService* register a test-only service. Set only on windows-latest.
           BACKSCRATCHER_TEST_WINDOWS_SERVICE: ${{ matrix.os == 'windows-latest' && '1' || '' }}
       # Loads the completion scripts into the real shells and checks the candidates (docs/ja/cli-without-mcp.md).
       # Look for the "ok   completion ..." lines in these steps' logs. BACKSCRATCHER_COMPLETION_REQUIRE lists the
