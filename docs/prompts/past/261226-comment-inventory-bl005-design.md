@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-26 11:55:10 JST
+最終更新日時: 2026-12-26 12:56:36 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261226-comment-inventory-bl005-overview.md`、`261226-comment-inventory-bl005-lightadr.md` (削除あり)
@@ -94,6 +94,21 @@ Table: サービスが止まったときの結果
 - **コード**: `internal/tools/admin_windows.go`、`internal/tools/admin.go` の引数と出力の説明、`internal/tools/help/admin.md`
 - **テスト**: 状態の並びを与えて判定を確かめるテストと、実際のサービスのテスト (`admin_svc_windows_test.go`)。後者では、開始の直後にサービス固有の終了コードで終わるサービス、終了コード 0 で終わるサービス、停止の途中での `start` を加えます。実際のサービスのテストは、管理者で動く CI の windows-latest で実行します。
 - **文書**: `docs/ja/tools.md` の `svc_status` と `svc_control` の説明と「検証済みの範囲」、および英語版
+## テストでの Go のキャッシュの扱い
+
+`internal/testutil` の `RunIsolated` は、テストが利用者のログに書き込まないように、環境変数 `XDG_STATE_HOME` と `LOCALAPPDATA`、macOS では `HOME` を一時ディレクトリに変えます。この影響で、テストの中の `go build` が使うキャッシュの既定の場所も変わります。
+
+Table: 既定の設定で空になるキャッシュ
+
+| OS | 空になるもの | 影響 |
+| --- | --- | --- |
+| macOS | モジュールとビルドのキャッシュ | モジュールを取得し直す。接続できないとテストが失敗する |
+| Windows | ビルドのキャッシュ | すべてのパッケージをビルドし直す |
+| Linux | なし | なし |
+
+`RunIsolated` は、環境変数を変える前に `go env` で `GOCACHE` と `GOMODCACHE` の値を調べ、環境変数に設定します。どちらも設定済みのときと、`go` コマンドがないときは何もしません。利用者のログを一時ディレクトリに分ける動作は変えません。
+
+変更するファイルは、`internal/testutil/testutil.go` と、新しいテスト `cmd/backscratcher/gocache_test.go` です。新しいテストは、2 つのキャッシュの場所が、テスト用の一時ディレクトリの外にあることを確かめます。製品の動作と文書は変わりません。
 ## 文書への反映
 
 - `docs/ja/tools.md` の「`svc_control` の `restart` の、停止に時間のかかる既存の Windows のサービス」の行を `検証済` にし、方法と環境を書きます。
@@ -111,7 +126,7 @@ Table: サービスが止まったときの結果
 1. 「確認の内容」の期待する結果が、すべて得られること。
 2. 日本語版と英語版の記載が一致し、日本語の表記検査と `internal/doclinks` のテスト、CI が成功すること。
 3. `test-bed` が作業の前の状態に戻り、この案件で作ったチェックポイントが残っていないこと。
-4. 「開始に失敗したサービスの扱い」の新しいテストが、変更前のコードで失敗し、変更後に成功すること。
+4. 「開始に失敗したサービスの扱い」と「テストでの Go のキャッシュの扱い」の新しいテストが、変更前のコードで失敗し、変更後に成功すること。後者は、キャッシュの場所を環境変数で指定していない Windows と、CI の macOS で確かめる。
 5. Windows と Linux の全テストと `make check`、CI が成功すること。
 
 ## 記録とリポジトリの操作

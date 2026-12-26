@@ -5,7 +5,7 @@
 最終更新エージェント: claude code / セッション ID: session_01KJc53RvKPTnm897B22P7KU
 稼働 OS: Windows
 上流文書: `261224-comment-inventory-overview.md`、`261224-comment-inventory-design.md`、`261224-comment-inventory-discussion.md`、`261224-comment-inventory-lightadr.md`
-下流文書: `../current/261226-comment-inventory-bl005-overview.md`、`../current/261226-comment-inventory-bl005-design.md` (継続案件)
+下流文書: `261226-comment-inventory-bl005-overview.md`、`261226-comment-inventory-bl005-design.md` (継続案件)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。残課題を対策する場合は新規案件として開始し、このファイルは削除せず継続作業の進行に合わせて随時更新します。
 -->
 
@@ -40,7 +40,7 @@ BL-001〜BL-004 と BL-006 は、この案件で対策したため除きまし�
 
 - **摘出契機**: 1 つ目は、最終仕様の「受入条件」で実機では確かめないと決めました。2 つ目は、BL-002 の対策の中で挙げました。
 - **今回の見送り理由**: 1 つ目は、試せるサービスがないためです。2 つ目は、VS Code の画面からの接続と、zsh を入れた接続先の用意が必要なためです。文書では `未検証` としました。
-- **継続作業での経緯と対処**: 継続案件 [残課題 BL-005 の実機確認](../current/261226-comment-inventory-bl005-overview.md) で、Hyper-V の仮想マシンの IIS と、VS Code から接続した Podman のコンテナーを使って確かめ、「検証済みの範囲」を更新しました。
+- **継続作業での経緯と対処**: 継続案件 [残課題 BL-005 の実機確認](261226-comment-inventory-bl005-overview.md) で、Hyper-V の仮想マシンの IIS と、VS Code から接続した Podman のコンテナーを使って確かめ、「検証済みの範囲」を更新しました。
 
 ### 影響範囲とリスク
 
