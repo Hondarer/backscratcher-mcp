@@ -152,8 +152,9 @@ var errInProgress = errors.New("in progress")
 
 // controlService applies the action through the Service Control Manager and waits up to wait for
 // the service to reach the state it asks for; after that the result has in_progress (for restart,
-// see restartWithin). The action "status" (svc_status) only reads the state, and enable and disable
-// only update the start type; they do not use wait.
+// see restartWithin; for a service that stops instead, see serviceStoppedError). The action
+// "status" (svc_status) only reads the state, and enable and disable only update the start type;
+// they do not use wait.
 func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action string, wait time.Duration) (SvcControlOutput, error) {
 	var out SvcControlOutput
 	if in.User || in.Sudo {
@@ -224,6 +225,9 @@ func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action str
 	}
 	out.Service = &Service{Name: in.Name, State: svcStates[st.State], PID: int(st.ProcessId)}
 	out.Properties = map[string]string{"ExitCode": strconv.Itoa(int(st.Win32ExitCode))}
+	if st.Win32ExitCode == uint32(windows.ERROR_SERVICE_SPECIFIC_ERROR) {
+		out.Properties["ServiceSpecificExitCode"] = strconv.Itoa(int(st.ServiceSpecificExitCode))
+	}
 	if c, err := s.Config(); err == nil {
 		out.Service.Description = c.DisplayName
 		out.Service.StartMode = startModeName(c)
@@ -250,14 +254,53 @@ func restartWithin(wait time.Duration, stop, start func(wait time.Duration) erro
 }
 
 func waitServiceState(ctx context.Context, s *mgr.Service, want svc.State, wait time.Duration) error {
+	return pollServiceState(ctx, s.Query, want, wait)
+}
+
+// serviceStoppedError reports that a service stopped while an action waited for another state.
+type serviceStoppedError struct{ status svc.Status }
+
+func (e *serviceStoppedError) Error() string {
+	if e.status.Win32ExitCode == uint32(windows.ERROR_SERVICE_SPECIFIC_ERROR) {
+		return fmt.Sprintf("the service stopped with the service-specific exit code %d", e.status.ServiceSpecificExitCode)
+	}
+	if e.status.Win32ExitCode == 0 {
+		return "the service stopped with exit code 0"
+	}
+	return fmt.Sprintf("the service stopped with exit code %d (%s)", e.status.Win32ExitCode, windows.Errno(e.status.Win32ExitCode))
+}
+
+// startResult turns the result of waiting for a started service into that of the start. alreadyRunning
+// is set when the Service Control Manager refused the start because the service was running or
+// stopping: a stop seen then means that nothing started it. A service that ends by itself without an
+// error, as one that only does its work once, is a success with the state stopped.
+func startResult(alreadyRunning bool, err error) error {
+	var stopped *serviceStoppedError
+	switch {
+	case !errors.As(err, &stopped):
+		return err
+	case alreadyRunning:
+		return fmt.Errorf("the service was already running or stopping, so it was not started, and then stopped; use action start again: %w", err)
+	case stopped.status.Win32ExitCode == 0:
+		return nil
+	}
+	return fmt.Errorf("the service started but did not stay running; see log_query for its messages: %w", err)
+}
+
+// pollServiceState waits up to wait until query reports the state want. A service that stops instead
+// does not get there any more, so that ends the wait with a serviceStoppedError.
+func pollServiceState(ctx context.Context, query func() (svc.Status, error), want svc.State, wait time.Duration) error {
 	deadline := time.Now().Add(wait)
 	for {
-		st, err := s.Query()
+		st, err := query()
 		if err != nil {
 			return err
 		}
 		if st.State == want {
 			return nil
+		}
+		if st.State == svc.Stopped {
+			return &serviceStoppedError{st}
 		}
 		if !time.Now().Before(deadline) {
 			return errInProgress
@@ -271,10 +314,12 @@ func waitServiceState(ctx context.Context, s *mgr.Service, want svc.State, wait 
 }
 
 func startService(ctx context.Context, s *mgr.Service, wait time.Duration) error {
-	if err := s.Start(); err != nil && !errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING) {
+	err := s.Start()
+	alreadyRunning := errors.Is(err, windows.ERROR_SERVICE_ALREADY_RUNNING)
+	if err != nil && !alreadyRunning {
 		return err
 	}
-	return waitServiceState(ctx, s, svc.Running, wait)
+	return startResult(alreadyRunning, waitServiceState(ctx, s, svc.Running, wait))
 }
 
 func stopService(ctx context.Context, s *mgr.Service, wait time.Duration) error {

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -58,12 +59,37 @@ func RunIsolated(m *testing.M) int {
 		return m.Run()
 	}
 	defer os.RemoveAll(dir)
+	keepGoCaches()
 	os.Setenv("XDG_STATE_HOME", dir)
 	os.Setenv("LOCALAPPDATA", dir)
 	if runtime.GOOS == "darwin" {
 		os.Setenv("HOME", dir)
 	}
 	return m.Run()
+}
+
+// keepGoCaches fixes the build and module caches of the go command at their present locations. Their
+// defaults are below LOCALAPPDATA on Windows and HOME on macOS, so that moving these would make every
+// go build of a test download the modules and build all packages again. Without a go command, no test
+// builds anything.
+func keepGoCaches() {
+	names := []string{"GOCACHE", "GOMODCACHE"}
+	if !slices.ContainsFunc(names, func(name string) bool { return os.Getenv(name) == "" }) {
+		return
+	}
+	out, err := exec.Command("go", append([]string{"env", "-json"}, names...)...).Output()
+	if err != nil {
+		return
+	}
+	var dirs map[string]string
+	if json.Unmarshal(out, &dirs) != nil {
+		return
+	}
+	for name, dir := range dirs {
+		if dir != "" {
+			os.Setenv(name, dir)
+		}
+	}
 }
 
 // Connect serves srv over in-memory transports and returns a connected client session that is
