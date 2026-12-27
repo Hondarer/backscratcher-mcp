@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -187,6 +188,42 @@ func FreePort(t *testing.T) int {
 	}
 	defer l.Close()
 	return l.Addr().(*net.TCPAddr).Port
+}
+
+// NoNames makes every DNS lookup of the test end with "no such host". A server in the test answers
+// the queries, so the result does not depend on the DNS of the machine or on how fast it answers.
+// It returns the number of the queries so far.
+func NoNames(t *testing.T) *atomic.Int32 {
+	t.Helper()
+	pc, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pc.Close() })
+	queries := new(atomic.Int32)
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			n, from, err := pc.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			if n < 12 {
+				continue
+			}
+			queries.Add(1)
+			// The query itself with the response bit and RCODE 3 (NXDOMAIN).
+			buf[2] |= 0x80
+			buf[3] = buf[3]&0xf0 | 3
+			pc.WriteTo(buf[:n], from)
+		}
+	}()
+	orig := net.DefaultResolver
+	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "udp4", pc.LocalAddr().String())
+	}}
+	t.Cleanup(func() { net.DefaultResolver = orig })
+	return queries
 }
 
 // ReadAuditLog reads all daily files for base in date order. The file created
