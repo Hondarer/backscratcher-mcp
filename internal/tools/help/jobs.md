@@ -1,6 +1,6 @@
 # Background jobs
 
-1. `job_start` takes the same arguments as `exec_run` and returns `id` (e.g. `job-1`) immediately. Jobs have no time limit unless `timeout_sec` is set (omitted or 0 is unlimited; max `--max-timeout`, larger values are an error). At `--max-jobs` running jobs (including pty jobs; finished jobs do not count), it fails immediately without waiting: `too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)`. It lists up to 10 running jobs in start order as `id (command)` (commands over 60 characters end with `...`), appending `, and N more (see job_list)` if more exist. See topic `limits`.
+1. `job_start` takes the same arguments as `exec_run` and returns `id` (e.g. `job-0123456789abcdef0123456789abcdef-1`) immediately. Pass the complete opaque ID unchanged. Jobs do not survive reconnects. Check `job_list` again. Jobs have no time limit unless `timeout_sec` is set (omitted or 0 is unlimited; max `--max-timeout`, larger values are an error). At `--max-jobs` running jobs (including pty jobs; finished jobs do not count), it fails immediately without waiting: `too many running jobs (32/32, --max-jobs); stop one with job_stop: job-0123456789abcdef0123456789abcdef-3 (make test), job-0123456789abcdef0123456789abcdef-7 (tail -f /var/log/syslog)`. It lists up to 10 running jobs in start order as `id (command)` (commands over 60 characters end with `...`), appending `, and N more (see job_list)` if more exist. See topic `limits`.
 2. `job_read` with `offset: 0` returns combined stdout/stderr and `next_offset`. Pass `next_offset` as `offset` for incremental reads, or a negative `offset` (e.g. `-4000`) for the tail. With `wait_sec`, `job_read` returns as soon as any output arrives after `offset`; repeat with `next_offset` until `status.running` is `false` and `more` is `false`. A finished job can still return `more: true`.
 3. When the job exits, `status.running` becomes `false` and `status.exit_code` is populated.
 4. `job_stop` terminates the job and its children, including backgrounded processes left after exit (on Linux, those still in its process group). `job_list` shows active jobs plus up to 50 finished jobs in this session: the ones that ended most recently. When a job ends, the earliest-ended finished jobs beyond 50 are dropped; running jobs are never dropped.
@@ -31,8 +31,8 @@ Session lifecycle:
 Start with `stdin_open: true` (pipe) or `pty: true` (pseudo-terminal), then call `job_write`:
 
 ```json
-{"id": "job-3", "input": "y\n"}
-{"id": "job-3", "close": true}
+{"id": "job-0123456789abcdef0123456789abcdef-3", "input": "y\n"}
+{"id": "job-0123456789abcdef0123456789abcdef-3", "close": true}
 ```
 
 - `input` is sent verbatim (append `\n` for a line). `close: true` closes stdin (EOF / Ctrl-D). `stdin_charset` from `job_start` applies to `job_write`.

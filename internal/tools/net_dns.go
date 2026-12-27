@@ -3,13 +3,13 @@ package tools
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
@@ -37,7 +37,7 @@ func normalizeDNSTypes(types []string) ([]string, error) {
 	for _, t := range types {
 		u := strings.ToUpper(strings.TrimSpace(t))
 		if !slices.Contains(dnsTypeNames, u) {
-			return nil, fmt.Errorf("unknown dns_types value %q (use %s)", t, strings.Join(dnsTypeNames, ", "))
+			return nil, failure.Errorf(failure.Invalid, "unknown dns_types value %q (use %s)", t, strings.Join(dnsTypeNames, ", "))
 		}
 		if !seen[u] {
 			seen[u] = true
@@ -55,15 +55,15 @@ func parseNameserver(s string) (host string, port int, err error) {
 	}
 	h, ps, serr := net.SplitHostPort(s)
 	if serr != nil {
-		return "", 0, fmt.Errorf("nameserver %q must be IP or IP:port", s)
+		return "", 0, failure.Errorf(failure.Invalid, "nameserver %q must be IP or IP:port", s)
 	}
 	a, perr := netip.ParseAddr(h)
 	if perr != nil {
-		return "", 0, fmt.Errorf("nameserver %q: the host must be an IP address", s)
+		return "", 0, failure.Errorf(failure.Invalid, "nameserver %q: the host must be an IP address", s)
 	}
 	port, perr = strconv.Atoi(ps)
 	if perr != nil || port < 1 || port > 65535 {
-		return "", 0, fmt.Errorf("nameserver %q: bad port", s)
+		return "", 0, failure.Errorf(failure.Invalid, "nameserver %q: bad port", s)
 	}
 	return a.String(), port, nil
 }

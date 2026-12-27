@@ -48,19 +48,20 @@ var validName = regexp.MustCompile(`^[A-Za-z0-9._-]{1,32}$`)
 
 // State describes a running session (session status, session list, session start --detach).
 type State struct {
-	Name          string    `json:"name"`
-	State         string    `json:"state"` // connecting, ready or reconnecting (--reconnect)
-	PID           int       `json:"pid"`
-	Started       time.Time `json:"started"`
-	Mode          string    `json:"mode"`    // foreground or detached
-	Confirm       string    `json:"confirm"` // terminal: asks in the terminal; approve: a detached session holds the question for session approve; refuse: refuses tools needing confirmation
-	Version       string    `json:"version"`
-	RemoteVersion string    `json:"remote_version,omitempty"`
-	Command       []string  `json:"command"`
-	Socket        string    `json:"socket"`
-	Log           string    `json:"log,omitempty"` // absolute path of a detached session's log; omitted in the foreground
-	Clients       int       `json:"clients"`
-	IdleTimeout   string    `json:"idle_timeout,omitempty"`
+	Name                string    `json:"name"`
+	State               string    `json:"state"` // connecting, ready or reconnecting (--reconnect)
+	PID                 int       `json:"pid"`
+	Started             time.Time `json:"started"`
+	Mode                string    `json:"mode"`    // foreground or detached
+	Confirm             string    `json:"confirm"` // terminal: asks in the terminal; approve: a detached session holds the question for session approve; refuse: refuses tools needing confirmation
+	Version             string    `json:"version"`
+	EnvironmentRecovery string    `json:"environment_recovery,omitempty"`
+	RemoteVersion       string    `json:"remote_version,omitempty"`
+	Command             []string  `json:"command"`
+	Socket              string    `json:"socket"`
+	Log                 string    `json:"log,omitempty"` // absolute path of a detached session's log; omitted in the foreground
+	Clients             int       `json:"clients"`
+	IdleTimeout         string    `json:"idle_timeout,omitempty"`
 	// Compression is the state of channel compression; omitted until the session is ready.
 	Compression *channel.CompressionStatus `json:"compression,omitempty"`
 }

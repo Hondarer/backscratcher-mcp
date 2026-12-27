@@ -2,13 +2,14 @@ package tools
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"runtime"
 	"slices"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 func registerSched(r *Registry, d *Deps) {
@@ -27,6 +28,11 @@ func registerSched(r *Registry, d *Deps) {
 type SchedListInput struct {
 	Source string `json:"source,omitempty" jsonschema:"all (default), cron, systemd or windows; Linux has cron and systemd, Windows has windows"`
 	Filter string `json:"filter,omitempty" jsonschema:"case-insensitive substring of the name, unit, command or actions"`
+}
+
+// HandlerChecks reports that the handler checks each cron file, which only Linux has.
+func (SchedListInput) HandlerChecks() handlerChecks {
+	return handlerChecks{paths: runtime.GOOS == "linux"}
 }
 
 // CommandArgs passes the program that sched_list starts to the command policy: systemctl on Linux
@@ -59,9 +65,10 @@ type SchedJob struct {
 
 // SchedListOutput is the output of sched_list.
 type SchedListOutput struct {
-	Jobs      []SchedJob `json:"jobs"`
-	Warnings  []string   `json:"warnings,omitempty"`
-	Truncated bool       `json:"truncated,omitempty" jsonschema:"stopped at the output limit; narrow the list with source or filter"`
+	Jobs            []SchedJob `json:"jobs"`
+	Warnings        []string   `json:"warnings,omitempty"`
+	PageLimitReason string     `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool       `json:"truncated,omitempty" jsonschema:"stopped at the output limit; narrow the list with source or filter"`
 }
 
 // AuditSummary reports how many jobs were returned.
@@ -82,10 +89,10 @@ func (d *Deps) schedList(ctx context.Context, _ *mcp.CallToolRequest, in SchedLi
 	case "windows":
 		supported = []string{"windows"}
 	default:
-		return nil, out, errors.New("sched_list is supported on Linux (cron, systemd) and Windows (Task Scheduler), not on " + runtime.GOOS + "; use exec_run with the OS commands instead")
+		return nil, out, failure.Errorf(failure.Unsupported, "sched_list is supported on Linux (cron, systemd) and Windows (Task Scheduler), not on "+runtime.GOOS+"; use exec_run with the OS commands instead")
 	}
 	if source != "all" && !slices.Contains(supported, source) {
-		return nil, out, fmt.Errorf("source %q is not available on %s (use all or %s)", source, runtime.GOOS, strings.Join(supported, " or "))
+		return nil, out, failure.Errorf(failure.Unsupported, "source %q is not available on %s (use all or %s)", source, runtime.GOOS, strings.Join(supported, " or "))
 	}
 	var jobs []SchedJob
 	for _, src := range supported {
@@ -119,6 +126,6 @@ func (d *Deps) schedList(ctx context.Context, _ *mcp.CallToolRequest, in SchedLi
 			matched = append(matched, j)
 		}
 	}
-	out.Jobs, out.Truncated, _ = pageSlice(matched, 0, 0, d.Cfg.MaxOutputBytes)
+	out.Jobs, out.Truncated, _, out.PageLimitReason = pageSlice(matched, 0, 0, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }

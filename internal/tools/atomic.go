@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // replaceAtomically writes data to a temporary file beside path and renames it over the target
@@ -28,7 +30,7 @@ func replaceAtomically(ctx context.Context, path string, data []byte, perm fs.Fi
 	switch {
 	case err == nil:
 		if !info.Mode().IsRegular() {
-			return fmt.Errorf("%s is not a regular file", target)
+			return failure.Errorf(failure.Invalid, "%s is not a regular file", target)
 		}
 		perm = info.Mode().Perm()
 	case errors.Is(err, fs.ErrNotExist):
@@ -60,7 +62,7 @@ func replaceAtomically(ctx context.Context, path string, data []byte, perm fs.Fi
 	}
 	if info != nil {
 		if err := keepOwner(tmp, info); err != nil {
-			return fmt.Errorf("%s: %w; write without atomic to keep the owner", target, err)
+			return failure.Errorf(failure.Unknown, "%s: %w; write without atomic to keep the owner", target, err)
 		}
 	}
 	if err := tmp.Sync(); err != nil {

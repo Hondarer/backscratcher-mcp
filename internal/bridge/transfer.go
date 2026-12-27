@@ -20,6 +20,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
@@ -44,6 +45,8 @@ type transfer struct {
 	audit  *audit.Logger // nil records nothing
 	// conn is the channel the client dials; it changes when the connection is re-established.
 	conn atomic.Pointer[channel.Conn]
+	// reconnector returns the reconnector of the relay, or nil without --reconnect.
+	reconnector func() *reconnector
 }
 
 // Dial opens a stream on the current channel. It implements xfer.Dialer, so that the client of
@@ -56,11 +59,26 @@ func (t *transfer) Dial(ctx context.Context, kind, host string, port int, forwar
 	return c.Dial(ctx, kind, host, port, forward)
 }
 
-// audited records a transfer in the local audit log.
+// audited records a transfer in the local audit log. Like a relayed call, it is refused while the
+// connection is being re-established, and a connection lost on the way is the reconnecting error.
 func (t *transfer) audited(op string, handle func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error)) func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
 	return func(ctx context.Context, req *mcp.CallToolRequest, in TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
 		start := time.Now()
-		res, out, err := handle(ctx, req, in)
+		var rc *reconnector
+		if t.reconnector != nil {
+			rc = t.reconnector()
+		}
+		var res *mcp.CallToolResult
+		var out TransferOutput
+		var err error
+		if rc != nil && rc.active() {
+			err = errReconnecting
+		} else {
+			res, out, err = handle(ctx, req, in)
+			if rc != nil && ctx.Err() == nil && xfer.IsConnError(err) && failure.Cause(err).Code == failure.Disconnected {
+				err = failure.Uncertain(failure.Reconnecting).Wrap(fmt.Errorf("%w (%v)", errReconnecting, err))
+			}
+		}
 		t.audit.Record(audit.Call{Name: op, Args: in, Duration: time.Since(start), Err: err, IsError: out.Failed > 0, Result: map[string]any{
 			"transferred": out.Transferred, "unchanged": out.Unchanged, "failed": out.Failed, "deleted": out.Deleted, "dirs": out.Dirs, "bytes": out.Bytes,
 		}})
@@ -99,7 +117,7 @@ func (t *transfer) register(srv *mcp.Server) {
 		Description: "Copy a local file or directory tree to the remote host, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical on the remote host are skipped, so it also syncs. remote_path is the full target path " +
 			"(for a single file, an existing remote directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
-			"Transferred files keep their modification times (and permissions on non-Windows). Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be sent.",
+			"Transferred files keep their modification times (and permissions on non-Windows). Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be sent. Even on a read-only target, would-send predicts a difference only; it does not authorize writes or guarantee the transfer.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.audited("transfer_push", t.push))
 	mcp.AddTool(srv, &mcp.Tool{
@@ -134,7 +152,7 @@ func (in TransferInput) parallelism() (int, error) {
 	case in.Parallel == 0:
 		return defaultParallel, nil
 	case in.Parallel < 1 || in.Parallel > maxParallel:
-		return 0, fmt.Errorf("parallel must be 1 to %d: %d", maxParallel, in.Parallel)
+		return 0, failure.Errorf(failure.Invalid, "parallel must be 1 to %d: %d", maxParallel, in.Parallel)
 	}
 	return in.Parallel, nil
 }
@@ -356,7 +374,7 @@ func (t *transfer) checkRemoteSpace(ctx context.Context, dest string, need int64
 		if st.AvailableBytes == nil || uint64(need) <= *st.AvailableBytes {
 			return nil
 		}
-		return fmt.Errorf("not enough space on the target: %s needed, %s available on the file system of %s; free space or choose another remote_path",
+		return failure.Errorf(failure.Unknown, "not enough space on the target: %s needed, %s available on the file system of %s; free space or choose another remote_path",
 			bytesize.Format(uint64(need)), bytesize.Format(*st.AvailableBytes), p)
 	}
 }
@@ -390,7 +408,7 @@ func (t *transfer) manifestTree(ctx context.Context, p string, exclude []string)
 // hashLocal returns the SHA-256 of a regular local file (see wire.HashFile).
 func hashLocal(p string) (string, error) {
 	if fi, err := os.Stat(p); err != nil || !fi.Mode().IsRegular() {
-		return "", fmt.Errorf("%s is not a regular file", p)
+		return "", failure.Errorf(failure.Invalid, "%s is not a regular file", p)
 	}
 	_, sum, err := wire.HashFile(p)
 	return sum, err

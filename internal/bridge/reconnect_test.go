@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -18,10 +19,12 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
 	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/forward"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
@@ -52,7 +55,7 @@ func TestReconnectRestoresTheConnection(t *testing.T) {
 	var messages []string
 	var mmu sync.Mutex
 	cs, r := startRelay(t, f, Options{Reconnect: true, ReconnectTimeout: time.Minute, Audit: al},
-		Local{Reconnecting: func(b bool) { smu.Lock(); states = append(states, b); smu.Unlock() }},
+		Local{Reconnecting: func(b bool, _ string) { smu.Lock(); states = append(states, b); smu.Unlock() }},
 		&mcp.ClientOptions{LoggingMessageHandler: func(_ context.Context, req *mcp.LoggingMessageRequest) {
 			mmu.Lock()
 			messages = append(messages, string(req.Params.Level)+": "+req.Params.Data.(string))
@@ -71,6 +74,18 @@ func TestReconnectRestoresTheConnection(t *testing.T) {
 	// Calls during the reconnect fail at once with the reconnecting error, and the list stays.
 	var msg string
 	waitUntil(t, "calls report the reconnect", func() bool { msg = callError(cs); return strings.Contains(msg, "target disconnected; reconnecting") })
+	_, before := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "sys_get_info"})
+	_, after := r.rc.after(t.Context(), &mcp.CallToolParams{Name: "sys_get_info"}, nil, mcp.ErrConnectionClosed)
+	if failure.Cause(before) != (failure.Info{Code: failure.Reconnecting, Retry: "yes"}) || failure.Cause(after) != failure.Uncertain(failure.Reconnecting) {
+		t.Errorf("before %v %v after %v", before, failure.Cause(before), failure.Cause(after))
+	}
+	// Transfers do not go through callTool, and are refused in the same way.
+	for _, name := range []string{"transfer_push", "transfer_pull"} {
+		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: map[string]any{"local_path": t.TempDir(), "remote_path": t.TempDir()}})
+		if err != nil || !res.IsError || failure.Result(res) != failure.Temporary(failure.Reconnecting) {
+			t.Errorf("%s while reconnecting: %+v %v", name, res, err)
+		}
+	}
 	if got := testutil.ToolNames(t, cs); !slices.Equal(got, tools) {
 		t.Errorf("tool list while reconnecting differs: %v", got)
 	}
@@ -462,5 +477,162 @@ func TestReconnectReattachesProxyAndDNS(t *testing.T) {
 	dns := testutil.Call[remotedns.Status](t, cs, "dns_status", nil)
 	if dns.State != "ready" {
 		t.Errorf("dns_status after the reconnect: %+v", dns)
+	}
+}
+
+func TestReconnectStaleJob(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses cat")
+	}
+	fastReconnect(t)
+	f := newCutTarget(t)
+	cs, _ := startRelay(t, f, Options{Reconnect: true, ReconnectTimeout: time.Minute}, Local{}, nil)
+	start := func() string {
+		return testutil.Call[struct{ ID string }](t, cs, "job_start", map[string]any{"argv": []string{"cat"}, "stdin_open": true}).ID
+	}
+	old := start()
+	f.cut()
+	waitUntil(t, "new target", func() bool { return f.connections() == 2 && sysInfoWorks(cs) })
+	id := start()
+	if old == id || len(id) != 38 {
+		t.Fatalf("ids %q, %q", old, id)
+	}
+	for _, tool := range []string{"job_read", "job_write", "job_stop"} {
+		args := map[string]any{"id": old}
+		if tool == "job_write" {
+			args["input"] = "stale"
+		}
+		if msg := testutil.CallErr(t, cs, tool, args); !strings.Contains(msg, "not found") {
+			t.Fatal(msg)
+		}
+	}
+	testutil.Call[any](t, cs, "job_write", map[string]any{"id": id, "input": "new\n"})
+	got := testutil.Call[struct{ Output string }](t, cs, "job_read", map[string]any{"id": id, "wait_sec": 3, "until": "new"})
+	if got.Output != "new\n" {
+		t.Fatal(got)
+	}
+	testutil.Call[any](t, cs, "job_stop", map[string]any{"id": id})
+}
+
+func TestReconnectUnapplied(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses sh")
+	}
+	fastReconnect(t)
+	f := newCutTarget(t)
+	al, base := openTestAudit(t, "recovery")
+	state := make(chan string, 1)
+	cs, _ := startRelay(t, f, Options{Reconnect: true, ReconnectTimeout: time.Minute, Audit: al}, Local{Reconnecting: func(b bool, s string) {
+		if !b {
+			state <- s
+		}
+	}}, nil)
+	dir := t.TempDir()
+	args := map[string]any{"cwd": dir, "shell": "sh", "command": "test ! -e fail && export BS_TEST=kept"}
+	if !testutil.Call[struct{ Applied bool }](t, cs, "env_init", args).Applied {
+		t.Fatal("initial setup")
+	}
+	if err := os.WriteFile(dir+"/fail", nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.cut()
+	select {
+	case v := <-state:
+		if v != "failed" {
+			t.Fatal(v)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("no recovery")
+	}
+	waitUntil(t, "audit", func() bool { return len(findOps(auditRecords(t, base), "reconnect")) > 0 })
+	for _, record := range auditRecords(t, base) {
+		if record["operation"] == "reconnect" {
+			result := record["result"].(map[string]any)
+			if result["environment_recovery"] != "failed" || result["environment_recovery_reason"] != "exit code 1" || slices.Contains(result["reapplied"].([]any), any("env_init")) {
+				t.Fatal(result)
+			}
+		}
+	}
+	if err := os.Remove(dir + "/fail"); err != nil {
+		t.Fatal(err)
+	}
+	if !testutil.Call[struct{ Applied bool }](t, cs, "env_init", args).Applied {
+		t.Fatal("manual recovery failed")
+	}
+	if !sysInfoWorks(cs) {
+		t.Fatal("lost connection")
+	}
+}
+
+func TestEnvApplied(t *testing.T) {
+	for _, r := range []*mcp.CallToolResult{nil, {}, {StructuredContent: map[string]any{"applied": "true"}}, {StructuredContent: map[string]any{"applied": true}, IsError: true}} {
+		if envApplied(r) {
+			t.Fatal(r)
+		}
+	}
+}
+
+// A transfer that loses the connection may have written on the target, so it is not safe to repeat.
+func TestTransferLosesConnection(t *testing.T) {
+	r := &Relay{rc: &reconnector{}}
+	tr := &transfer{reconnector: func() *reconnector { return r.rc }}
+	call := func(cause error) failure.Info {
+		_, _, err := tr.audited("transfer_push", func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
+			return nil, TransferOutput{}, cause
+		})(t.Context(), nil, TransferInput{})
+		return failure.Cause(err)
+	}
+	lost := &xfer.ConnError{Err: failure.Uncertain(failure.Disconnected).Wrap(io.EOF)}
+	if got := call(lost); got != failure.Uncertain(failure.Reconnecting) {
+		t.Errorf("lost: %+v", got)
+	}
+	if got := call(failure.Errorf(failure.Denied, "policy")); got != failure.Reject(failure.Denied) {
+		t.Errorf("refused: %+v", got)
+	}
+	r.rc = nil
+	if got := call(lost); got != failure.Uncertain(failure.Disconnected) {
+		t.Errorf("without --reconnect: %+v", got)
+	}
+}
+
+func TestEnvFailure(t *testing.T) {
+	result := func(m map[string]any) *mcp.CallToolResult { return &mcp.CallToolResult{StructuredContent: m} }
+	refused := &mcp.CallToolResult{IsError: true, Meta: mcp.Meta{failure.Key: map[string]any{"code": failure.Denied, "retry": "no"}}, Content: []mcp.Content{&mcp.TextContent{Text: "secret-value"}}}
+	for _, tt := range []struct {
+		res  *mcp.CallToolResult
+		err  error
+		want string
+	}{
+		{nil, context.DeadlineExceeded, failure.Timeout},
+		{nil, nil, failure.Unknown},
+		{refused, nil, failure.Denied},
+		{result(map[string]any{"reason": "exit_code", "exit_code": 7.0, "stderr": "secret-value"}), nil, "exit code 7"},
+		{result(map[string]any{"reason": "exit_code", "exit_code": json.Number("7")}), nil, "exit code 7"},
+		{result(map[string]any{"reason": "exit_code", "exit_code": "secret-value"}), nil, "not confirmed by the target"},
+		{result(map[string]any{"reason": "timed_out", "exit_code": -1.0}), nil, "timed_out"},
+		{result(map[string]any{"reason": "secret-value"}), nil, "not confirmed by the target"},
+		{&mcp.CallToolResult{}, nil, "not confirmed by the target"},
+	} {
+		if got := envFailure(tt.res, tt.err); got != tt.want {
+			t.Errorf("%+v %v: %q, want %q", tt.res, tt.err, got, tt.want)
+		}
+	}
+}
+
+// Options that Open refuses before it connects are recorded like a connection that fails.
+func TestSetupFailureIsAudited(t *testing.T) {
+	for name, opt := range map[string]Options{
+		"proxy":    {ProxyAllowHosts: []string{"a.example"}},
+		"transfer": {TransferAllowPaths: []string{""}},
+	} {
+		al, base := openTestAudit(t, name)
+		opt.Audit = al
+		if _, err := Open(t.Context(), opt, nil, Local{}); err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
+		if rs := findOps(auditRecords(t, base), "connect"); len(rs) != 1 || rs[0]["error"] == nil {
+			t.Errorf("%s: %v", name, rs)
+		}
+		al.Close()
 	}
 }

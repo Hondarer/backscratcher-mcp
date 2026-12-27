@@ -491,6 +491,7 @@ func TestSOCKSFailuresAndIPv6Bind(t *testing.T) {
 	} else {
 		l.Close()
 	}
+	queries := testutil.NoNames(t)
 	port := echoServer(t, "tcp4", "127.0.0.1:0")
 	s := start(t, sessionOptions{
 		specs:      []Spec{{SOCKS, "::1", 0, "", 0}, {Local, "::1", 0, "denied.example", 80}},
@@ -527,6 +528,9 @@ func TestSOCKSFailuresAndIPv6Bind(t *testing.T) {
 	}
 	if code := socks6(3, []byte("backscratcher-test.invalid"), 80); code != socksHostUnreachable {
 		t.Fatalf("unresolvable: %d", code)
+	}
+	if queries.Load() == 0 {
+		t.Fatal("the name was not looked up with the resolver of the test")
 	}
 	if code := socks6(9, nil, 80); code != socksAddressUnsupport {
 		t.Fatalf("address type: %d", code)

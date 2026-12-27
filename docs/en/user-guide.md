@@ -522,6 +522,33 @@ npx @modelcontextprotocol/inspector ssh -T hop1 ssh -T target /tmp/backscratcher
 
 Ask the agent to "call sys_get_info of backscratcher and report the target's OS and host name".
 
+## Profiles by task
+
+Replace the host `target` and `/path/to/backscratcher`. See [profiles](client.md) for location and permissions. End `command` at `--mcp` and put target options in `target`.
+
+### Browse and search
+
+Use `--no-transfer` because the target omits `fs_manifest`, which transfers require.
+
+```json
+{
+  "command": ["ssh", "-T", "target", "/path/to/backscratcher", "--mcp"],
+  "bridge": ["--no-transfer"],
+  "target": ["--tools", "fs_read,search_grep,fs_list,search_find,fs_stat"]
+}
+```
+
+### Development with editing and command execution
+
+```json
+{
+  "command": ["ssh", "-T", "target", "/path/to/backscratcher", "--mcp"],
+  "target": ["--allow-write", "--tools", "files,search,exec_run,job_start,job_read,job_list,job_write,job_stop"]
+}
+```
+
+The development profile permits changes, deletions and execution as the connected user. Tool selection does not constrain programs once started. The target always exposes `help_get`, `sys_get_info` and `batch_call`. Other names depend on OS and settings. The bridge adds tools such as file transfers. Check `backscratcher tools`.
+
 ## Usage
 
 Agents select tools automatically using the initialize `instructions`, tool descriptions, and the `help_get` tool, so you do not need to specify tool names in prompts.
@@ -607,10 +634,10 @@ Run tasks taking tens of seconds or longer (builds, test suites, large copies) a
 Commands run with `exec_run` also emit progress notifications (elapsed time and latest line) when the client supports them, and kill the entire process tree on cancellation.
 
 ```text
-job_start   {"command": "make -C /srv/app test"}             -> {"id": "job-1", "running": true, ...}
-job_read    {"id": "job-1", "offset": 0, "wait_sec": 20}     -> {"output": "...", "next_offset": 4096, ...}
-job_read    {"id": "job-1", "offset": 4096, "wait_sec": 20}  -> {"output": "...", "next_offset": 8192, "more": true, "status": {"running": false, "exit_code": 0}}
-job_read    {"id": "job-1", "offset": 8192, "wait_sec": 20}  -> {"output": "...", "next_offset": 9000, "more": false, "status": {"running": false, "exit_code": 0}}
+job_start   {"command": "make -C /srv/app test"}             -> {"id": "job-0123456789abcdef0123456789abcdef-1", "running": true, ...}
+job_read    {"id": "job-0123456789abcdef0123456789abcdef-1", "offset": 0, "wait_sec": 20}     -> {"output": "...", "next_offset": 4096, ...}
+job_read    {"id": "job-0123456789abcdef0123456789abcdef-1", "offset": 4096, "wait_sec": 20}  -> {"output": "...", "next_offset": 8192, "more": true, "status": {"running": false, "exit_code": 0}}
+job_read    {"id": "job-0123456789abcdef0123456789abcdef-1", "offset": 8192, "wait_sec": 20}  -> {"output": "...", "next_offset": 9000, "more": false, "status": {"running": false, "exit_code": 0}}
 ```
 
 A finished job can still return `more: true`. The agent keeps passing `next_offset` as `offset` until `status.running` is `false` and `more` is `false`.  
@@ -620,12 +647,12 @@ For interactive programs over pipes, the agent sets `stdin_open: true` on `job_s
 For programs requiring a terminal (`sudo`, `ssh`, or REPLs such as `python` and `psql`), it sets `pty: true`, waits for prompts with `until` in `job_read`, and sends input with `job_write`.
 
 ```text
-job_start  {"command": "psql -h db.internal app", "pty": true}       -> {"id": "job-2", "pty": true, ...}
-job_read   {"id": "job-2", "wait_sec": 20, "until": "Password.*: $"}  -> {"matched": true, ...}
-job_write  {"id": "job-2", "input": "********\n"}
-job_read   {"id": "job-2", "wait_sec": 20, "until": "app=> $"}        -> {"matched": true, ...}
-job_write  {"id": "job-2", "input": "select count(*) from users;\n"}
-job_read   {"id": "job-2", "wait_sec": 20, "idle_ms": 500}            -> {"output": " count \n-------\n  4213\n..."}
+job_start  {"command": "psql -h db.internal app", "pty": true}       -> {"id": "job-0123456789abcdef0123456789abcdef-2", "pty": true, ...}
+job_read   {"id": "job-0123456789abcdef0123456789abcdef-2", "wait_sec": 20, "until": "Password.*: $"}  -> {"matched": true, ...}
+job_write  {"id": "job-0123456789abcdef0123456789abcdef-2", "input": "********\n"}
+job_read   {"id": "job-0123456789abcdef0123456789abcdef-2", "wait_sec": 20, "until": "app=> $"}        -> {"matched": true, ...}
+job_write  {"id": "job-0123456789abcdef0123456789abcdef-2", "input": "select count(*) from users;\n"}
+job_read   {"id": "job-0123456789abcdef0123456789abcdef-2", "wait_sec": 20, "idle_ms": 500}            -> {"output": " count \n-------\n  4213\n..."}
 ```
 
 `job_stop` forcefully kills the job by default. On Linux, `signal` can send signals such as `interrupt` (in `pty` jobs, `interrupt` sends Ctrl-C on both Linux and Windows).
@@ -817,6 +844,7 @@ Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
+| Target tool selection | Verified | Automated tests (WSL, Oracle Linux 8.10, amd64, glibc 2.28, Go 1.27.5) |
 | Windows target `detect.sh`, `deploy.sh` (new deployment, `up to date`, interrupted transfer leaving installed binary intact and no `.new`), `probe.sh` (options with spaces and `"`), and `backscratcher session` (`sys_get_info`, `exec_run`) over ProxyJump | Verified | Windows 11 (build 26300.9974, amd64) Hyper-V virtual machine, Windows PowerShell 5.1.26100, OpenSSH_for_Windows 9.5p2 (`DefaultShell` set to `cmd`, Windows PowerShell, and PowerShell 7.7.0) |
 | Windows target stdin upload of ~13 MiB (matching SHA-256, delayed standard input) | Verified | Windows 11 Enterprise (build 26300, amd64), Windows PowerShell 5.1.26100, OpenSSH_for_Windows 9.5p2 |
 | Local Windows `ssh -G` check, aligning config via `HOME=%USERPROFILE%`, and top-level `IgnoreUnknown WarnWeakCrypto` | Verified | Windows 11 (build 26300, amd64), Git for Windows OpenSSH_10.6p1 and OpenSSH_for_Windows 9.5p2 |

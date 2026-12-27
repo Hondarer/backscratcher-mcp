@@ -2,11 +2,11 @@ package tools
 
 import (
 	"context"
-	"fmt"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/ownerdir"
 )
 
@@ -31,7 +31,7 @@ func inspectProcess(ctx context.Context, pid int, _ bool) (ProcInspectOutput, fd
 		}
 	}
 	if !found {
-		return ProcInspectOutput{}, fdSource{}, fmt.Errorf("process %d not found", pid)
+		return ProcInspectOutput{}, fdSource{}, failure.Errorf(failure.Missing, "process %d not found", pid)
 	}
 	if err := ctx.Err(); err != nil {
 		return ProcInspectOutput{}, fdSource{}, err

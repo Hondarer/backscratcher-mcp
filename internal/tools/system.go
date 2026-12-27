@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"os/user"
@@ -16,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/askpass"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/forward"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
@@ -51,7 +51,7 @@ func (d *Deps) execSudo(ctx context.Context, req *mcp.CallToolRequest, in ExecSu
 		return nil, proc.Result{}, err
 	}
 	if in.Command == "" {
-		return nil, proc.Result{}, errors.New("command is required")
+		return nil, proc.Result{}, failure.Errorf(failure.Invalid, "command is required")
 	}
 	argv := []string{"sudo", "-n"}
 	var env map[string]string
@@ -156,6 +156,7 @@ type SysGetInfoOutput struct {
 	Version             string                  `json:"version" jsonschema:"backscratcher version"`
 	GoVersion           string                  `json:"go_version"`
 	ToolGroups          []string                `json:"tool_groups" jsonschema:"enabled tool groups in this session (see help)"`
+	Capabilities        map[string]Capability   `json:"capabilities,omitempty" jsonschema:"target tool publication and conditional checks; not authorization for a particular request"`
 	Restrictions        []string                `json:"restrictions,omitempty" jsonschema:"active policy restrictions configured on this server"`
 	// DenyPrivate reports --deny-private. Omitted when off, so a default snapshot is unchanged
 	// and loopback and private networks stay reachable.
@@ -300,6 +301,7 @@ func (d *Deps) sysGetInfo(ctx context.Context, _ *mcp.CallToolRequest, in SysGet
 		}
 	}
 	out.ToolGroups = d.enabledGroups()
+	out.Capabilities = d.capabilities
 	out.DenyPrivate = d.Policy.DenyPrivate()
 	if d.Enabled("env_init") || d.Cfg.InitCommand != "" {
 		out.SessionEnv = &SessionEnvInfo{State: sessionenv.StateReady}
@@ -375,11 +377,12 @@ type Process struct {
 
 // ProcListOutput is the output of proc_list.
 type ProcListOutput struct {
-	Processes  []Process `json:"processes"`
-	Total      int       `json:"total" jsonschema:"matching processes before max limit"`
-	Truncated  bool      `json:"truncated,omitempty" jsonschema:"stopped at max_processes or the output limit; continue with offset=next_offset"`
-	NextOffset int       `json:"next_offset,omitempty" jsonschema:"offset of the first process not returned (only when truncated)"`
-	SampledMS  int64     `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only with sample_ms"`
+	Processes       []Process `json:"processes"`
+	Total           int       `json:"total" jsonschema:"matching processes before max limit"`
+	PageLimitReason string    `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool      `json:"truncated,omitempty" jsonschema:"stopped at max_processes or the output limit; continue with offset=next_offset"`
+	NextOffset      int       `json:"next_offset,omitempty" jsonschema:"offset of the first process not returned (only when truncated)"`
+	SampledMS       int64     `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only with sample_ms"`
 }
 
 // procList lists processes from /proc on Linux, the Windows API on Windows and ps on other systems,
@@ -395,7 +398,7 @@ func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcList
 		return nil, ProcListOutput{}, err
 	}
 	if in.SampleMS == 0 && strings.EqualFold(in.Sort, "cpu_percent") {
-		return nil, ProcListOutput{}, errors.New("sort cpu_percent requires sample_ms")
+		return nil, ProcListOutput{}, failure.Errorf(failure.Invalid, "sort cpu_percent requires sample_ms")
 	}
 	var all []Process
 	var sampled int64
@@ -444,7 +447,7 @@ func (d *Deps) procList(ctx context.Context, _ *mcp.CallToolRequest, in ProcList
 		return nil, ProcListOutput{}, err
 	}
 	out := ProcListOutput{Total: len(all), SampledMS: sampled}
-	out.Processes, out.Truncated, out.NextOffset = pageSlice(all, in.Offset, cmp.Or(in.MaxProcesses, 500), d.Cfg.MaxOutputBytes)
+	out.Processes, out.Truncated, out.NextOffset, out.PageLimitReason = pageSlice(all, in.Offset, cmp.Or(in.MaxProcesses, 500), d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }
 
@@ -488,7 +491,7 @@ func sortProcesses(all []Process, key string) error {
 			return ta.Compare(tb)
 		})
 	default:
-		return fmt.Errorf("unknown sort %q (use pid, memory, cpu, cpu_percent or start_time)", key)
+		return failure.Errorf(failure.Invalid, "unknown sort %q (use pid, memory, cpu, cpu_percent or start_time)", key)
 	}
 	return nil
 }

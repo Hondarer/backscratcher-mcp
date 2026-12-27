@@ -190,6 +190,7 @@ func TestHalfClose(t *testing.T) {
 	}
 }
 func TestSettingsAndStatus(t *testing.T) {
+	testutil.NoNames(t)
 	for _, rules := range [][]string{nil, {"unix:/tmp/x"}, {"x\n"}, {"["}} {
 		if _, err := NewGateway(rules, nil); err == nil {
 			t.Fatalf("accepted %q", rules)

@@ -20,6 +20,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
@@ -28,7 +29,7 @@ import (
 func (t *transfer) push(ctx context.Context, req *mcp.CallToolRequest, in TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
 	start := time.Now()
 	if in.LocalPath == "" || in.RemotePath == "" {
-		return nil, TransferOutput{}, errors.New("local_path and remote_path are required")
+		return nil, TransferOutput{}, failure.Errorf(failure.Invalid, "local_path and remote_path are required")
 	}
 	parallel, err := in.parallelism()
 	if err != nil {
@@ -181,9 +182,9 @@ func (t *transfer) pushDestination(ctx context.Context, localPath, remotePath st
 	}
 	switch {
 	case exists && isDir && rstat != "dir":
-		return "", false, fmt.Errorf("remote %s exists and is not a directory", dest)
+		return "", false, failure.Errorf(failure.Invalid, "remote %s exists and is not a directory", dest)
 	case exists && !isDir && rstat != "file":
-		return "", false, fmt.Errorf("remote %s exists and is not a file", dest)
+		return "", false, failure.Errorf(failure.Invalid, "remote %s exists and is not a file", dest)
 	}
 	return dest, exists, nil
 }

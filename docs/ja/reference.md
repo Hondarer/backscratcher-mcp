@@ -33,10 +33,11 @@ backscratcher connect [options] -H PROXY HOST PORT   (接続元、ssh の ProxyC
 backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (接続元、SSH のパスワードの保存)
 backscratcher ssh|scp [引数...]                     (接続元、保存したパスワードを使う ssh・scp)
 backscratcher session start|status|stop|list|approve|logs [...]  (接続元、MCP を使わないエージェント向けのセッション)
-backscratcher call TOOL [--session NAME]... [--pretty] [--field KEY] [KEY=VALUE ...]  (接続元、セッションのツールの呼び出し)
+backscratcher call TOOL [--session NAME]... [--json-errors] [--pretty] [--field KEY] [KEY=VALUE ...]  (接続元、セッションのツールの呼び出し)
 backscratcher tools [--schema] [TOOL ...]           (接続元、セッションのツールの一覧)
 backscratcher args encode|decode [...]              (接続元と接続先、--args-b64 の値の作成と確認)
 backscratcher profile list|show|dir [NAME]          (接続元、接続先のプロファイル)
+backscratcher doctor --profile NAME [--connect]     (接続元、プロファイルと接続の診断)
 backscratcher register --agent AGENT --name NAME [...]  (接続元、エージェントへの登録のコマンドや設定の表示)
 backscratcher remote-dns cleanup                    (Windows と Linux の接続先、--remote-dns-configure の設定の片付け)
 backscratcher completion bash|zsh|fish|powershell   (接続元、シェルの補完のスクリプトの表示)
@@ -54,6 +55,7 @@ backscratcher --version
 - **`completion`**: bash、zsh、fish、PowerShell の補完スクリプトを標準出力へ出力します (使い方は [シェルの補完](cli-without-mcp.md#シェルの補完))。シェルの指定がない場合と未知のシェルは終了コード 2 です。
 - **`args`**: `--args-b64` の値を作るサブコマンドです ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64))。
 - **`profile`、`register`**: `profile` は接続先ごとの `bridge` の起動方法を書いたプロファイルを扱い、`bridge --profile` と `session start --profile` で使います。`register` はエージェントへ `bridge` を登録するコマンドや設定を表示します (実行しません)。詳細は [接続先のプロファイル (profile)](client.md#接続先のプロファイル-profile) と [登録コマンドの生成 (register)](client.md#登録コマンドの生成-register) を参照してください。
+- **`doctor`**: プロファイルを検査し、`--connect` を指定すると接続先への接続も確認します ([接続診断と復旧の確認](client.md#接続診断と復旧の確認))。
 - **`remote-dns cleanup`**: Windows と Linux の接続先で、強制終了した `--remote-dns-configure` のサーバーが残した名前解決の設定を片付けます。Windows では昇格済みの管理者セッション、Linux では root が必要です ([強制終了からの回復](remote-dns.md#強制終了からの回復)、[`/etc/resolv.conf` の書き換え](remote-dns.md#etcresolvconf-の書き換え---remote-dns-configure))。
 
 `--mcp`、`--version`、サブコマンドのいずれも指定しない場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します。ヘルプと終了コードは、すべてのサブコマンドで共通です ([ヘルプと終了コード](#ヘルプと終了コード))。
@@ -566,12 +568,37 @@ Table: 操作ログで置き換える値
 
 `command` と `argv` はそのまま記録されます。`net_request_http` の URL も、上のユーザー情報とクエリの値以外はそのまま記録されます。パスワードやトークン等の機密値はコマンド ラインや URL に含めず、`stdin` や `headers` 等で渡してください。
 
+## 呼び出しの失敗と再試行
+
+`backscratcher call TOOL --json-errors` は通常の進捗とログを抑えます。`--json-errors=1` や `--json-errors=true` でも有効にできます。`--` の後や別のオプションの値にある `--json-errors` は出力形式を変えません。
+
+単一の失敗や実行前の失敗は、標準エラーに `error`、`code`、`retry` を持つ JSON を 1 行だけ出力します。複数の事前検査の詳細は `sessions` に入ります。実行後の個別失敗は、標準出力のセッションごとの値に含めます。`--field` は成功時の値に、`--pretty` は標準出力に適用します。終了コードは変わりません。`exec_run` 内のコマンドの終了コードは結果の `exit_code` で確認します。
+
+MCP の `isError` では `_meta` の `backscratcher/error`、捕捉可能な JSON-RPC エラーでは `data` の同じキー、`batch_call` では失敗した各項目に `code` と `retry` が入ります。`retry=yes` は再接続中や、実行数の上限 (`--max-exec`、`--max-jobs`) への到達など、実行前の一時的な拒否で、回復後に再送できる場合です。`no` は入力や権限、対象の再確認が必要です。`unknown` は送信後の切断などで再送の安全性が不明なため、まず実行状態を確認してください。自動再送はしません。
+
+Table: 原因コード
+
+| コード | 意味 |
+| --- | --- |
+| `INVALID_ARGUMENT` | 引数不正、または対象の種類や状態に合わない指定 (既存のファイルへの新規作成、編集箇所の不一致など) |
+| `TOOL_DISABLED` | 公開設定による除外 |
+| `UNSUPPORTED_OS` | OS が非対応 |
+| `POLICY_DENIED` | 操作制限による拒否 |
+| `RECONNECTING` | 再接続中 |
+| `DISCONNECTED` | 接続喪失 |
+| `TIMEOUT` | 時間切れ |
+| `FILE_CHANGED` | ファイルの照合不一致 |
+| `TARGET_NOT_FOUND` | 対象なし |
+| `OUTPUT_LIMIT` | 出力上限による失敗 |
+| `UNKNOWN` | 原因不明、またはほかのコードに当てはまらない失敗 (実行数の上限、空き容量の不足など) |
+
 ## 検証済みの範囲
 
 Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
+| 原因と再試行の伝達 | 検証済 | 自動テスト (WSL、Oracle Linux 8.10、amd64、glibc 2.28、Go 1.27.5) |
 | 既定の読み取り専用 (`--allow-write` なしでの変更系ツールの非公開、書き込みの転送のエラー、`net_request_http` と `net_exchange` の制限、`instructions` の案内、`restrictions` と `help_get` の表示)、`--allow-write` でのツールの公開と `--tools`・`--allow-path`・`--confirm` との組み合わせ | 検証済 | 自動テスト (`go test ./cmd/backscratcher ./internal/policy ./internal/server ./internal/transfer ./internal/bridge`)。Linux (amd64) |
 | 全パッケージの単体・結合テスト (起動オプション、ポリシー、ツール、セッション環境、操作ログ、bridge、session、CLI) | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。`ubuntu-latest` は `-race` を含む) |
 | `--deny-private` (既定は制限しない)、操作ログの `session_id` と `pid`、`call_id`、`result`、`--log-max-bytes` による当日の切り替え、所有者だけのファイル権限 | 検証済 | 自動テスト (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`)。CI の行列は上の行と同じ |

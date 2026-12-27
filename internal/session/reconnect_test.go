@@ -65,4 +65,7 @@ func TestSessionStatusReconnecting(t *testing.T) {
 	waitState("reconnecting")
 	close(hold)
 	waitState("ready")
+	if st, err := Status("rc"); err != nil || st.EnvironmentRecovery != "not_needed" {
+		t.Fatal(st, err)
+	}
 }

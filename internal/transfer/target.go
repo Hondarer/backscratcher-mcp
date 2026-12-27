@@ -24,6 +24,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/diskfree"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
@@ -149,17 +150,17 @@ func (t *Target) record(req Request, res result, start time.Time, status string,
 func (t *Target) gate(op string) error {
 	o, ok := operations[op]
 	if !ok {
-		return fmt.Errorf("unknown transfer operation %q; update backscratcher on both ends", op)
+		return failure.Errorf(failure.Unknown, "unknown transfer operation %q; update backscratcher on both ends", op)
 	}
 	ro := !o.write
 	if !t.policy.Enabled(policy.Tool{Name: o.tool, Group: groupFiles, ReadOnly: ro}) {
-		return fmt.Errorf("policy: %s is not enabled on the target (--tools), so it cannot be used for transfers", o.tool)
+		return failure.Errorf(failure.Disabled, "policy: %s is not enabled on the target (--tools), so it cannot be used for transfers", o.tool)
 	}
 	if o.write && t.policy.ReadOnly {
-		return fmt.Errorf("policy: the target is read-only (started without --allow-write), so transfers cannot %s", op)
+		return failure.Errorf(failure.Denied, "policy: the target is read-only (started without --allow-write), so transfers cannot %s", op)
 	}
 	if t.policy.NeedsConfirm(policy.Tool{Name: o.tool, Group: groupFiles, ReadOnly: ro}) {
-		return fmt.Errorf("policy: %s requires confirmation by the user (--confirm), which transfers cannot ask for; start the target without confirmation for it or use the MCP tool", o.tool)
+		return failure.Errorf(failure.Denied, "policy: %s requires confirmation by the user (--confirm), which transfers cannot ask for; start the target without confirmation for it or use the MCP tool", o.tool)
 	}
 	return nil
 }
@@ -168,7 +169,7 @@ func (t *Target) gate(op string) error {
 // recording the audit log.
 func (t *Target) run(ctx context.Context, fr *frameReader, fw *frameWriter, req Request) (res result, err error) {
 	if err = t.gate(req.Op); err == nil && req.Path == "" {
-		err = errors.New("path is required")
+		err = failure.Errorf(failure.Invalid, "path is required")
 	}
 	if err != nil {
 		return refuse(err)
@@ -193,15 +194,17 @@ func (t *Target) run(ctx context.Context, fr *frameReader, fw *frameWriter, req 
 
 // refuse reports a failure before the header of an operation.
 func refuse(err error) (result, error) {
+	info := failure.Cause(err)
 	return result{
-		finalHeader:  &Header{Error: err.Error()},
-		finalTrailer: &Trailer{Error: err.Error()},
+		finalHeader:  &Header{Error: err.Error(), Cause: &info},
+		finalTrailer: &Trailer{Error: err.Error(), Cause: &info},
 	}, err
 }
 
 // finish reports a failure after the header of an operation.
 func finish(res result, err error) (result, error) {
-	res.finalTrailer = &Trailer{Error: err.Error()}
+	info := failure.Cause(err)
+	res.finalTrailer = &Trailer{Error: err.Error(), Cause: &info}
 	return res, err
 }
 
@@ -256,7 +259,7 @@ func (t *Target) manifest(ctx context.Context, fw *frameWriter, req Request) (re
 	}
 	for _, p := range req.Exclude {
 		if _, err := path.Match(p, ""); err != nil {
-			return refuse(fmt.Errorf("exclude %q: %w", p, err))
+			return refuse(failure.Errorf(failure.Invalid, "exclude %q: %w", p, err))
 		}
 	}
 	abs, err := filepath.Abs(root)
@@ -369,7 +372,7 @@ func (t *Target) pull(ctx context.Context, fw *frameWriter, req Request) (result
 	if info, err := os.Stat(req.Path); err != nil {
 		return refuse(err)
 	} else if !info.Mode().IsRegular() {
-		return refuse(fmt.Errorf("%s is not a regular file", req.Path))
+		return refuse(failure.Errorf(failure.Invalid, "%s is not a regular file", req.Path))
 	}
 	f, err := os.Open(req.Path)
 	if err != nil {
@@ -381,10 +384,10 @@ func (t *Target) pull(ctx context.Context, fw *frameWriter, req Request) (result
 		return refuse(err)
 	}
 	if !info.Mode().IsRegular() {
-		return refuse(fmt.Errorf("%s is not a regular file", req.Path))
+		return refuse(failure.Errorf(failure.Invalid, "%s is not a regular file", req.Path))
 	}
 	if req.Offset < 0 || req.Offset > info.Size() {
-		return refuse(fmt.Errorf("offset %d is beyond the end of %s (%d bytes); start from the beginning", req.Offset, req.Path, info.Size()))
+		return refuse(failure.Errorf(failure.Invalid, "offset %d is beyond the end of %s (%d bytes); start from the beginning", req.Offset, req.Path, info.Size()))
 	}
 	h := sha256.New()
 	if req.Offset > 0 {
@@ -393,7 +396,7 @@ func (t *Target) pull(ctx context.Context, fw *frameWriter, req Request) (result
 			return refuse(fmt.Errorf("read the first %d bytes: %w", req.Offset, err))
 		}
 		if req.PrefixSHA256 != "" && !strings.EqualFold(req.PrefixSHA256, hex.EncodeToString(h.Sum(nil))) {
-			return refuse(errors.New("the first bytes of the file differ from the partial copy; start from the beginning"))
+			return refuse(failure.Errorf(failure.Changed, "the first bytes of the file differ from the partial copy; start from the beginning"))
 		}
 	}
 	mode, modTime := formatMode(info.Mode()), formatTime(info.ModTime())
@@ -454,7 +457,7 @@ func checkSpace(dest string, need int64) error {
 	if !ok || uint64(need) <= avail {
 		return nil
 	}
-	return fmt.Errorf("not enough space on the target: %s needed, %s available on the file system of %s; free space or choose another path",
+	return failure.Errorf(failure.Unknown, "not enough space on the target: %s needed, %s available on the file system of %s; free space or choose another path",
 		bytesize.Format(uint64(need)), bytesize.Format(avail), dir)
 }
 
@@ -472,17 +475,17 @@ func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req
 		}
 	}
 	if req.Size < 0 || req.Offset < 0 || req.Offset > req.Size {
-		return refuse(fmt.Errorf("invalid size %d or offset %d", req.Size, req.Offset))
+		return refuse(failure.Errorf(failure.Invalid, "invalid size %d or offset %d", req.Size, req.Offset))
 	}
 	if req.Offset > 0 && req.PrefixSHA256 == "" {
-		return refuse(errors.New("prefix_sha256 is required to continue a partial file"))
+		return refuse(failure.Errorf(failure.Invalid, "prefix_sha256 is required to continue a partial file"))
 	}
 	if info, err := os.Lstat(dest); err == nil {
 		switch {
 		case info.IsDir():
-			return refuse(fmt.Errorf("%s is a directory", dest))
+			return refuse(failure.Errorf(failure.Invalid, "%s is a directory", dest))
 		case !req.Overwrite:
-			return refuse(fmt.Errorf("%s already exists; set overwrite to replace it", dest))
+			return refuse(failure.Errorf(failure.Invalid, "%s already exists; set overwrite to replace it", dest))
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return refuse(err)
@@ -493,9 +496,9 @@ func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req
 			return refuse(err)
 		}
 	} else if info, err := os.Stat(parent); err != nil {
-		return refuse(fmt.Errorf("parent directory %s does not exist; set make_dirs to create it", parent))
+		return refuse(failure.Errorf(failure.Missing, "parent directory %s does not exist; set make_dirs to create it", parent))
 	} else if !info.IsDir() {
-		return refuse(fmt.Errorf("%s is not a directory", parent))
+		return refuse(failure.Errorf(failure.Invalid, "%s is not a directory", parent))
 	}
 	if err := checkSpace(dest, req.Size-req.Offset); err != nil {
 		return refuse(err)
@@ -503,7 +506,7 @@ func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req
 	modTime := time.Time{}
 	if req.ModTime != "" {
 		if modTime, err = time.Parse(time.RFC3339Nano, req.ModTime); err != nil {
-			return refuse(fmt.Errorf("invalid mod_time: %w", err))
+			return refuse(failure.Errorf(failure.Invalid, "invalid mod_time: %w", err))
 		}
 	}
 	f, h, err := openPart(ctx, part, req.Offset, req.PrefixSHA256)
@@ -564,7 +567,7 @@ func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req
 				return finish(res, errors.New("verify: SHA-256 of the remote copy does not match what was sent"))
 			case req.SHA256 != "" && !strings.EqualFold(req.SHA256, sum):
 				removePart()
-				return finish(res, errors.New("verify: SHA-256 of the remote copy does not match (the file may have changed while sending)"))
+				return finish(res, failure.Errorf(failure.Changed, "verify: SHA-256 of the remote copy does not match (the file may have changed while sending)"))
 			}
 			done = true
 		default:
@@ -606,16 +609,16 @@ func openPart(ctx context.Context, part string, offset int64, prefix string) (*o
 	}
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() {
-		return fail(fmt.Errorf("%s is not a regular file", part))
+		return fail(failure.Errorf(failure.Invalid, "%s is not a regular file", part))
 	}
 	if info.Size() < offset {
-		return fail(fmt.Errorf("the partial file has %d bytes, fewer than the offset %d; start from the beginning", info.Size(), offset))
+		return fail(failure.Errorf(failure.Changed, "the partial file has %d bytes, fewer than the offset %d; start from the beginning", info.Size(), offset))
 	}
 	if _, err := io.CopyN(h, ctxReader{ctx, f}, offset); err != nil {
 		return fail(err)
 	}
 	if !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), prefix) {
-		return fail(errors.New("the partial file differs from the file being sent; start from the beginning"))
+		return fail(failure.Errorf(failure.Changed, "the partial file differs from the file being sent; start from the beginning"))
 	}
 	if err := f.Truncate(offset); err != nil {
 		return fail(err)
@@ -695,7 +698,7 @@ func (t *Target) mkdir(req Request) (result, error) {
 	}
 	if info, err := os.Stat(req.Path); err == nil {
 		if !info.IsDir() {
-			return refuse(fmt.Errorf("%s exists and is not a directory", req.Path))
+			return refuse(failure.Errorf(failure.Invalid, "%s exists and is not a directory", req.Path))
 		}
 		return ok(false)
 	}
@@ -708,10 +711,10 @@ func (t *Target) mkdir(req Request) (result, error) {
 // symlink creates a link; it replaces a file or link only with overwrite, never a directory.
 func (t *Target) symlink(req Request) (result, error) {
 	if req.Target == "" {
-		return refuse(errors.New("path and target are required"))
+		return refuse(failure.Errorf(failure.Invalid, "path and target are required"))
 	}
 	if strings.ContainsRune(req.Target, 0) {
-		return refuse(errors.New("target cannot contain a NUL byte"))
+		return refuse(failure.Errorf(failure.Invalid, "target cannot contain a NUL byte"))
 	}
 	p, err := policy.CleanEntry(req.Path)
 	if err != nil {
@@ -723,9 +726,9 @@ func (t *Target) symlink(req Request) (result, error) {
 	if info, err := os.Lstat(p); err == nil {
 		switch {
 		case info.IsDir():
-			return refuse(fmt.Errorf("%s is a directory; choose a different link path", p))
+			return refuse(failure.Errorf(failure.Invalid, "%s is a directory; choose a different link path", p))
 		case !req.Overwrite:
-			return refuse(fmt.Errorf("%s already exists; set overwrite to replace it", p))
+			return refuse(failure.Errorf(failure.Invalid, "%s already exists; set overwrite to replace it", p))
 		}
 		if err := os.Remove(p); err != nil {
 			return refuse(err)
@@ -763,12 +766,12 @@ func (t *Target) remove(req Request) (result, error) {
 		return refuse(err)
 	}
 	if policy.Protected(abs) {
-		return refuse(fmt.Errorf("refusing to remove %s (file system root or home directory)", abs))
+		return refuse(failure.Errorf(failure.Denied, "refusing to remove %s (file system root or home directory)", abs))
 	}
 	if err := os.Remove(p); err != nil {
 		if info.IsDir() {
 			if ents, rerr := os.ReadDir(p); rerr == nil && len(ents) > 0 {
-				err = fmt.Errorf("%s is a non-empty directory (%d entries)", p, len(ents))
+				err = failure.Errorf(failure.Invalid, "%s is a non-empty directory (%d entries)", p, len(ents))
 			}
 		}
 		return refuse(err)

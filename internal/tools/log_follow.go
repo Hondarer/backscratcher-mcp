@@ -15,6 +15,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -74,11 +75,11 @@ func decodeFollowCursor(s string) ([]followPos, error) {
 		err = json.Unmarshal(b, &c)
 	}
 	if err != nil || c.V != 1 || len(c.Files) > maxLogFiles {
-		return nil, errors.New("invalid cursor: pass the cursor of a previous log_read_file result unchanged")
+		return nil, failure.Errorf(failure.Invalid, "invalid cursor: pass the cursor of a previous log_read_file result unchanged")
 	}
 	for _, p := range c.Files {
 		if p.Path == "" || p.Off < 0 || p.Line < 0 {
-			return nil, errors.New("invalid cursor: pass the cursor of a previous log_read_file result unchanged")
+			return nil, failure.Errorf(failure.Invalid, "invalid cursor: pass the cursor of a previous log_read_file result unchanged")
 		}
 	}
 	return c.Files, nil
@@ -405,6 +406,7 @@ func (d *Deps) followPass(ctx context.Context, in LogReadFileInput, fl followLin
 				next = cur
 			}
 			keep = append(keep, next)
+			out.PageLimitReason = pg.reason
 			out.Truncated = pg.truncated
 			// The files after this one are not read: they keep their positions.
 			keep = append(keep, files[i+1:]...)

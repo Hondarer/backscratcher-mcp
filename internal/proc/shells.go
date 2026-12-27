@@ -1,10 +1,11 @@
 package proc
 
 import (
-	"fmt"
 	"runtime"
 	"slices"
 	"strings"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // Family is the kind of command language a shell speaks; it decides how a command line is passed
@@ -78,7 +79,7 @@ func ShellsDescription() string {
 // CheckShell returns an error naming the supported shells when name is not a shell of this OS.
 func CheckShell(name string) error {
 	if _, ok := lookupShell(shellsOf(runtime.GOOS), name); !ok {
-		return fmt.Errorf("shell %q is not supported on this OS (use %s)", name, JoinShells(Shells()))
+		return failure.Errorf(failure.Unsupported, "shell %q is not supported on this OS (use %s)", name, JoinShells(Shells()))
 	}
 	return nil
 }
@@ -86,7 +87,7 @@ func CheckShell(name string) error {
 // CheckWindowsShell returns an error naming the Windows shells when name is not one of them.
 func CheckWindowsShell(name string) error {
 	if _, ok := lookupShell(windowsShells, name); !ok {
-		return fmt.Errorf("shell %q is not a Windows shell (use %s)", name, JoinShells(WindowsShells()))
+		return failure.Errorf(failure.Invalid, "shell %q is not a Windows shell (use %s)", name, JoinShells(WindowsShells()))
 	}
 	return nil
 }

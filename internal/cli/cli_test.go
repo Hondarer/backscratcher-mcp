@@ -140,6 +140,26 @@ func TestCallAndTools(t *testing.T) {
 	if r := call("", "sys_get_info"); r.code != 0 || !strings.Contains(r.stdout, `"os":`) || strings.Count(r.stdout, "\n") != 1 {
 		t.Errorf("sys_get_info: %+v", r)
 	}
+	for _, tc := range []struct {
+		args []string
+		want string
+		exit int
+	}{
+		{[]string{"fs_read", "path=" + filepath.Join(t.TempDir(), "missing")}, "TARGET_NOT_FOUND", exitToolError},
+		{[]string{"fs_read", "bogus=1"}, "INVALID_ARGUMENT", exitUsage},
+		{[]string{"search_find", "cursor=bad"}, "INVALID_ARGUMENT", exitToolError},
+		{[]string{"no_such_tool"}, "UNKNOWN", exitUsage},
+		{[]string{"sys_get_info", "--bad-option"}, "INVALID_ARGUMENT", exitUsage},
+	} {
+		r := call("", append(tc.args, "--json-errors", "--pretty")...)
+		var v callError
+		if r.code != tc.exit || r.stdout != "" || strings.Count(r.stderr, "\n") != 1 || json.Unmarshal([]byte(r.stderr), &v) != nil || v.Code != tc.want || v.Retry != "no" || v.Error == "" || strings.Contains(v.Error, "usage:") {
+			t.Errorf("%v: %+v", tc, r)
+		}
+	}
+	if r := call("", "sys_get_info", "--json-errors", "--pretty", "--field", "os"); r.code != 0 || r.stderr != "" || strings.TrimSpace(r.stdout) != runtime.GOOS {
+		t.Error(r)
+	}
 	f := filepath.Join(t.TempDir(), "a.txt")
 	src := filepath.Join(t.TempDir(), "src.txt")
 	os.WriteFile(src, []byte("from a file <&>\n"), 0o644)
@@ -368,5 +388,23 @@ func TestConnectingSession(t *testing.T) {
 	r := sessionCmd("start", "--session", "t", "--connect-timeout", "1s", "--", self, silentArg)
 	if r.code != 1 || !strings.Contains(r.stderr, `session "t" did not connect within 1s`) || time.Since(start) > 15*time.Second {
 		t.Errorf("--connect-timeout 1s: %+v after %v", r, time.Since(start))
+	}
+}
+
+func TestJSONErrorsOption(t *testing.T) {
+	for _, args := range [][]string{{"--field", "--json-errors"}, {"--json", "--json-errors"}, {"--session", "--json-errors"}, {"arg=--json-errors"}, {"--", "--json-errors"}, {"--json-errors=0"}, {"--json-errors", "--json-errors=FALSE"}} {
+		r := call("", append([]string{"x", "--bad-option"}, args...)...)
+		if r.code != exitUsage || json.Valid([]byte(r.stderr)) {
+			t.Errorf("%v: %+v", args, r)
+		}
+	}
+	for _, flag := range []string{"--json-errors", "--json-errors=1", "--json-errors=TRUE", "-json-errors=t"} {
+		for _, args := range [][]string{{"x", flag, "--bad-option"}, {"x", "--bad-option", "--another-bad-option", flag}} {
+			r := call("", args...)
+			var detail callError
+			if r.code != exitUsage || json.Unmarshal([]byte(r.stderr), &detail) != nil || !strings.Contains(detail.Error, "bad-option") {
+				t.Errorf("%v: %+v", args, r)
+			}
+		}
 	}
 }

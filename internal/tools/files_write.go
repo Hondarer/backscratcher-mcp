@@ -15,6 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
@@ -51,7 +52,7 @@ func (in FsWriteInput) data() ([]byte, error) {
 	}
 	if enc == "base64" {
 		if in.Charset != "" || in.Newline != "" || in.BOM {
-			return nil, errors.New("charset, newline and bom apply to content_encoding text only")
+			return nil, failure.Errorf(failure.Invalid, "charset, newline and bom apply to content_encoding text only")
 		}
 		return decodeData("content", enc, "charset", in.Content)
 	}
@@ -72,9 +73,9 @@ func (in FsWriteInput) data() ([]byte, error) {
 		bom := ch.Enc.BOM()
 		switch {
 		case bom == nil:
-			return nil, fmt.Errorf("bom is not supported for charset %s", ch.Enc.Name)
+			return nil, failure.Errorf(failure.Invalid, "bom is not supported for charset %s", ch.Enc.Name)
 		case in.Mode == "append" || (in.Offset != nil && *in.Offset > 0):
-			return nil, errors.New("bom can be written only at the start of the file")
+			return nil, failure.Errorf(failure.Invalid, "bom can be written only at the start of the file")
 		}
 		b = append(bom, b...)
 	}
@@ -136,13 +137,13 @@ func (d *Deps) fsWrite(ctx context.Context, _ *mcp.CallToolRequest, in FsWriteIn
 		var err error
 		modTime, err = time.Parse(time.RFC3339Nano, *in.ModTime)
 		if err != nil {
-			return nil, FsWriteOutput{}, fmt.Errorf("invalid mod_time %q (use RFC 3339, for example 2026-11-01T09:00:00Z)", *in.ModTime)
+			return nil, FsWriteOutput{}, failure.Errorf(failure.Invalid, "invalid mod_time %q (use RFC 3339, for example 2026-11-01T09:00:00Z)", *in.ModTime)
 		}
 		// Keep the timestamp within the range representable as Unix nanoseconds.
 		earliest := time.Date(1677, time.September, 22, 0, 0, 0, 0, time.UTC)
 		latest := time.Date(2262, time.April, 11, 0, 0, 0, 0, time.UTC)
 		if modTime.Before(earliest) || modTime.After(latest) {
-			return nil, FsWriteOutput{}, fmt.Errorf("invalid mod_time %q (out of range: use a time between 1677-09-22 and 2262-04-11)", *in.ModTime)
+			return nil, FsWriteOutput{}, failure.Errorf(failure.Invalid, "invalid mod_time %q (out of range: use a time between 1677-09-22 and 2262-04-11)", *in.ModTime)
 		}
 	}
 	mode, err := enumArg("mode", in.Mode, "overwrite", "overwrite", "append", "create")
@@ -154,9 +155,9 @@ func (d *Deps) fsWrite(ctx context.Context, _ *mcp.CallToolRequest, in FsWriteIn
 		// A write at an offset replaces only that range without truncating the existing content.
 		switch {
 		case *in.Offset < 0:
-			return nil, FsWriteOutput{}, fmt.Errorf("offset must not be negative: %d", *in.Offset)
+			return nil, FsWriteOutput{}, failure.Errorf(failure.Invalid, "offset must not be negative: %d", *in.Offset)
 		case flag&os.O_APPEND != 0:
-			return nil, FsWriteOutput{}, fmt.Errorf("offset cannot be combined with mode append")
+			return nil, FsWriteOutput{}, failure.Errorf(failure.Invalid, "offset cannot be combined with mode append")
 		}
 		flag &^= os.O_TRUNC
 	}
@@ -181,7 +182,7 @@ func (d *Deps) fsWrite(ctx context.Context, _ *mcp.CallToolRequest, in FsWriteIn
 	n, size := len(data), int64(len(data))
 	if in.Atomic {
 		if in.Mode != "" && in.Mode != "overwrite" || in.Offset != nil {
-			return nil, FsWriteOutput{}, errors.New("atomic works only with mode overwrite and without offset")
+			return nil, FsWriteOutput{}, failure.Errorf(failure.Invalid, "atomic works only with mode overwrite and without offset")
 		}
 		if err := replaceAtomically(ctx, in.Path, data, perm); err != nil {
 			return nil, FsWriteOutput{}, err
@@ -246,21 +247,21 @@ func hashPathSHA256(path string) (string, error) {
 // validateExpectSHA256 accepts 64 hexadecimal digits, in either case.
 func validateExpectSHA256(s string) error {
 	if len(s) != 64 {
-		return errors.New("expect_sha256: must be 64 hexadecimal characters")
+		return failure.Errorf(failure.Invalid, "expect_sha256: must be 64 hexadecimal characters")
 	}
 	if _, err := hex.DecodeString(s); err != nil {
-		return errors.New("expect_sha256: must be 64 hexadecimal characters")
+		return failure.Errorf(failure.Invalid, "expect_sha256: must be 64 hexadecimal characters")
 	}
 	return nil
 }
 
 // errExpectSHA256Missing is the error for expect_sha256 when the path does not exist.
-var errExpectSHA256Missing = errors.New("expect_sha256: file does not exist")
+var errExpectSHA256Missing = failure.Errorf(failure.Missing, "expect_sha256: file does not exist")
 
 // errExpectSHA256Mismatch reports got, the lowercase digest of the current file, against want,
 // the expect_sha256 string the caller passed.
 func errExpectSHA256Mismatch(got, want string) error {
-	return fmt.Errorf("file changed: sha256 is %s, expected %s", got, want)
+	return failure.Errorf(failure.Changed, "file changed: sha256 is %s, expected %s", got, want)
 }
 
 // exclusiveCreateError is the error os.OpenFile returns for mode create when the path exists.
@@ -279,7 +280,7 @@ func exclusiveCreateError(path string) error {
 func parsePerm(s string) (fs.FileMode, error) {
 	p, err := strconv.ParseUint(s, 8, 32)
 	if err != nil {
-		return 0, fmt.Errorf("invalid perm %q", s)
+		return 0, failure.Errorf(failure.Invalid, "invalid perm %q", s)
 	}
 	return fs.FileMode(p), nil
 }

@@ -22,6 +22,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+
+	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // Operations of a Request.
@@ -106,7 +110,8 @@ type Request struct {
 
 // Header answers a request. A non-empty Error ends the operation: nothing follows but the trailer.
 type Header struct {
-	Error string `json:"error,omitempty"`
+	Error string        `json:"error,omitempty"`
+	Cause *failure.Info `json:"cause,omitempty"`
 	// manifest: absolute path of the root.
 	Root string `json:"root,omitempty"`
 	// pull: size, permission bits (octal) and modification time of the file as opened, and the offset
@@ -144,7 +149,8 @@ type Entry struct {
 
 // Trailer ends an operation. A non-empty Error means that the operation failed after its header.
 type Trailer struct {
-	Error string `json:"error,omitempty"`
+	Error string        `json:"error,omitempty"`
+	Cause *failure.Info `json:"cause,omitempty"`
 	// SHA256 and Size describe the whole file of a pull or a push; Mode and ModTime are those of the
 	// source file of a pull.
 	SHA256  string `json:"sha256,omitempty"`
@@ -168,6 +174,17 @@ type ConnError struct{ Err error }
 
 func (e *ConnError) Error() string { return "transfer connection: " + e.Err.Error() }
 func (e *ConnError) Unwrap() error { return e.Err }
+
+// connError classifies the end of the stream or the channel as a lost connection. Whether the target
+// carried out the operation is not known then. A broken protocol or a full channel is not a loss.
+func connError(err error) error {
+	code := channel.Code(err)
+	if code == channel.CodeClosed || code == channel.CodeAborted || errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, io.ErrClosedPipe) || errors.Is(err, net.ErrClosed) {
+		err = failure.Uncertain(failure.Disconnected).Wrap(err)
+	}
+	return &ConnError{Err: err}
+}
 
 // IsConnError reports whether err is a failure of the stream (see ConnError).
 func IsConnError(err error) bool {

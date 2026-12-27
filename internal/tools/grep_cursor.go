@@ -6,9 +6,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"path/filepath"
 	"strings"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // grepCursor is the decoded form of the cursor argument and next_cursor. It names the last result
@@ -50,7 +51,7 @@ func parseGrepCursor(in SearchGrepInput) (*grepCursor, error) {
 		return nil, nil
 	}
 	if in.Offset != 0 {
-		return nil, errors.New("cursor and offset cannot be used together (pass only one of them)")
+		return nil, failure.Errorf(failure.Invalid, "cursor and offset cannot be used together (pass only one of them)")
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(in.Cursor)
 	var c grepCursor
@@ -58,10 +59,10 @@ func parseGrepCursor(in SearchGrepInput) (*grepCursor, error) {
 		err = json.Unmarshal(raw, &c)
 	}
 	if err != nil || c.Version != grepCursorVersion || c.Path == "" || c.Line < 0 || c.Dup < 0 {
-		return nil, errors.New("invalid cursor (pass next_cursor of a truncated search_grep result unchanged)")
+		return nil, failure.Errorf(failure.Invalid, "invalid cursor (pass next_cursor of a truncated search_grep result unchanged)")
 	}
 	if c.Sum != grepSum(in) {
-		return nil, errors.New("cursor belongs to a search with different arguments (pattern, path, filters and output options must match the call that returned it)")
+		return nil, failure.Errorf(failure.Invalid, "cursor belongs to a search with different arguments (pattern, path, filters and output options must match the call that returned it)")
 	}
 	return &c, nil
 }
@@ -120,11 +121,16 @@ func nextGrepCursor(in SearchGrepInput, mode string, cur *grepCursor, out Search
 // within each directory: a path is compared by its elements, not as a string ("a/b" comes before
 // "a.txt" although "a.txt" is the smaller string).
 func walkLess(a, b string) bool {
-	ae, be := strings.Split(filepath.ToSlash(a), "/"), strings.Split(filepath.ToSlash(b), "/")
-	for i := 0; i < len(ae) && i < len(be); i++ {
-		if ae[i] != be[i] {
-			return ae[i] < be[i]
+	a, b = filepath.ToSlash(a), filepath.ToSlash(b)
+	for {
+		x, restA, moreA := strings.Cut(a, "/")
+		y, restB, moreB := strings.Cut(b, "/")
+		if x != y {
+			return x < y
 		}
+		if !moreA || !moreB {
+			return moreB
+		}
+		a, b = restA, restB
 	}
-	return len(ae) < len(be)
 }

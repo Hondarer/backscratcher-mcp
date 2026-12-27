@@ -22,6 +22,8 @@ type batchOut struct {
 		Tool   string `json:"tool"`
 		Result any    `json:"result"`
 		Error  string `json:"error"`
+		Code   string `json:"code"`
+		Retry  string `json:"retry"`
 	} `json:"results"`
 }
 
@@ -52,6 +54,11 @@ func TestBatchCallOrderAndRefusals(t *testing.T) {
 		t.Fatalf("results: %+v", out.Results)
 	}
 	r := out.Results
+	for i, want := range map[int]string{1: "UNKNOWN", 2: "POLICY_DENIED", 3: "INVALID_ARGUMENT", 5: "INVALID_ARGUMENT", 6: "INVALID_ARGUMENT"} {
+		if r[i].Code != want || r[i].Retry != "no" {
+			t.Errorf("result %d: %+v", i, r[i])
+		}
+	}
 	if r[0].Tool != "fs_read" || resMap(r[0].Result)["content"] != "bravo" || resMap(r[4].Result)["content"] != "alpha" {
 		t.Errorf("order: %+v", r)
 	}
@@ -116,6 +123,9 @@ func TestBatchCallPolicyRedactAndAudit(t *testing.T) {
 	r := res.Results
 	if c, _ := resMap(r[0].Result)["content"].(string); strings.Contains(c, "SECRET-4242") || !strings.Contains(c, "[REDACTED]") {
 		t.Errorf("redaction: %+v", r[0])
+	}
+	if r[1].Code != "POLICY_DENIED" || r[2].Code != "TOOL_DISABLED" {
+		t.Errorf("classification: %+v", r)
 	}
 	if !strings.Contains(r[1].Error, "policy") && !strings.Contains(r[1].Error, "not allowed") {
 		t.Errorf("path policy: %+v", r[1])
@@ -243,4 +253,42 @@ func ctxTimeout(t *testing.T, d time.Duration) (ctx context.Context, cancel cont
 func resMap(v any) map[string]any {
 	m, _ := v.(map[string]any)
 	return m
+}
+
+func TestFailureCodes(t *testing.T) {
+	cs := connect(t)
+	dir := t.TempDir()
+	path := writeBatchFile(t, dir, "a", "日本語")
+	other := writeBatchFile(t, dir, "bad.json", "{")
+	for _, tc := range []struct {
+		tool, code string
+		args       map[string]any
+	}{
+		{"fs_read", "OUTPUT_LIMIT", map[string]any{"path": path, "max_bytes": 1}},
+		{"fs_write", "FILE_CHANGED", map[string]any{"path": path, "content": "x", "expect_sha256": strings.Repeat("0", 64)}},
+		{"job_read", "TARGET_NOT_FOUND", map[string]any{"id": "job-1"}},
+		{"search_find", "INVALID_ARGUMENT", map[string]any{"offset": -1}},
+		// Refusals that leave the target as it was: the same request cannot succeed.
+		{"fs_edit", "INVALID_ARGUMENT", map[string]any{"path": path, "old_string": "zzz", "new_string": "y"}},
+		{"fs_edit", "INVALID_ARGUMENT", map[string]any{"path": dir, "old_string": "a", "new_string": "b"}},
+		{"fs_write", "INVALID_ARGUMENT", map[string]any{"path": path, "content": "x", "mode": "create"}},
+		{"fs_mkdir", "INVALID_ARGUMENT", map[string]any{"path": path}},
+		{"fs_copy", "INVALID_ARGUMENT", map[string]any{"source": dir, "destination": dir + "-copy"}},
+		{"fs_copy", "INVALID_ARGUMENT", map[string]any{"source": path, "destination": other}},
+		{"fs_move", "INVALID_ARGUMENT", map[string]any{"source": path, "destination": other}},
+		{"fs_remove", "INVALID_ARGUMENT", map[string]any{"path": dir}},
+		{"fs_read", "INVALID_ARGUMENT", map[string]any{"path": dir}},
+		{"fs_read", "INVALID_ARGUMENT", map[string]any{"path": path, "charset": "no-such-charset"}},
+		{"data_query", "INVALID_ARGUMENT", map[string]any{"path": other, "query": "."}},
+		{"archive_list", "INVALID_ARGUMENT", map[string]any{"path": path}},
+	} {
+		r, e := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: tc.tool, Arguments: tc.args})
+		if e != nil || !r.IsError {
+			t.Errorf("%s %v: %+v %v", tc.tool, tc.args, r, e)
+			continue
+		}
+		if info := r.Meta["backscratcher/error"].(map[string]any); info["code"] != tc.code || info["retry"] != "no" {
+			t.Errorf("%s %v: %v, want %s: %s", tc.tool, tc.args, info, tc.code, testutil.Text(r))
+		}
+	}
 }

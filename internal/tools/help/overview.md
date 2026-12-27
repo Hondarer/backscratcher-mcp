@@ -7,7 +7,7 @@ backscratcher runs **on the remote host** over SSH stdio (including multi-hop ro
 - Results are capped at the server output limit and flagged with `truncated` or `stdout_truncated`; narrow the request instead of retrying verbatim.
 - Tool errors explain what to change.
 - Recommendations in this help name tools that a connection may not expose. Check `tools/list` before using a tool, and do not call one that is absent.
-- Administrators may restrict tools, paths, commands, or network destinations (`sys_get_info`: `tool_groups`, `restrictions`; topic `policy`). Rejected calls state the reason.
+- Administrators may restrict tools, paths, commands, or network destinations (`sys_get_info`: `tool_groups`, `restrictions`, `capabilities`; topic `policy`). Check `available` and `conditional` for each target tool. Rejected calls state the reason. Inspect `_meta` under `backscratcher/error` for `code` and `retry`. Check execution state before retrying when `retry` is `unknown`.
 
 ## Tools at a glance
 

@@ -5,12 +5,12 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 )
 
@@ -45,13 +45,13 @@ import (
 // errTargetChecked is returned when a target is not the object that was checked
 // in this call. Nothing has been modified yet.
 func errTargetChecked(path string) error {
-	return fmt.Errorf("the target %s changed after it was checked; nothing was changed", path)
+	return failure.Errorf(failure.Changed, "the target %s changed after it was checked; nothing was changed", path)
 }
 
 // errTargetConfirm is returned when a target is not the object the user was
 // shown. The confirmation nonce has already been consumed.
 func errTargetConfirm(path string) error {
-	return fmt.Errorf("the target %s changed while waiting for confirmation; call again to confirm the current target", path)
+	return failure.Errorf(failure.Changed, "the target %s changed while waiting for confirmation; call again to confirm the current target", path)
 }
 
 // fileID is the os.SameFile identity of one directory entry: device and inode
@@ -241,7 +241,7 @@ func resolveDangling(path string, depth int, seen map[string]bool) (string, bool
 	cur := path
 	for depth < 40 {
 		if seen[cur] {
-			return "", false, fmt.Errorf("%s: symbolic link loop", path)
+			return "", false, failure.Errorf(failure.Invalid, "%s: symbolic link loop", path)
 		}
 		fi, err := os.Lstat(cur)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -268,7 +268,7 @@ func resolveDangling(path string, depth int, seen map[string]bool) (string, bool
 		cur = filepath.Clean(target)
 		depth++
 	}
-	return "", false, fmt.Errorf("%s: symbolic link loop", path)
+	return "", false, failure.Errorf(failure.Invalid, "%s: symbolic link loop", path)
 }
 
 // isFollowLink reports whether a write through path would follow fi.

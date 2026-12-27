@@ -25,7 +25,7 @@ func Command(command []string) mcp.Transport { return commandTransport(command, 
 // commandTransport is Command; detached starts the command without a controlling terminal (see
 // sshpass.Detach), so that ssh cannot ask for a password there. A reconnect uses it: no one is
 // waiting at the terminal then.
-func commandTransport(command []string, detached bool) mcp.Transport {
+func commandTransport(command []string, detached bool) *process {
 	cmd := proc.Local(context.Background(), command[0], command[1:]...)
 	cmd.Stdin, cmd.Stdout = nil, nil // the MCP connection uses pipes (process.Connect)
 	// Supply stored SSH login passwords (backscratcher ssh-pass) to ssh through SSH_ASKPASS. COMMAND

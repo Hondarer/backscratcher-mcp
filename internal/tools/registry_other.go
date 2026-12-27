@@ -4,14 +4,15 @@ package tools
 
 import (
 	"context"
-	"errors"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // The registry exists only on Windows. The tools are registered only on Windows.
 
-var errNoRegistry = errors.New("the registry exists only on Windows")
+var errNoRegistry = failure.Errorf(failure.Unsupported, "the registry exists only on Windows")
 
 func (d *Deps) regRead(context.Context, *mcp.CallToolRequest, RegReadInput) (*mcp.CallToolResult, RegReadOutput, error) {
 	return nil, RegReadOutput{}, errNoRegistry

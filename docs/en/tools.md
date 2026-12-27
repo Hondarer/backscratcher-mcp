@@ -265,6 +265,16 @@ Table: What encoding conversion covers
 
 Reading and writing in `base64` mode transfer raw bytes without encoding or line-ending conversion.
 
+## Availability and paging
+
+In `sys_get_info.capabilities`, `available` indicates publication on the target. The optional `conditional` array lists applicable checks for read-only mode (`read_only`), paths (`path`), commands (`command`), destinations (`host`) and confirmation (`confirm`). `host` also covers the connection to the container engine (`container_list`, `container_logs`), which `--allow-host` restricts, and `path` the cron files that `sched_list` reads on Linux. Hidden tools and tools without conditions omit it. Missing entries on older targets are unknown. Check each request separately. Bridge tools are outside this map. Use `help_get` with `overview` or `limits` to preview eligibility for each `batch_call` operation in `triage`.
+
+Lists report `page_limit_reason` when another item did not fit. Count (`items`) takes precedence over size (`bytes`). The first item fits even when oversized. Independent lists use fields such as `fds_page_limit_reason` and `hosts_page_limit_reason`.
+
+For `search_find` and `fs_manifest` pass `next_cursor` as `cursor` with the same query on the same target process, or pass `next_offset` as `offset`. You can change page size. A cursor excludes a nonzero offset. Path order follows the directory walk with parents first. Manifest arrays share a position across types. With `include` only regular files qualify. `cursor_warning=position_changed` indicates a missing boundary or a change in type or ordering. Concurrent changes can cause omissions or duplicates.
+
+`search_find` with `mtime` orders the first 100,000 matches by descending modification time, breaking ties in walk order. `candidates_truncated=true` means a further candidate was excluded, so the globally newest match may be missing. Stop when no continuation is returned even if `truncated=true`. Using `details` can change the number of entries per page.
+
 ## Tool list
 
 Table: Tool list
@@ -426,7 +436,7 @@ Fixed commands that investigation tools start internally are not counted.
 While background jobs are running, the error continues with the same job list as the [`job_start`](#job_start) limit and the `job_stop` guidance.
 
 ```text
-too many running commands (16/16, --max-exec); wait for one to finish, or stop a background job with job_stop: job-3 (make test)
+too many running commands (16/16, --max-exec); wait for one to finish, or stop a background job with job_stop: job-0123456789abcdef0123456789abcdef-3 (make test)
 ```
 
 The two numbers in parentheses are how many calls are running and the value of `--max-exec`.  
@@ -510,7 +520,7 @@ stateDiagram-v2
 
 Figure: Job state transitions
 
-- Job IDs are numbered sequentially per `backscratcher` process (`job-1`, `job-2`, and so on).
+- Job IDs include a random 128-bit prefix (32 hex digits) per target job manager and a sequence number. Pass the entire `id` from `job_start`. Check `job_list` after a disconnect. Update the target and scripts that extract sequence numbers. Old IDs do not identify new jobs.
 - Input and output use either pipes (the default) or a pseudo-terminal (`pty: true`).
 - Standard output and standard error are merged into a single stream and stored after conversion to UTF-8 (`offset` and `output_bytes` are byte counts of the converted UTF-8).
 - The output ring buffer retains at least the most recent four times `--max-output` (256 KiB by default) and discards older output beyond that.
@@ -525,7 +535,7 @@ When the number of running jobs has reached `--max-jobs` (default `32`; `0` mean
 Pseudo-terminal jobs are included; finished jobs are not counted.
 
 ```text
-too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)
+too many running jobs (32/32, --max-jobs); stop one with job_stop: job-0123456789abcdef0123456789abcdef-3 (make test), job-0123456789abcdef0123456789abcdef-7 (tail -f /var/log/syslog)
 ```
 
 The two numbers in parentheses are how many jobs are running and the value of `--max-jobs`.  
@@ -608,7 +618,7 @@ With `screen: true`, for full-screen programs such as `top`, `vi`, and `less`, `
 `offset` and `max_bytes` are ignored, and the screen state and cumulative byte count (`next_offset`) are captured once the wait conditions (`wait_sec`, `until`, `idle_ms`) are met (returns an error for non-`pty` jobs).
 
 ```json
-{"id": "job-3", "screen": true, "wait_sec": 5, "idle_ms": 500}
+{"id": "job-0123456789abcdef0123456789abcdef-3", "screen": true, "wait_sec": 5, "idle_ms": 500}
 ```
 
 ### job_write
@@ -659,11 +669,11 @@ the process did not read its input within 10s; the rest is written in the backgr
 For `pty` jobs, send control keys as characters (Ctrl-C is `\u0003`, Ctrl-D is `\u0004`, Esc is `\u001b`, and Up arrow is `\u001b[A`).
 
 ```json
-{"id": "job-3", "input": "y\n"}
+{"id": "job-0123456789abcdef0123456789abcdef-3", "input": "y\n"}
 ```
 
 ```json
-{"id": "job-4", "input": "\u0003"}
+{"id": "job-0123456789abcdef0123456789abcdef-4", "input": "\u0003"}
 ```
 
 ### job_stop
@@ -1515,8 +1525,9 @@ Table: Arguments of search_find
 | `exclude_dirs` | string[] | | Directory names to skip in addition to the defaults (`.git`, `.hg`, `.svn`). `[]` skips nothing. See the "Rules for exclude_dirs" table in [Search](#search) |
 | `gitignore` | boolean | | Skip paths ignored by `.gitignore` (`true` when omitted) |
 | `details` | boolean | | When `true`, return `entries` and an empty `paths` array (`false` when omitted) |
-| `sort` | string | | `path` (default, walk order) or `mtime` (newest first; collects and sorts up to 100,000 entries) |
+| `sort` | string | | `path` (default, walk order) or `mtime` (newest first; considers the first 100,000 matches in walk order) |
 | `max_results` | integer | | Maximum number of results (`1000` when omitted, at most `10000`; larger values are an error) |
+| `cursor` | string | | Previous `next_cursor`, incompatible with a nonzero `offset` |
 | `offset` | integer | | Number of paths to skip (after sorting with `mtime`; pass the previous `next_offset` to continue) |
 
 Table: Output of search_find
@@ -1526,10 +1537,14 @@ Table: Output of search_find
 | `paths` | string[] | Array of matching paths (`path` itself is not included). Empty when `details` is `true` |
 | `entries` | object[] | Matches when `details` is `true` (`path`, `type`, `size`, `mode`, `mod_time`). The form matches an [`fs_list`](#fs_list) entry, with `path` instead of `name` (the same form as `paths`). A match whose information cannot be read is omitted and counted in `skipped`. Omitted when `details` is omitted or `false` |
 | `skipped` | integer | Number of entries that could not be read (with `details: true`, also matches whose information could not be read) |
-| `truncated` | boolean | `true` when truncated at `max_results`, the output limit, or the 100,000-entry limit when sorting by `mtime`. Unchanged by `details` |
-| `next_offset` | integer | Continuation position when truncated at `max_results` or the output limit. Unchanged by `details` |
+| `truncated` | boolean | `true` when truncated at `max_results`, the output limit, or the 100,000-entry limit when sorting by `mtime` |
+| `page_limit_reason` | string | Item cap (`items`) or size cap (`bytes`) |
+| `next_cursor` | string | Token to continue the same query |
+| `cursor_warning` | string | `position_changed` when the boundary has changed |
+| `candidates_truncated` | boolean | `true` when `mtime` excludes candidates beyond the first 100,000 |
+| `next_offset` | integer | Continuation position when truncated at `max_results` or the output limit |
 
-With `details: true`, sorting, `max_results`, `offset`, `truncated`, and `next_offset` match a call that omits `details`. The output size limit applies to `entries`.
+With `details: true` the ordering and item cap stay the same. Applying the byte budget to `entries` can change the continuation position.
 
 ## Checking differences
 
@@ -1545,6 +1560,7 @@ Table: Arguments of fs_manifest
 | `include` | string | | [Glob](#glob) filtering files to include |
 | `exclude_dirs` | string[] | | Directory names to skip in addition to the defaults (`.git`, `.hg`, `.svn`). `[]` skips nothing. See the "Rules for exclude_dirs" table in [Search](#search) |
 | `max_files` | integer | | Maximum number of entries, counting files, directories, symbolic links, and `others` entries together (only files when `include` is set). `2000` when omitted, at most `20000`; larger values are an error |
+| `cursor` | string | | Previous `next_cursor`, incompatible with a nonzero `offset` |
 | `offset` | integer | | Number of entries to skip, counted as for `max_files` (pass the previous `next_offset` to continue) |
 
 Table: Output of fs_manifest
@@ -1558,6 +1574,9 @@ Table: Output of fs_manifest
 | `others` | string[] | Paths of the entries below the base directory that are not regular files, directories, or symbolic links (FIFOs, sockets, devices, Windows junctions), relative to it (always `/`-separated) |
 | `skipped` | integer | Number of entries that could not be read |
 | `truncated` | boolean | `true` when truncated at `max_files` or the output limit |
+| `page_limit_reason` | string | Item cap (`items`) or size cap (`bytes`) |
+| `next_cursor` | string | Token to continue the same query |
+| `cursor_warning` | string | `position_changed` when the boundary has changed |
 | `next_offset` | integer | Continuation position when truncated |
 
 The walk lists directories it enters in `dirs` and symbolic links in `links` without following them.  
@@ -1671,6 +1690,7 @@ Table: Output of sys_get_info
 | `pid`, `executable` | integer, string | Process ID and executable path of `backscratcher` |
 | `version`, `go_version` | string | `backscratcher` version and the Go version used to build it |
 | `tool_groups` | string[] | Published tool groups |
+| `capabilities` | object | Target tool publication and conditions per tool |
 | `restrictions` | string[] | Active policy restrictions (`item: value`; omitted when none are set) |
 | `deny_private` | boolean | `true` only when `--deny-private` is enabled; the key is absent when it is disabled |
 | `permit_proxy`, `proxy_url_file` | boolean, string | Whether the client HTTP proxy is enabled, and the path to its credential URL file |
@@ -2650,6 +2670,7 @@ Table: Verified scope
 
 | Target | Status | Method and environment |
 |---|---|---|
+| Cursors, item and byte boundaries, availability | Verified | Automated tests (WSL, Oracle Linux 8.10, amd64, glibc 2.28, Go 1.27.5) |
 | All of the tools and items above on Linux | Verified | CI (`ubuntu-latest` (amd64), `ubuntu-24.04-arm` (arm64), glibc, Go 1.27.5) and automated tests (`go test -race ./internal/tools ./internal/server`) |
 | The OS-independent behavior (`fs_diff`, `archive_list`, `archive_read`, `log_read_file`, `tail_lines` of `fs_read`, `diff` of `fs_edit`, paging of the listings) on Windows and macOS | Verified | CI (`windows-latest` (Windows Server 2025), `macos-latest` (arm64), `macos-26-intel` (amd64), Go 1.27.5) |
 | `net_list_connections`, `net_get_config`, `proc_inspect`, the host information of `sys_get_info`, and `cpu_time_ms`, `threads`, and `vsz_bytes` of `proc_list` on Windows | Verified | CI (`windows-latest` (Windows Server 2025), Go 1.27.5) |

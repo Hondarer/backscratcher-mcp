@@ -33,10 +33,11 @@ backscratcher connect [options] -H PROXY HOST PORT   (local, ProxyCommand of ssh
 backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (local, stores SSH passwords)
 backscratcher ssh|scp [ARGS...]                     (local, ssh and scp with the stored passwords)
 backscratcher session start|status|stop|list|approve|logs [...]  (local, sessions for agents without MCP)
-backscratcher call TOOL [--session NAME]... [--pretty] [--field KEY] [KEY=VALUE ...]  (local, calls a tool of a session)
+backscratcher call TOOL [--session NAME]... [--json-errors] [--pretty] [--field KEY] [KEY=VALUE ...]  (local, calls a tool of a session)
 backscratcher tools [--schema] [TOOL ...]           (local, lists the tools of a session)
 backscratcher args encode|decode [...]              (local and target, makes and checks --args-b64 values)
 backscratcher profile list|show|dir [NAME]          (local, connection profiles)
+backscratcher doctor --profile NAME [--connect]     (local, diagnoses a profile and its connection)
 backscratcher register --agent AGENT --name NAME [...]  (local, prints the command or setting that registers it in an agent)
 backscratcher remote-dns cleanup                    (Windows and Linux targets, cleans up --remote-dns-configure settings)
 backscratcher completion bash|zsh|fish|powershell   (local, prints the completion script of a shell)
@@ -54,6 +55,7 @@ backscratcher --version
 - **`completion`**: Prints the completion script for bash, zsh, fish, or PowerShell to standard output (see [Shell completion](cli-without-mcp.md#shell-completion)). A missing or unknown shell exits with code 2.
 - **`args`**: Makes values for `--args-b64` ([Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)).
 - **`profile`, `register`**: `profile` handles profiles describing how `bridge` is started for a target, used by `bridge --profile` and `session start --profile`. `register` prints the command or setting that registers `bridge` in an agent (it runs nothing). See [Connection profiles (profile)](client.md#connection-profiles-profile) and [Generating registration commands (register)](client.md#generating-registration-commands-register).
+- **`doctor`**: Checks a profile and, with `--connect`, the connection to the target ([Connection diagnostics and recovery](client.md#connection-diagnostics-and-recovery)).
 - **`remote-dns cleanup`**: On a Windows or Linux target, removes resolver settings left by a `--remote-dns-configure` server that was killed. Needs an elevated administrator session on Windows and root on Linux ([Recovery from a forced exit](remote-dns.md#recovery-from-a-forced-exit), [Rewriting `/etc/resolv.conf`](remote-dns.md#rewriting-etcresolvconf---remote-dns-configure)).
 
 If none of `--mcp`, `--version` and a subcommand is given, `backscratcher` prints a one-line error and a short usage to standard error and exits with code 2. Help and exit codes are the same for every subcommand (see [Help and exit codes](#help-and-exit-codes)).
@@ -566,12 +568,37 @@ After those replacements, when `--redact` or `--redact-pattern` has any pattern,
 
 `command` and `argv` are logged as given. The `net_request_http` URL is logged as given except for the user information and query values above. Do not pass secrets such as passwords or tokens on the command line or in a URL; pass them via `stdin` or `headers` instead.
 
+## Call failures and retries
+
+`backscratcher call TOOL --json-errors` suppresses progress and logs. Both `--json-errors=1` and `--json-errors=true` enable this mode. Passing `--json-errors` after `--` or as another option’s value leaves the output format unchanged.
+
+A single failure or preflight failure writes one JSON line with `error`, `code` and `retry` to standard error. Multiple preflight details appear under `sessions`. After execution, individual failures appear in the result on standard output under their session names. `--field` selects successful values and `--pretty` formats standard output. Exit codes stay the same. Check `exit_code` separately for commands inside `exec_run`.
+
+Find `code` and `retry` under `backscratcher/error` in `_meta` for MCP `isError` results or in JSON-RPC `data` when available. Failed `batch_call` entries carry both fields directly. `retry=yes` indicates a temporary refusal before execution, such as a reconnect in progress or a full limit (`--max-exec`, `--max-jobs`). The same request is safe to send again after recovery. For `no` review inputs, permissions or targets. For `unknown` check execution state first, especially after losing a response. There is no automatic replay.
+
+Table: Cause codes
+
+| Code | Meaning |
+| --- | --- |
+| `INVALID_ARGUMENT` | Invalid arguments, or a request that does not fit the type or state of its target (creating a file that exists, an edit whose text is not found) |
+| `TOOL_DISABLED` | Excluded by configuration |
+| `UNSUPPORTED_OS` | Unsupported OS |
+| `POLICY_DENIED` | Policy refusal |
+| `RECONNECTING` | Reconnecting |
+| `DISCONNECTED` | Connection lost |
+| `TIMEOUT` | Deadline exceeded |
+| `FILE_CHANGED` | File mismatch |
+| `TARGET_NOT_FOUND` | Target missing |
+| `OUTPUT_LIMIT` | Output limit prevented a result |
+| `UNKNOWN` | Insufficient information, or a failure that no other code covers (a full execution limit, insufficient disk space) |
+
 ## Verified scope
 
 Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
+| Cause and retry propagation | Verified | Automated tests (WSL, Oracle Linux 8.10, amd64, glibc 2.28, Go 1.27.5) |
 | Default read-only mode (hiding the modifying tools without `--allow-write`, the error of a write transfer, the limits of `net_request_http` and `net_exchange`, the note in `instructions`, the display in `restrictions` and `help_get`) and publishing the tools with `--allow-write` together with `--tools`, `--allow-path` and `--confirm` | Verified | Automated tests (`go test ./cmd/backscratcher ./internal/policy ./internal/server ./internal/transfer ./internal/bridge`). Linux (amd64) |
 | Unit and integration tests across all packages (startup options, policy, tools, session environment, audit log, bridge, session, CLI) | Verified | Automated tests (`go test ./...`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS); `ubuntu-latest` includes `-race`) |
 | `--deny-private` (unrestricted by default), audit-log `session_id` and `pid`, `call_id`, `result`, same-day rotation with `--log-max-bytes`, and owner-only file permissions | Verified | Automated tests (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`). The CI matrix is the row above |

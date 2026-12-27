@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -102,6 +103,10 @@ func TestCommands(t *testing.T) {
 }
 
 func TestHosts(t *testing.T) {
+	// Every name that a CIDR rule has to judge resolves to an address outside 10.0.0.0/8.
+	old := LookupIP
+	LookupIP = func(string) ([]net.IP, error) { return []net.IP{net.ParseIP("192.0.2.1")}, nil }
+	t.Cleanup(func() { LookupIP = old })
 	sockDir, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

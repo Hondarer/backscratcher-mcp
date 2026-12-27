@@ -13,6 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -35,7 +36,7 @@ type HelpGetInput struct {
 func (d *Deps) helpGet(_ context.Context, _ *mcp.CallToolRequest, in HelpGetInput) (*mcp.CallToolResult, any, error) {
 	topic := cmp.Or(in.Topic, "overview")
 	if !slices.Contains(helpTopics, topic) {
-		return nil, nil, fmt.Errorf("unknown topic %q; use one of: %s", topic, strings.Join(helpTopics, ", "))
+		return nil, nil, failure.Errorf(failure.Invalid, "unknown topic %q; use one of: %s", topic, strings.Join(helpTopics, ", "))
 	}
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: d.helpTopic(topic)}}}, nil, nil
 }
@@ -51,7 +52,7 @@ func helpText(topic string) string {
 // helpTopic returns a single topic, prefixed with the host summary for overview and limits.
 func (d *Deps) helpTopic(topic string) string {
 	if topic == "overview" || topic == "limits" {
-		return d.hostSummary() + "\n\n" + helpText(topic)
+		return d.hostSummary() + "\n\n" + helpText(topic) + d.triageHelp()
 	}
 	return helpText(topic)
 }

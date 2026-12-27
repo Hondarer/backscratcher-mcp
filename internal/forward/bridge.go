@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
@@ -538,32 +539,32 @@ func (m *Manager) Open(ctx context.Context, in OpenInput) (Info, error) {
 	case Remote:
 		rules, deny, option = m.allowRemote, m.denyRemote, "--forward-remote-allow-host"
 	default:
-		return Info{}, errors.New("direction must be local, remote or socks")
+		return Info{}, failure.Errorf(failure.Invalid, "direction must be local, remote or socks")
 	}
 	if rules.Empty() {
-		return Info{}, fmt.Errorf("%s forwards require bridge %s", in.Direction, option)
+		return Info{}, failure.Errorf(failure.Denied, "%s forwards require bridge %s", in.Direction, option)
 	}
 	var err error
 	if s.Bind, err = listenAddress(in.ListenAddress); err != nil {
 		return Info{}, err
 	}
 	if s.Port < 0 || s.Port > 65535 {
-		return Info{}, errors.New("listen_port must be 0 to 65535")
+		return Info{}, failure.Errorf(failure.Invalid, "listen_port must be 0 to 65535")
 	}
 	if in.Direction == SOCKS {
 		if in.Host != "" || in.Port != 0 {
-			return Info{}, errors.New("host and port are not allowed for socks; SOCKS clients choose destinations per connection")
+			return Info{}, failure.Errorf(failure.Invalid, "host and port are not allowed for socks; SOCKS clients choose destinations per connection")
 		}
 	} else {
 		if s.Host, err = parseHost(bracket(in.Host)); err != nil {
 			return Info{}, err
 		}
 		if s.HostPort < 1 || s.HostPort > 65535 {
-			return Info{}, errors.New("port must be 1 to 65535")
+			return Info{}, failure.Errorf(failure.Invalid, "port must be 1 to 65535")
 		}
 		res := policy.NewResolution(s.Host) // the deny and allow checks judge the same addresses
 		if deny.TouchesWith(res, s.HostPort) || !rules.MatchWith(res, s.HostPort) {
-			return Info{}, fmt.Errorf("destination %s is not allowed by %s (allowed: %s)", s.destination(), option, rules)
+			return Info{}, failure.Errorf(failure.Denied, "destination %s is not allowed by %s (allowed: %s)", s.destination(), option, rules)
 		}
 	}
 	if err = m.reserve(); err != nil {
@@ -629,7 +630,7 @@ func (m *Manager) reserve() error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if len(m.forwards)+m.pending >= channel.MaxForwards {
-		return fmt.Errorf("at most %d forwards per session; close one with forward_close", channel.MaxForwards)
+		return failure.Errorf(failure.Invalid, "at most %d forwards per session; close one with forward_close", channel.MaxForwards)
 	}
 	m.pending++
 	return nil
@@ -649,10 +650,10 @@ func (m *Manager) CloseForward(id uint64) error {
 	switch {
 	case f == nil:
 		m.mu.Unlock()
-		return fmt.Errorf("unknown forward_id %d", id)
+		return failure.Errorf(failure.Missing, "unknown forward_id %d", id)
 	case f.persistent:
 		m.mu.Unlock()
-		return fmt.Errorf("forward %d is defined by bridge options and cannot be closed", id)
+		return failure.Errorf(failure.Denied, "forward %d is defined by bridge options and cannot be closed", id)
 	}
 	delete(m.forwards, id)
 	m.mu.Unlock()

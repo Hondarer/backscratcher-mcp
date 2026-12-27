@@ -4,9 +4,10 @@ package tools
 
 import (
 	"context"
-	"errors"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 func (d *Deps) schedWindows(context.Context) ([]SchedJob, []string, error) {
-	return nil, nil, errors.New("the Task Scheduler is available on Windows only")
+	return nil, nil, failure.Errorf(failure.Unsupported, "the Task Scheduler is available on Windows only")
 }

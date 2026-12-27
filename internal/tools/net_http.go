@@ -22,6 +22,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
@@ -48,6 +49,11 @@ type NetRequestHTTPInput struct {
 	ResponseBodyEncoding string            `json:"response_body_encoding,omitempty" jsonschema:"auto (default: text for textual media types, a declared non-UTF-8 charset, or valid UTF-8 when no media type is sent; else base64; text is returned up to the output limit, base64 up to 3/4 of it), text or base64"`
 	MaxBytes             int               `json:"max_bytes,omitempty" jsonschema:"max response body bytes to return (default and max: server output limit for text, 3/4 of it for base64; larger values are an error, also with save_to, which does not otherwise use it)"`
 	SaveTo               string            `json:"save_to,omitempty" jsonschema:"save a 2xx response body atomically (temp file + rename) to this remote file path instead of returning it; non-2xx responses fail without saving"`
+}
+
+// HandlerChecks reports that the handler checks each destination, including redirects, or the Unix socket.
+func (NetRequestHTTPInput) HandlerChecks() handlerChecks {
+	return handlerChecks{hosts: true, sockets: true}
 }
 
 // AuditArgs redacts the body, the user information of the URL and proxy, and sensitive headers for audit logging.
@@ -186,7 +192,7 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 	}
 	method := strings.ToUpper(cmp.Or(in.Method, http.MethodGet))
 	if d.Policy.ReadOnly && (!slices.Contains([]string{"GET", "HEAD", "OPTIONS"}, method) || in.SaveTo != "") {
-		return nil, NetRequestHTTPOutput{}, errors.New("policy: the target is read-only (started without --allow-write), so net_request_http allows only GET, HEAD and OPTIONS without save_to")
+		return nil, NetRequestHTTPOutput{}, failure.Errorf(failure.Denied, "policy: the target is read-only (started without --allow-write), so net_request_http allows only GET, HEAD and OPTIONS without save_to")
 	}
 	if in.SaveTo != "" {
 		// The file is replaced as an entry: use the cleaned form, so the policy check and the rename act on one entry.
@@ -198,7 +204,7 @@ func (d *Deps) netRequestHTTP(ctx context.Context, req *mcp.CallToolRequest, in 
 	}
 	u, err := url.Parse(in.URL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || (u.Host == "" && in.UnixSocket == "") {
-		return nil, NetRequestHTTPOutput{}, fmt.Errorf("url must be an absolute http or https URL: %q", in.URL)
+		return nil, NetRequestHTTPOutput{}, failure.Errorf(failure.Invalid, "url must be an absolute http or https URL: %q", in.URL)
 	}
 	ct, err := parseConnectTo(in, u)
 	if err != nil {
@@ -324,7 +330,7 @@ func (d *Deps) httpTransport(in NetRequestHTTPInput, u *url.URL, ct *connectTo) 
 		}
 		// The request is sent to the proxy, so the proxy is a destination the allow-host policy covers.
 		if pu.Hostname() == "" {
-			return nil, fmt.Errorf("proxy: %q has no host", in.Proxy)
+			return nil, failure.Errorf(failure.Invalid, "proxy: %q has no host", in.Proxy)
 		}
 		port := cmp.Or(pu.Port(), defaultPort(pu.Scheme), "80")
 		n, _ := strconv.Atoi(port)
@@ -402,18 +408,18 @@ func parseConnectTo(in NetRequestHTTPInput, u *url.URL) (*connectTo, error) {
 		return nil, nil
 	}
 	if in.UnixSocket != "" {
-		return nil, errors.New("connect_to cannot be combined with unix_socket")
+		return nil, failure.Errorf(failure.Invalid, "connect_to cannot be combined with unix_socket")
 	}
 	if in.Proxy != "" && in.Proxy != "none" {
-		return nil, errors.New("connect_to connects directly and cannot be combined with proxy (use none or omit it)")
+		return nil, failure.Errorf(failure.Invalid, "connect_to connects directly and cannot be combined with proxy (use none or omit it)")
 	}
 	host, ps, err := net.SplitHostPort(in.ConnectTo)
 	if err != nil || host == "" {
-		return nil, fmt.Errorf("connect_to must be HOST:PORT (IPv6 as [::1]:443): %q", in.ConnectTo)
+		return nil, failure.Errorf(failure.Invalid, "connect_to must be HOST:PORT (IPv6 as [::1]:443): %q", in.ConnectTo)
 	}
 	port, err := strconv.Atoi(ps)
 	if err != nil || port < 1 || port > 65535 {
-		return nil, fmt.Errorf("connect_to port must be 1-65535: %q", in.ConnectTo)
+		return nil, failure.Errorf(failure.Invalid, "connect_to port must be 1-65535: %q", in.ConnectTo)
 	}
 	return &connectTo{host, port, urlAddr(u)}, nil
 }
@@ -525,7 +531,7 @@ func (d *Deps) hopProxy(in NetRequestHTTPInput, u *url.URL) *url.URL {
 func requestBody(in NetRequestHTTPInput) (io.Reader, error) {
 	switch {
 	case in.BodyFile != "" && in.Body != "":
-		return nil, errors.New("body and body_file are mutually exclusive")
+		return nil, failure.Errorf(failure.Invalid, "body and body_file are mutually exclusive")
 	case in.BodyFile != "":
 		return os.Open(in.BodyFile)
 	case in.Body == "":

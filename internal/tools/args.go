@@ -3,7 +3,6 @@ package tools
 import (
 	"cmp"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
@@ -11,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -41,7 +41,7 @@ func checkArg[T ~int | ~int64](name string, v, limit T, setting string) error {
 		if setting != "" {
 			setting = " (" + setting + ")"
 		}
-		return fmt.Errorf("%s must be at most %d%s: %d", name, limit, setting, v)
+		return failure.Errorf(failure.Invalid, "%s must be at most %d%s: %d", name, limit, setting, v)
 	}
 	return nil
 }
@@ -59,7 +59,7 @@ func (d *Deps) lineBytesArg(v, hardMax int) (int, error) {
 // nonNegativeArg rejects a negative value of an argument that has no upper limit of its own.
 func nonNegativeArg[T ~int | ~int64](name string, v T) error {
 	if v < 0 {
-		return fmt.Errorf("%s must not be negative: %d", name, v)
+		return failure.Errorf(failure.Invalid, "%s must not be negative: %d", name, v)
 	}
 	return nil
 }
@@ -86,7 +86,7 @@ func writeCharset(name string) (textenc.Choice, error) {
 
 func charsetArg(ch textenc.Choice, err error) (textenc.Choice, error) {
 	if err != nil {
-		return textenc.Choice{}, fmt.Errorf("charset: %w", err)
+		return textenc.Choice{}, failure.Errorf(failure.Invalid, "charset: %w", err)
 	}
 	return ch, nil
 }
@@ -98,7 +98,7 @@ func enumArg(name, value, def string, choices ...string) (string, error) {
 	if slices.Contains(choices, v) {
 		return v, nil
 	}
-	return "", fmt.Errorf("unknown %s %q (use %s)", name, value, orList(choices))
+	return "", failure.Errorf(failure.Invalid, "unknown %s %q (use %s)", name, value, orList(choices))
 }
 
 // orList joins choices as "a, b or c".
@@ -118,7 +118,7 @@ func dataEncodingArg(field, value, def, charsetArg string, choices ...string) (s
 		return enc, nil
 	}
 	if _, lerr := textenc.Lookup(value); lerr == nil && charsetArg != "" {
-		return "", fmt.Errorf("%w; %s_encoding says how %s is written, give the character encoding %q in %s", err, field, field, value, charsetArg)
+		return "", failure.Errorf(failure.Invalid, "%w; %s_encoding says how %s is written, give the character encoding %q in %s", err, field, field, value, charsetArg)
 	}
 	return "", err
 }
@@ -135,7 +135,7 @@ func decodeData(field, enc, charsetArg, s string) ([]byte, error) {
 	}
 	b, err := base64.StdEncoding.DecodeString(s)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", field, err)
+		return nil, failure.Errorf(failure.Invalid, "%s: %w", field, err)
 	}
 	return b, nil
 }
@@ -144,7 +144,7 @@ func decodeData(field, enc, charsetArg, s string) ([]byte, error) {
 // cannot be masked, so it would carry the secret out. The text form gets masked instead.
 func (d *Deps) screenBase64(b []byte) error {
 	if d.Policy.Redacting() && d.Policy.RedactString(string(b)) != string(b) {
-		return errors.New("policy: the content matches a redaction pattern (--redact), so it cannot be returned as base64; use the text encoding to get it masked")
+		return failure.Errorf(failure.Denied, "policy: the content matches a redaction pattern (--redact), so it cannot be returned as base64; use the text encoding to get it masked")
 	}
 	return nil
 }
@@ -171,7 +171,7 @@ func compileUntil(pattern string) (*regexp.Regexp, error) {
 	}
 	re, err := regexp.Compile(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("until: %w", err)
+		return nil, failure.Errorf(failure.Invalid, "until: %w", err)
 	}
 	return re, nil
 }
@@ -190,5 +190,5 @@ func checkSpace(path string, size int64) error {
 	if !ok || uint64(size) <= avail {
 		return nil
 	}
-	return fmt.Errorf("not enough space for %s: %s needed, %s available on its file system", path, bytesize.Format(uint64(size)), bytesize.Format(avail))
+	return failure.Errorf(failure.Unknown, "not enough space for %s: %s needed, %s available on its file system", path, bytesize.Format(uint64(size)), bytesize.Format(avail))
 }

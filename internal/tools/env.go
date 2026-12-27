@@ -13,6 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
@@ -106,7 +107,7 @@ type envInitPlan struct {
 // Errors are reported before anything runs.
 func (d *Deps) planEnvInit(shell, command, cwd, outputEncoding string, timeout time.Duration) (envInitPlan, error) {
 	if command == "" {
-		return envInitPlan{}, errors.New("command is required")
+		return envInitPlan{}, failure.Errorf(failure.Invalid, "command is required")
 	}
 	if err := proc.CheckShell(shell); err != nil {
 		return envInitPlan{}, err
@@ -340,7 +341,7 @@ func (d *Deps) startupError() error {
 	if d.Enabled("env_init") || d.Enabled("env_clear") {
 		hint = "fix the setup and call env_init, or call env_clear to run without it"
 	}
-	return fmt.Errorf("session environment initialization (--init-command) failed: %s; no command was run; %s", info.Failure, hint)
+	return failure.Errorf(failure.Unknown, "session environment initialization (--init-command) failed: %s; no command was run; %s", info.Failure, hint)
 }
 
 func (d *Deps) envClear(ctx context.Context, req *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, EnvClearOutput, error) {

@@ -59,6 +59,8 @@ func TestCompletionOfTheRealCommands(t *testing.T) {
 		cur   string
 		want  string
 	}{
+		{[]string{"call", "fs_read"}, "--json-e", "--json-errors"},
+		{[]string{"doctor"}, "--con", "--connect"},
 		{[]string{"call", "fs_read"}, "--pr", "--pretty"},
 		{[]string{"call", "fs_read"}, "--fi", "--field"},
 		{[]string{"session", "start"}, "--rec", "--reconnect"},

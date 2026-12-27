@@ -72,13 +72,17 @@ For several targets, give each session a name with `--session NAME` on `session 
 ```bash
 backscratcher tools                       # one line per tool
 backscratcher tools --instructions        # target OS, shell, encodings, limits and enabled features
-backscratcher tools --schema exec_run     # full description and input schema
+backscratcher tools --schema fs_read     # full description and input schema
 backscratcher call help_get topic=commands
 ```
 
 Read `--instructions` once per session: it says whether the target is Windows or Linux, which shell `exec_run` uses, and which features (transfer, port forwarding, proxy) are on.
 
+For a read-only check, run `backscratcher tools` and `backscratcher call sys_get_info`. End a test session with `backscratcher session stop`. Use `backscratcher doctor --profile NAME` for an offline check. Adding `--connect` runs the configured startup actions.
+
 ## Call tools
+
+The command and job examples require a target explicitly started with `--mcp --allow-write`. Check authorization first. Pass job IDs unchanged. For a transfer preview, `transfer_push dry_run=true` works on read-only targets when transfers are enabled. Check `failed` and `files` on the actual transfer. For scripts use `call TOOL --json-errors` and check `retry` before resubmitting. A disconnected request may already have run.
 
 `TOOL` comes right after `call`; options and arguments follow.
 

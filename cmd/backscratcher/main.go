@@ -102,6 +102,7 @@ func root() *cmdline.Group {
 		Prog:  "backscratcher",
 		Usage: rootUsage,
 		Commands: []cmdline.Command{
+			{Name: "doctor", Summary: "check a connection profile and optionally test the target connection", Run: bridge.Doctor},
 			{Name: "bridge", Summary: "relay MCP to backscratcher on a target, adding file transfer and optional network tools (the agent's MCP server)", Run: bridge.Main},
 			{Name: "session", Summary: "keep a bridge running for agents without MCP (start, status, stop, list, approve, logs)", Run: session.Main},
 			{Name: "call", Summary: "call a tool on a running session", Run: cli.Call},

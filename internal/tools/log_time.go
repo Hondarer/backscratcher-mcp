@@ -1,10 +1,11 @@
 package tools
 
 import (
-	"fmt"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // Names of the time formats of log_read_file; any other time_format is a Go time layout.
@@ -40,7 +41,7 @@ func checkTimeFormat(format string) (string, error) {
 	}
 	probe := time.Date(2026, 12, 15, 20, 38, 52, 0, time.UTC)
 	if _, err := time.Parse(format, probe.Format(format)); err != nil || probe.Format(format) == format {
-		return "", fmt.Errorf("unknown time_format %q (use auto, rfc3339, iso, syslog, apache or a Go time layout such as 2006-01-02 15:04:05)", format)
+		return "", failure.Errorf(failure.Invalid, "unknown time_format %q (use auto, rfc3339, iso, syslog, apache or a Go time layout such as 2006-01-02 15:04:05)", format)
 	}
 	return format, nil
 }

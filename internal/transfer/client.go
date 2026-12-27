@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
 )
 
@@ -45,7 +46,7 @@ func (c *Client) start(ctx context.Context, req Request) (*call, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, &ConnError{Err: err}
+		return nil, connError(err)
 	}
 	k := &call{conn: conn, fr: newFrameReader(conn), fw: newFrameWriter(conn)}
 	k.stop = context.AfterFunc(ctx, func() {
@@ -76,7 +77,7 @@ func (k *call) wrap(ctx context.Context, err error) error {
 	if errors.As(err, &re) {
 		return err
 	}
-	return &ConnError{Err: err}
+	return connError(err)
 }
 
 // header reads the header of the answer and returns the remote error it carries.
@@ -86,7 +87,7 @@ func (k *call) header(ctx context.Context) (Header, error) {
 		return Header{}, k.wrap(ctx, err)
 	}
 	if h.Error != "" {
-		return Header{}, &RemoteError{Msg: h.Error}
+		return Header{}, remoteFailure(h.Error, h.Cause)
 	}
 	return h, nil
 }
@@ -98,7 +99,7 @@ func (k *call) trailer(ctx context.Context) (Trailer, error) {
 		return Trailer{}, k.wrap(ctx, err)
 	}
 	if t.Error != "" {
-		return Trailer{}, &RemoteError{Msg: t.Error}
+		return Trailer{}, remoteFailure(t.Error, t.Cause)
 	}
 	return t, nil
 }
@@ -172,7 +173,7 @@ func (c *Client) Manifest(ctx context.Context, req ManifestRequest) (wire.FsMani
 				return wire.FsManifestOutput{}, k.wrap(ctx, err)
 			}
 			if t.Error != "" {
-				return wire.FsManifestOutput{}, &RemoteError{Msg: t.Error}
+				return wire.FsManifestOutput{}, remoteFailure(t.Error, t.Cause)
 			}
 			out.Skipped = t.Skipped
 			return out, nil
@@ -259,7 +260,7 @@ func (c *Client) Pull(ctx context.Context, req PullRequest, w io.Writer) (Pulled
 				return Pulled{}, k.wrap(ctx, err)
 			}
 			if t.Error != "" {
-				return Pulled{}, &RemoteError{Msg: t.Error}
+				return Pulled{}, remoteFailure(t.Error, t.Cause)
 			}
 			return Pulled{SHA256: t.SHA256, Size: t.Size, Mode: t.Mode, ModTime: t.ModTime}, nil
 		default:
@@ -352,7 +353,7 @@ func (c *Client) Push(ctx context.Context, req PushRequest, src io.ReaderAt, pro
 	if sent != req.Size {
 		// The source ended early: tell the target, which keeps its partial file.
 		k.fw.writeJSON(frameTrailer, Trailer{Error: "the source file is shorter than announced"})
-		return "", fmt.Errorf("%s has %d bytes, fewer than the %d announced (the file may have changed while sending)", filepath.Base(req.Path), sent, req.Size)
+		return "", failure.Errorf(failure.Changed, "%s has %d bytes, fewer than the %d announced (the file may have changed while sending)", filepath.Base(req.Path), sent, req.Size)
 	}
 	sum := hex.EncodeToString(h.Sum(nil))
 	if err := k.fw.writeJSON(frameTrailer, Trailer{SHA256: sum, Size: sent}); err != nil {
@@ -362,4 +363,13 @@ func (c *Client) Push(ctx context.Context, req PushRequest, src io.ReaderAt, pro
 		return "", err
 	}
 	return sum, nil
+}
+
+// Older peers transmit only text. Leave their cause unknown.
+func remoteFailure(msg string, info *failure.Info) error {
+	err := &RemoteError{Msg: msg}
+	if info == nil {
+		return err
+	}
+	return info.Validated().Wrap(err)
 }

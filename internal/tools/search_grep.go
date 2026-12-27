@@ -19,6 +19,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -85,10 +86,11 @@ type SearchGrepOutput struct {
 	SkippedLarge int           `json:"skipped_large,omitempty" jsonschema:"files skipped due to max_file_bytes (or 32 MiB in multiline mode)"`
 	// LongLineFiles counts files with a line longer than maxGrepLineBytes. Only the line by line
 	// search counts them: multiline mode matches the whole file.
-	LongLineFiles int    `json:"long_line_files,omitempty" jsonschema:"files with a line longer than 1 MiB; only the first 1 MiB of such lines was matched"`
-	Truncated     bool   `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with cursor=next_cursor or offset=next_offset"`
-	NextOffset    int    `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
-	NextCursor    string `json:"next_cursor,omitempty" jsonschema:"opaque cursor that continues the search after the last result returned (only when truncated); pass it as cursor"`
+	LongLineFiles   int    `json:"long_line_files,omitempty" jsonschema:"files with a line longer than 1 MiB; only the first 1 MiB of such lines was matched"`
+	PageLimitReason string `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool   `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with cursor=next_cursor or offset=next_offset"`
+	NextOffset      int    `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
+	NextCursor      string `json:"next_cursor,omitempty" jsonschema:"opaque cursor that continues the search after the last result returned (only when truncated); pass it as cursor"`
 }
 
 const maxMatchLineBytes = 500
@@ -123,14 +125,14 @@ func newGrepOptions(in SearchGrepInput) (grepOptions, error) {
 	}
 	re, err := regexp.Compile(pat)
 	if err != nil {
-		return grepOptions{}, fmt.Errorf("invalid pattern (Go RE2 syntax; set literal for a plain string): %w", err)
+		return grepOptions{}, failure.Errorf(failure.Invalid, "invalid pattern (Go RE2 syntax; set literal for a plain string): %w", err)
 	}
 	ch, err := readCharset(in.Charset)
 	if err != nil {
 		return grepOptions{}, err
 	}
 	if in.InvertMatch && in.Multiline {
-		return grepOptions{}, errors.New("invert_match cannot be combined with multiline")
+		return grepOptions{}, failure.Errorf(failure.Invalid, "invert_match cannot be combined with multiline")
 	}
 	for _, c := range []struct {
 		name string
@@ -189,15 +191,15 @@ func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in Sear
 	}
 	include, err := compileGlob(in.Include)
 	if err != nil {
-		return nil, SearchGrepOutput{}, fmt.Errorf("include: %w", err)
+		return nil, SearchGrepOutput{}, failure.Errorf(failure.Invalid, "include: %w", err)
 	}
 	excludes, err := compileExcludes(in.Exclude)
 	if err != nil {
-		return nil, SearchGrepOutput{}, fmt.Errorf("exclude: %w", err)
+		return nil, SearchGrepOutput{}, failure.Errorf(failure.Invalid, "exclude: %w", err)
 	}
 	mode := cmp.Or(in.OutputMode, "content")
 	if in.GroupByFile && mode != "content" {
-		return nil, SearchGrepOutput{}, fmt.Errorf("group_by_file applies to output_mode content only (output_mode is %q)", mode)
+		return nil, SearchGrepOutput{}, failure.Errorf(failure.Invalid, "group_by_file applies to output_mode content only (output_mode is %q)", mode)
 	}
 	cur, err := parseGrepCursor(in)
 	if err != nil {
@@ -360,6 +362,7 @@ func (d *Deps) searchGrep(ctx context.Context, req *mcp.CallToolRequest, in Sear
 		return nil, SearchGrepOutput{}, err
 	}
 	out.Skipped += skipped
+	out.PageLimitReason = pg.reason
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	if out.Truncated {
 		out.NextCursor = nextGrepCursor(in, mode, cur, out)

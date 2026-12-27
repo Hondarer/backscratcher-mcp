@@ -9,9 +9,19 @@ MCP サーバーを登録できないエージェントから、シェルのコ�
 ```bash
 backscratcher session start --detach -- ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 backscratcher tools
-backscratcher call exec_run command='uname -a'
+backscratcher call sys_get_info
 backscratcher session stop
 ```
+
+`exec_run` やジョブの例では、コマンド実行を許可した別のセッションを使います。権限を確認した上で、接続先に `--allow-write` を指定してください。
+
+```bash
+backscratcher session start --detach --session dev -- ssh -T target /tmp/backscratcher-1000/backscratcher --mcp --allow-write
+backscratcher call exec_run --session dev command='uname -a'
+backscratcher session stop --session dev
+```
+
+スクリプトから失敗を判定する場合は `backscratcher call sys_get_info --json-errors` を使います。終了コードと [エラーの分類](reference.md) を併せて確認してください。
 
 > [!IMPORTANT]
 > 使う前に、組織のポリシーがシェル経由での接続先の操作を許していることを確認してください。MCP を禁じる規則の趣旨は「MCP サーバーの登録の禁止」とは限らず、「エージェントから他の機械を操作することの禁止」である場合があります。その場合は、この方法も規則の趣旨に反します。
@@ -114,7 +124,7 @@ Codex の sandbox (`workspace-write`) がこの動作です。
 ```bash
 backscratcher tools                        # ツール名と説明の最初の文
 backscratcher tools --instructions         # 接続先の OS、シェル、文字コード、上限、有効な機能
-backscratcher tools --schema exec_run      # 説明の全文と入力スキーマ (JSON)
+backscratcher tools --schema fs_read      # 説明の全文と入力スキーマ (JSON)
 backscratcher call help_get topic=commands # 接続先の詳しい説明
 ```
 
@@ -280,7 +290,7 @@ PowerShell から JSON を渡す場合は `--json -` を使います。
 backscratcher session start --detach --session web -- ssh -T web /tmp/backscratcher-1000/backscratcher --mcp
 backscratcher session start --detach --session db -- ssh -T db /tmp/backscratcher-1000/backscratcher --mcp
 backscratcher call fs_read --session web path=/etc/hosts
-BACKSCRATCHER_SESSION=db backscratcher call exec_run command=uptime
+BACKSCRATCHER_SESSION=db backscratcher call sys_get_info
 ```
 
 名前に使える文字は英数字、`.`、`_`、`-` で、長さは 1〜32 文字です。
@@ -449,6 +459,7 @@ Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
+| 単一・複数の `--json-errors` | 検証済 | 自動テスト (WSL、Oracle Linux 8.10、amd64、glibc 2.28、Go 1.27.5) |
 | 引数の変換、セッションの開始・状態・一覧・停止、同じ名前のセッションの拒否、残ったソケットの片付け、ディレクトリの権限の確認、`--idle-timeout`、`--detach` (失敗時のログの出力を含む)、確認 (端末での承認・拒否・取り下げ、端末のないセッションでの拒否、MCP クライアントが渡した答えを渡さないこと)、複数の呼び出しの並行と進捗の届け先、キャンセル (割り込みとプロセスの終了)、接続先の切断、`--finish-on-eof`、終了コード | 検証済 | 自動テスト。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL、Oracle Linux 8.10、go1.27.4、`-race` を含む) |
 | `session logs` (終了後の `NAME.log`、`--previous`、`--tail`、`--follow`)、`NAME.log` から `NAME.log.1` への改名、動いていないセッションへの `call`・`status`・`stop`・`tools` の案内、状態の JSON の `log` | 検証済 | 自動テスト (`internal/session`、`internal/cli`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)) と Linux (WSL、amd64、Go 1.27.3、`-race` を含む) |
 | エージェントからの操作 (MCP なし、`backscratcher-cli` スキル): `--detach` での開始、`tools`、`exec_run`、`fs_write`・`fs_read`、`job_start`・`job_read`、`transfer_push`、`session stop` | 検証済 | 接続元は Linux (WSL、Oracle Linux 8.10、OpenSSH 8.0p1)、接続先は Oracle Linux 10.2 のコンテナー (Podman 4.9.4、OpenSSH 9.9p1、`ssh -T`)。Claude Code 2.1.326、GitHub Copilot CLI 1.0.112、Codex CLI 0.169.0 (sandbox の `workspace-write`。全段階を 1 回のシェルの呼び出しで実行)、Grok 1.0.77。いずれも `backscratcher` だけを許可する設定。agy 1.5.10 (承認を一律に省略する `--dangerously-skip-permissions`) |

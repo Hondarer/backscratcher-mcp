@@ -18,6 +18,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
@@ -147,7 +148,7 @@ func detectFormat(f *os.File, name string) (string, error) {
 			return fc.single, nil
 		}
 	}
-	return "", errors.New("unsupported archive format (supported: .tar, .tar.gz/.tgz, .tar.bz2/.tbz2/.tbz, .tar.zst/.tzst, .tar.xz/.txz, .zip, and single .gz/.bz2/.zst/.xz for archive_read)")
+	return "", failure.Errorf(failure.Invalid, "unsupported archive format (supported: .tar, .tar.gz/.tgz, .tar.bz2/.tbz2/.tbz, .tar.zst/.tzst, .tar.xz/.txz, .zip, and single .gz/.bz2/.zst/.xz for archive_read)")
 }
 
 // isTarHeader reports whether b starts like a tar archive (POSIX or GNU magic).
@@ -187,7 +188,7 @@ func openArchive(ctx context.Context, f *os.File, size int64, kind string) (*arc
 	case formatZip:
 		zr, err := zip.NewReader(f, size)
 		if err != nil {
-			return nil, fmt.Errorf("invalid zip archive: %w", err)
+			return nil, failure.Errorf(failure.Invalid, "invalid zip archive: %w", err)
 		}
 		a.zr = zr
 	case formatTar:
@@ -198,7 +199,7 @@ func openArchive(ctx context.Context, f *os.File, size int64, kind string) (*arc
 		head := make([]byte, compMagicLen)
 		n, _ := f.ReadAt(head, 0)
 		if got := detectCompression(head[:n]); got != comp {
-			return nil, fmt.Errorf("not %s data although the name says %s", comp, kind)
+			return nil, failure.Errorf(failure.Invalid, "not %s data although the name says %s", comp, kind)
 		}
 		zr, err := newDecompressor(bufio.NewReaderSize(f, 64*1024), comp)
 		if err != nil {
@@ -207,7 +208,7 @@ func openArchive(ctx context.Context, f *os.File, size int64, kind string) (*arc
 		a.gz = zr
 		a.tr = tar.NewReader(ctxReader{ctx, newCapReader(zr, maxArchiveScanBytes)})
 	default:
-		return nil, fmt.Errorf("%s is not an archive", kind)
+		return nil, failure.Errorf(failure.Invalid, "%s is not an archive", kind)
 	}
 	return a, nil
 }
@@ -270,14 +271,15 @@ type ArchiveEntry struct {
 
 // ArchiveListOutput is the output of archive_list.
 type ArchiveListOutput struct {
-	Path         string         `json:"path"`
-	Format       string         `json:"format" jsonschema:"tar, tar.gz, tar.bz2, tar.zst, tar.xz or zip"`
-	Entries      []ArchiveEntry `json:"entries"`
-	TotalEntries int            `json:"total_entries" jsonschema:"entries matching glob in the whole archive (counted so far when incomplete)"`
-	Truncated    bool           `json:"truncated,omitempty" jsonschema:"stopped at max_entries or the output limit; continue with offset=next_offset"`
-	NextOffset   int            `json:"next_offset,omitempty" jsonschema:"offset of the first entry not returned (only when truncated)"`
-	Incomplete   bool           `json:"incomplete,omitempty" jsonschema:"the archive could not be read to its end (damaged, or decompressed size over 1 GiB); see warnings"`
-	Warnings     []string       `json:"warnings,omitempty"`
+	Path            string         `json:"path"`
+	Format          string         `json:"format" jsonschema:"tar, tar.gz, tar.bz2, tar.zst, tar.xz or zip"`
+	Entries         []ArchiveEntry `json:"entries"`
+	TotalEntries    int            `json:"total_entries" jsonschema:"entries matching glob in the whole archive (counted so far when incomplete)"`
+	PageLimitReason string         `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool           `json:"truncated,omitempty" jsonschema:"stopped at max_entries or the output limit; continue with offset=next_offset"`
+	NextOffset      int            `json:"next_offset,omitempty" jsonschema:"offset of the first entry not returned (only when truncated)"`
+	Incomplete      bool           `json:"incomplete,omitempty" jsonschema:"the archive could not be read to its end (damaged, or decompressed size over 1 GiB); see warnings"`
+	Warnings        []string       `json:"warnings,omitempty"`
 }
 
 // AuditSummary reports the size of the result.
@@ -288,7 +290,7 @@ func (o ArchiveListOutput) AuditSummary() map[string]any {
 func (d *Deps) archiveList(ctx context.Context, req *mcp.CallToolRequest, in ArchiveListInput) (*mcp.CallToolResult, ArchiveListOutput, error) {
 	out := ArchiveListOutput{Path: in.Path, Entries: []ArchiveEntry{}}
 	if in.Path == "" {
-		return nil, out, errors.New("path is required")
+		return nil, out, failure.Errorf(failure.Invalid, "path is required")
 	}
 	maxEntries, err := boundedArg("max_entries", in.MaxEntries, 1000, maxArchiveListEntries, "")
 	if err != nil {
@@ -299,7 +301,7 @@ func (d *Deps) archiveList(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	}
 	g, err := compileGlob(in.Glob)
 	if err != nil {
-		return nil, out, fmt.Errorf("glob: %w", err)
+		return nil, out, failure.Errorf(failure.Invalid, "glob: %w", err)
 	}
 	f, info, err := openRegular(in.Path, "archive_list")
 	if err != nil {
@@ -311,7 +313,7 @@ func (d *Deps) archiveList(ctx context.Context, req *mcp.CallToolRequest, in Arc
 		if compressedIsTar(f, comp) {
 			kind = tarKindOf(kind)
 		} else {
-			err = errors.New("a single compressed file has no entries; read it with archive_read")
+			err = failure.Errorf(failure.Invalid, "a single compressed file has no entries; read it with archive_read")
 		}
 	}
 	if err != nil {
@@ -382,6 +384,7 @@ func (d *Deps) archiveList(ctx context.Context, req *mcp.CallToolRequest, in Arc
 			})
 		}
 	}
+	out.PageLimitReason = pg.reason
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }
@@ -455,7 +458,7 @@ func (d *Deps) archiveRead(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	out := ArchiveReadOutput{Path: in.Path, Entry: in.Entry}
 	switch {
 	case in.Path == "":
-		return nil, out, errors.New("path is required")
+		return nil, out, failure.Errorf(failure.Invalid, "path is required")
 	}
 	if err := nonNegativeArg("line_start", in.LineStart); err != nil {
 		return nil, out, err
@@ -471,7 +474,7 @@ func (d *Deps) archiveRead(ctx context.Context, req *mcp.CallToolRequest, in Arc
 		return nil, out, err
 	}
 	if in.TailLines > 0 && in.LineStart > 0 {
-		return nil, out, errors.New("tail_lines and line_start are mutually exclusive")
+		return nil, out, failure.Errorf(failure.Invalid, "tail_lines and line_start are mutually exclusive")
 	}
 	re, err := compileGrep(in.Grep, in.CaseSensitive)
 	if err != nil {
@@ -494,12 +497,12 @@ func (d *Deps) archiveRead(ctx context.Context, req *mcp.CallToolRequest, in Arc
 	switch {
 	case single != "" && in.Entry != "":
 		if !compressedIsTar(f, single) {
-			return nil, out, errors.New("a single compressed file has no entries; omit entry")
+			return nil, out, failure.Errorf(failure.Invalid, "a single compressed file has no entries; omit entry")
 		}
 		kind = tarKindOf(kind)
 		single = ""
 	case single == "" && in.Entry == "":
-		return nil, out, errors.New("entry is required for an archive (list the entries with archive_list)")
+		return nil, out, failure.Errorf(failure.Invalid, "entry is required for an archive (list the entries with archive_list)")
 	}
 
 	// raw yields the entry's decompressed bytes.
@@ -509,7 +512,7 @@ func (d *Deps) archiveRead(ctx context.Context, req *mcp.CallToolRequest, in Arc
 		head := make([]byte, compMagicLen)
 		n, _ := f.ReadAt(head, 0)
 		if got := detectCompression(head[:n]); got != single {
-			return nil, out, fmt.Errorf("not %s data although the name says %s", single, kind)
+			return nil, out, failure.Errorf(failure.Invalid, "not %s data although the name says %s", single, kind)
 		}
 		zr, err := newDecompressor(bufio.NewReaderSize(f, 64*1024), single)
 		if err != nil {
@@ -540,7 +543,7 @@ func (d *Deps) archiveRead(ctx context.Context, req *mcp.CallToolRequest, in Arc
 func (d *Deps) findEntry(ctx context.Context, req *mcp.CallToolRequest, a *archiveStream, name string) (io.ReadCloser, error) {
 	want := normalizeEntryName(name)
 	notRegular := func(typ string) error {
-		return fmt.Errorf("entry %q is a %s, not a regular file; archive_read reads regular files only", name, typ)
+		return failure.Errorf(failure.Invalid, "entry %q is a %s, not a regular file; archive_read reads regular files only", name, typ)
 	}
 	if a.zr != nil {
 		for _, zf := range a.zr.File {
@@ -556,7 +559,7 @@ func (d *Deps) findEntry(ctx context.Context, req *mcp.CallToolRequest, a *archi
 			}
 			return rc, nil
 		}
-		return nil, fmt.Errorf("entry %q not found (list the entries with archive_list)", name)
+		return nil, failure.Errorf(failure.Missing, "entry %q not found (list the entries with archive_list)", name)
 	}
 	pr := d.progress(ctx, req)
 	for n := 1; ; n++ {
@@ -565,11 +568,11 @@ func (d *Deps) findEntry(ctx context.Context, req *mcp.CallToolRequest, a *archi
 		}
 		h, err := a.tr.Next()
 		if errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("entry %q not found (list the entries with archive_list)", name)
+			return nil, failure.Errorf(failure.Missing, "entry %q not found (list the entries with archive_list)", name)
 		}
 		if err != nil {
 			if errors.Is(err, errCapped) {
-				err = fmt.Errorf("decompressed size exceeds %d MiB before the entry was reached", maxArchiveScanBytes>>20)
+				err = failure.Errorf(failure.Unknown, "decompressed size exceeds %d MiB before the entry was reached", maxArchiveScanBytes>>20)
 			}
 			return nil, fmt.Errorf("archive could not be read: %w", err)
 		}
@@ -668,10 +671,10 @@ func (d *Deps) readArchiveText(ctx context.Context, src *capReader, ch textenc.C
 	case ctx.Err() != nil:
 		return nil, out, ctx.Err()
 	case binary:
-		return nil, out, errors.New("the content is binary (NUL bytes), not text")
+		return nil, out, failure.Errorf(failure.Invalid, "the content is binary (NUL bytes), not text")
 	case errors.Is(err, errCapped):
 		if tail > 0 {
-			return nil, out, fmt.Errorf("the entry is larger than max_decompressed_bytes (%d); tail_lines needs the whole entry, so raise it (at most %d)", src.n, maxArchiveReadBytes)
+			return nil, out, failure.Errorf(failure.Invalid, "the entry is larger than max_decompressed_bytes (%d); tail_lines needs the whole entry, so raise it (at most %d)", src.n, maxArchiveReadBytes)
 		}
 		out.Truncated = true
 		out.Warning = fmt.Sprintf("decompression stopped at max_decompressed_bytes (%d bytes); the rest of the entry was not read. Raise it (at most %d) to read further", src.n, maxArchiveReadBytes)

@@ -2,7 +2,6 @@ package tools
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -13,6 +12,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 const (
@@ -195,7 +196,7 @@ func (d *Deps) fsDu(ctx context.Context, _ *mcp.CallToolRequest, in FsDuInput) (
 	start := time.Now() // timeout_sec counts from the request, not from the start of the walk
 	out := FsDuOutput{Entries: []DuEntry{}}
 	if in.Path == "" {
-		return nil, out, errors.New("path is required")
+		return nil, out, failure.Errorf(failure.Invalid, "path is required")
 	}
 	depth := 1 // a given depth of 0 is the root alone, not an omitted argument
 	if in.Depth != nil {

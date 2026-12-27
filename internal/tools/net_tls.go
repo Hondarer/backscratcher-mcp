@@ -14,6 +14,8 @@ import (
 	"os"
 	"sync/atomic"
 	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // TLSInfo describes the TLS connection and the peer's certificate.
@@ -80,7 +82,7 @@ func (a tlsArgs) requireTLS(useTLS bool) error {
 	}
 	for _, n := range []struct{ name, v string }{{"ca_cert", a.CACert}, {"client_cert", a.ClientCert}, {"client_key", a.ClientKey}, {"server_name", a.ServerName}} {
 		if n.v != "" {
-			return fmt.Errorf("%s requires tls: true", n.name)
+			return failure.Errorf(failure.Invalid, "%s requires tls: true", n.name)
 		}
 	}
 	return nil
@@ -99,13 +101,13 @@ func (a tlsArgs) config() (*tls.Config, error) {
 			pool = x509.NewCertPool()
 		}
 		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("ca_cert: no certificates found in %s", a.CACert)
+			return nil, failure.Errorf(failure.Invalid, "ca_cert: no certificates found in %s", a.CACert)
 		}
 		c.RootCAs = pool
 	}
 	if a.ClientCert != "" || a.ClientKey != "" {
 		if a.ClientCert == "" || a.ClientKey == "" {
-			return nil, errors.New("client_cert and client_key must be given together")
+			return nil, failure.Errorf(failure.Invalid, "client_cert and client_key must be given together")
 		}
 		cert, err := tls.LoadX509KeyPair(a.ClientCert, a.ClientKey)
 		if err != nil {

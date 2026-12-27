@@ -17,6 +17,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -39,6 +40,18 @@ type envArgs interface {
 // commandArgs is implemented by input types that report invoked programs and command text for policy checks.
 type commandArgs interface {
 	CommandArgs(defaultShell string) (programs []string, text string)
+}
+
+// handlerPolicy is implemented by input types whose handler checks destinations or paths against the
+// policy itself, because they are known only while it runs. sys_get_info reports them as conditions.
+type handlerPolicy interface {
+	HandlerChecks() handlerChecks
+}
+
+type handlerChecks struct {
+	paths   bool // CheckRead of files that the input does not name
+	hosts   bool // CheckHost
+	sockets bool // CheckUnixSocket
 }
 
 // checkPolicy validates that the tool input satisfies configured path and command policies.
@@ -87,7 +100,7 @@ const confirmID = "confirm"
 // If the client does not support elicitation, it returns an error.
 func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.CallToolResult, err error) {
 	if p := req.Session.InitializeParams(); p == nil || p.Capabilities == nil || p.Capabilities.Elicitation == nil {
-		return nil, fmt.Errorf("policy: %s requires confirmation by the user, but the client cannot ask the user (no elicitation support)", name)
+		return nil, failure.Errorf(failure.Denied, "policy: %s requires confirmation by the user, but the client cannot ask the user (no elicitation support)", name)
 	}
 	// A retry carries the state signed for these exact arguments and a one-time nonce this server
 	// issued. The nonce is used up by the first retry that presents a valid signature, whatever
@@ -98,15 +111,15 @@ func (d *Deps) confirm(req *mcp.CallToolRequest, name string, in any) (ask *mcp.
 			r, ok := resp.(*mcp.ElicitResult)
 			switch {
 			case !ok:
-				return nil, fmt.Errorf("policy: unexpected confirmation response %T", resp)
+				return nil, failure.Errorf(failure.Denied, "policy: unexpected confirmation response %T", resp)
 			case r.Action != "accept":
-				return nil, fmt.Errorf("policy: the user did not allow %s (%s)", name, r.Action)
+				return nil, failure.Errorf(failure.Denied, "policy: the user did not allow %s (%s)", name, r.Action)
 			}
 			// Fail closed: an answer without a boolean approve is not an approval.
 			// This stays before the fingerprint check, so a refusal is still a refusal
 			// when the targets have also changed.
 			if v, ok := r.Content["approve"].(bool); !ok || !v {
-				return nil, fmt.Errorf("policy: the user did not allow %s", name)
+				return nil, failure.Errorf(failure.Denied, "policy: the user did not allow %s", name)
 			}
 			// The signature covers the targets as they were when the user was asked.
 			// Anything different now was not approved. The nonce is already spent.
@@ -308,6 +321,10 @@ func redactOutputChanged[T any](d *Deps, res *mcp.CallToolResult, out T) (*mcp.C
 }
 
 func redactValue(d *Deps, v reflect.Value, changed *bool) {
+	// Static registration metadata is shared by concurrent calls and has no user data.
+	if v.IsValid() && v.Type() == reflect.TypeFor[map[string]Capability]() {
+		return
+	}
 	switch v.Kind() {
 	case reflect.String:
 		if v.CanSet() {

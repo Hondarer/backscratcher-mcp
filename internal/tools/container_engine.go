@@ -16,6 +16,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // This file is the client of the container Engine API (Docker and Podman compatible). It sends
@@ -66,13 +68,13 @@ func (d *Deps) resolveEngineSocket(socket string) (string, error) {
 				}
 			}
 			if socket == "" {
-				return "", fmt.Errorf("no container engine socket found (tried %s); pass socket", strings.Join(engineSockets(), ", "))
+				return "", failure.Errorf(failure.Missing, "no container engine socket found (tried %s); pass socket", strings.Join(engineSockets(), ", "))
 			}
 		}
 	}
 	if isEnginePipe(socket) {
 		if runtime.GOOS != "windows" {
-			return "", errors.New("a named pipe socket is available on Windows only; use a Unix socket path")
+			return "", failure.Errorf(failure.Unsupported, "a named pipe socket is available on Windows only; use a Unix socket path")
 		}
 		socket = enginePipePrefix + strings.ReplaceAll(socket, `\`, "/")[len(enginePipePrefix):]
 	}
@@ -102,7 +104,7 @@ func dialEngine(ctx context.Context, socket string) (io.ReadWriteCloser, error) 
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
-	return nil, errors.New("all pipe instances are busy")
+	return nil, failure.Temporary(failure.Unknown).Wrap(errors.New("all pipe instances are busy"))
 }
 
 // engineError explains a failed connection.

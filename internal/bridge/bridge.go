@@ -28,6 +28,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/forward"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/profile"
@@ -208,7 +209,7 @@ func (f *proxyIdleFlag) Set(v string) error {
 
 func checkProxyIdleDuration(d time.Duration) error {
 	if d < 0 || (d > 0 && d < time.Second) {
-		return errors.New("--proxy-idle-timeout must be at least 1s, or 0 to disable")
+		return failure.Errorf(failure.Invalid, "--proxy-idle-timeout must be at least 1s, or 0 to disable")
 	}
 	return nil
 }
@@ -238,7 +239,7 @@ func (opt *Options) CheckCompress() error {
 	case "", "off", channel.CompressFastest, channel.CompressDefault, channel.CompressBetter:
 		return nil
 	}
-	return errors.New("--compress must be off, fastest, default or better")
+	return failure.Errorf(failure.Invalid, "--compress must be off, fastest, default or better")
 }
 
 // compressLevel returns the level the channel is asked for ("" for none).
@@ -253,11 +254,11 @@ func (opt Options) compressLevel() string {
 func (opt *Options) CheckKeepalive() error {
 	switch {
 	case opt.Keepalive < 0:
-		return errors.New("--keepalive must not be negative")
+		return failure.Errorf(failure.Invalid, "--keepalive must not be negative")
 	case opt.KeepaliveTimeout < 0:
-		return errors.New("--keepalive-timeout must not be negative")
+		return failure.Errorf(failure.Invalid, "--keepalive-timeout must not be negative")
 	case opt.Keepalive > 0 && opt.keepaliveTimeoutZero:
-		return errors.New("--keepalive-timeout must be positive when --keepalive is enabled")
+		return failure.Errorf(failure.Invalid, "--keepalive-timeout must be positive when --keepalive is enabled")
 	}
 	return nil
 }
@@ -320,7 +321,7 @@ func (opt *Options) AddFlags(fs *flag.FlagSet) {
 	fs.Func("reconnect-timeout", fmt.Sprintf("give up reconnecting this long after the connection was lost and exit with status 4 (default %s; requires --reconnect)", DefaultReconnectTimeout), func(v string) error {
 		d, err := time.ParseDuration(v)
 		if err == nil && d <= 0 {
-			err = errors.New("must be positive")
+			err = failure.Errorf(failure.Invalid, "must be positive")
 		}
 		opt.ReconnectTimeout, opt.reconnectTimeoutSet = d, err == nil
 		return err
@@ -340,7 +341,7 @@ func (opt *Options) CheckReconnect() error {
 	case !opt.Reconnect && opt.reconnectTimeoutSet:
 		return errors.New("--reconnect-timeout requires --reconnect")
 	case opt.LogMaxBytes < 0:
-		return errors.New("--log-max-bytes must not be negative")
+		return failure.Errorf(failure.Invalid, "--log-max-bytes must not be negative")
 	}
 	return nil
 }
@@ -412,6 +413,7 @@ func Run(ctx context.Context, opt Options, remote, local mcp.Transport) error {
 
 // Local configures how a Relay serves its local clients.
 type Local struct {
+	probe *diagnosis
 	// Confirm answers the target's requests for user confirmation (--confirm on the target).
 	// When nil, the requests go to the local client: an agent's MCP client asks its user.
 	//
@@ -421,7 +423,7 @@ type Local struct {
 	Confirm func(ctx context.Context, params *mcp.ElicitParams) (*mcp.ElicitResult, error)
 	// Reconnecting, when set, is called with true when the connection to the target is lost and
 	// reconnecting starts (--reconnect), and with false when the connection is back.
-	Reconnecting func(reconnecting bool)
+	Reconnecting func(reconnecting bool, recovery string)
 	// Verbose, when set, receives one line for each use, refresh and drop of the kept tool list
 	// (see toolscache.go).
 	Verbose func(msg string)
@@ -467,8 +469,18 @@ type progressRoute struct {
 	token any
 }
 
-// Open connects to remote (the target backscratcher) and prepares the tools for local clients.
-func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (_ *Relay, err error) {
+// bridgeSetup holds validated options before any listener or process starts.
+type bridgeSetup struct {
+	channel      channel.Options
+	transferConn atomic.Pointer[channel.Conn]
+	dns          *remotedns.Gateway
+	gateway      *clientproxy.Gateway
+	forwards     *forward.Manager
+	localPolicy  *policy.Policy
+}
+
+func (opt Options) prepare() (*bridgeSetup, error) {
+	var err error
 	if err := opt.CheckKeepalive(); err != nil {
 		return nil, err
 	}
@@ -490,6 +502,46 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	if err := opt.CheckReconnect(); err != nil {
 		return nil, err
 	}
+	var setup bridgeSetup
+	channelOptions := &setup.channel
+	// Transfers always use the channel, whatever else it carries; only --no-transfer leaves a bridge
+	// that needs no channel without one.
+	if !opt.NoTransfer {
+		channelOptions.Enable(channel.FileTransfer)
+		channelOptions.OnAttach(func(c *channel.Conn) { setup.transferConn.Store(c) })
+	}
+
+	if opt.RemoteDNS {
+		setup.dns = remotedns.RegisterGatewayRules(channelOptions, dnsAllow, dnsDeny)
+	}
+	setup.gateway, err = newGateway(opt, channelOptions)
+	if err != nil {
+		return nil, err
+	}
+	setup.forwards, err = forward.NewManager(opt.Forwards, opt.ForwardLocalAllowHosts, opt.ForwardRemoteAllowHosts, opt.ForwardLocalDenyHosts, opt.ForwardRemoteDenyHosts)
+	if err != nil {
+		return nil, err
+	}
+	setup.localPolicy, err = policy.New(policy.Options{AllowPaths: opt.TransferAllowPaths, AllowReadPaths: opt.TransferAllowReadPaths}, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return &setup, nil
+}
+
+// Open connects to remote (the target backscratcher) and prepares the tools for local clients.
+func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (_ *Relay, err error) {
+	began := time.Now()
+	setup, err := opt.prepare()
+	if err != nil {
+		(&Relay{audit: opt.Audit}).record("connect", map[string]any{"reconnect": opt.Reconnect}, began, err, nil)
+		return nil, err
+	}
+	return setup.open(ctx, opt, remote, local)
+}
+
+func (setup *bridgeSetup) open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (_ *Relay, err error) {
 	ctx, cancel := context.WithCancel(ctx)
 	r := &Relay{local: local, opt: opt, cancel: cancel, audit: opt.Audit, started: time.Now(), sessions: map[*mcp.ServerSession]bool{}, noticed: map[*mcp.ServerSession]bool{}, routes: map[string]progressRoute{}}
 	if local.Confirm != nil {
@@ -502,27 +554,9 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		}
 	}()
 
-	var channelOptions channel.Options
-	// Transfers always use the channel, whatever else it carries; only --no-transfer leaves a bridge
-	// that needs no channel without one.
-	var transferConn atomic.Pointer[channel.Conn]
-	if !opt.NoTransfer {
-		channelOptions.Enable(channel.FileTransfer)
-		channelOptions.OnAttach(func(c *channel.Conn) { transferConn.Store(c) })
-	}
-	var dns *remotedns.Gateway
-	if opt.RemoteDNS {
-		dns = remotedns.RegisterGatewayRules(&channelOptions, dnsAllow, dnsDeny)
-		r.dns = dns
-	}
-	gateway, err := newGateway(opt, &channelOptions)
-	if err != nil {
-		return nil, err
-	}
-	r.forwards, err = forward.NewManager(opt.Forwards, opt.ForwardLocalAllowHosts, opt.ForwardRemoteAllowHosts, opt.ForwardLocalDenyHosts, opt.ForwardRemoteDenyHosts)
-	if err != nil {
-		return nil, err
-	}
+	r.dns, r.forwards = setup.dns, setup.forwards
+	dns, gateway := setup.dns, setup.gateway
+	channelOptions := setup.channel
 	if opt.Reconnect {
 		r.forwards.SetReconnect(r.forwardSkipped)
 	}
@@ -559,11 +593,6 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		return channel.Client(base, co)
 	}
 	remote = wrap(remote)
-	localPolicy, err := policy.New(policy.Options{AllowPaths: opt.TransferAllowPaths, AllowReadPaths: opt.TransferAllowReadPaths}, nil)
-	if err != nil {
-		return nil, err
-	}
-
 	// Local sessions connect after the remote session. Notifications of the target can arrive from here
 	// on; log messages that arrive before a local session connects are dropped.
 	cs, err := r.newRemoteClient().Connect(ctx, remote, nil)
@@ -571,6 +600,17 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 		return nil, fmt.Errorf("connect to remote backscratcher: %w", err)
 	}
 	r.cs.Store(cs)
+	if local.probe != nil {
+		local.probe.initialized = true
+		// Enumerate without registering tools or logging untrusted server metadata.
+		for _, e := range cs.Tools(ctx, nil) {
+			if e != nil {
+				return nil, e
+			}
+			local.probe.tools++
+		}
+		return r, nil
+	}
 
 	init := cs.InitializeResult()
 	instructions := bridgeInstructions(init, opt, gateway != nil, r.forwards, dns != nil)
@@ -596,7 +636,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	if err != nil {
 		return nil, err
 	}
-	r.srv.AddReceivingMiddleware(r.toolsListMiddleware)
+	r.srv.AddReceivingMiddleware(failure.Middleware, r.toolsListMiddleware)
 	registerProxyTools(r.srv, gateway, opt.ProxyAllowRuleUpdates, r.audit)
 
 	if dns != nil {
@@ -614,8 +654,8 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}
 	setTargetLogLevel(ctx, cs)
 	if !opt.NoTransfer {
-		t := &transfer{local: localPolicy, audit: r.audit}
-		if err := t.init(transferConn.Load()); err != nil {
+		t := &transfer{local: setup.localPolicy, audit: r.audit, reconnector: func() *reconnector { return r.rc }}
+		if err := t.init(setup.transferConn.Load()); err != nil {
 			return nil, err
 		}
 		t.register(r.srv)
@@ -623,7 +663,7 @@ func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (
 	}
 	r.recordStart(init, opt, gateway != nil)
 	if opt.Reconnect {
-		r.rc = newReconnector(r, opt, wrap, &transferConn, tools, remoteVersion(init))
+		r.rc = newReconnector(r, opt, wrap, &setup.transferConn, tools, remoteVersion(init))
 		go r.rc.run(ctx)
 	}
 	return r, nil

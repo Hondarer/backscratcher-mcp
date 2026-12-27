@@ -1,5 +1,7 @@
 # Searching
 
+For `search_find` and `fs_manifest`, use `next_cursor` as `cursor` on the same target process and query, or `next_offset` as `offset`. Page size may change. A `position_changed` cursor warning means the boundary changed. Concurrent changes can cause omissions or duplicates. `page_limit_reason` is `items` or `bytes`. With `mtime` only the first 100,000 matches in walk order compete, ties keep walk order. `candidates_truncated` means further matches were excluded. Stop when neither continuation is present.
+
 ## Glob syntax (search_find pattern, search_grep include and exclude, search_find exclude, fs_manifest include)
 
 - Without `/`, patterns match the **base name**: `*.go`, `*.{yml,yaml}`, `Makefile`.

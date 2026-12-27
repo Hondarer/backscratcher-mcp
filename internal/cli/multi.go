@@ -12,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/session"
 )
 
@@ -42,7 +43,7 @@ func (l *sessionList) Set(v string) error {
 // (2 first, because retrying after starting the session would fail again), both without any
 // call. After that, a failing session does not stop the others: it gets {"error": "..."} and
 // the exit status is 1.
-func callMulti(ctx context.Context, cio cmdline.IO, tool string, names []string, pairs []string, jsonFile string, quiet, pretty bool, field string) int {
+func callMulti(ctx context.Context, cio cmdline.IO, tool string, names []string, pairs []string, jsonFile string, quiet, pretty bool, field string, detail *callError) int {
 	stdin := cio.Stdin
 	stderr := &lockedWriter{w: cio.Stderr}
 	seen := map[string]bool{}
@@ -80,33 +81,44 @@ func callMulti(ctx context.Context, cio cmdline.IO, tool string, names []string,
 	}
 
 	type target struct {
-		name string
-		cs   *mcp.ClientSession
-		args map[string]any
-		code int // exit code of the preparation when it failed
+		name    string
+		problem callError
+		cs      *mcp.ClientSession
+		args    map[string]any
+		code    int // exit code of the preparation when it failed
 	}
 	targets := make([]*target, len(names))
 	forEach(len(names), func(i int) {
 		tg := &target{name: names[i]}
 		targets[i] = tg
-		w := &prefixWriter{w: stderr, prefix: "[" + tg.name + "] "}
+		var diagnostic strings.Builder
+		var w io.Writer = &prefixWriter{w: stderr, prefix: "[" + tg.name + "] "}
+		if detail != nil {
+			w = &diagnostic
+		}
 		cs, code := connect(ctx, session.Name(tg.name), quiet, w)
 		if cs == nil {
 			tg.code = code
+			tg.problem = callError{Info: defaultCause(code), Error: strings.TrimSpace(diagnostic.String())}
 			return
 		}
 		tg.cs = cs
 		fail := func(code int, format string, a ...any) {
-			fmt.Fprintf(stderr, "backscratcher call %s: session %q: %s\n", tool, tg.name, fmt.Sprintf(format, a...))
+			tg.problem = callError{Info: defaultCause(code), Error: fmt.Sprintf(format, a...)}
+			if detail == nil {
+				fmt.Fprintf(stderr, "backscratcher call %s: session %q: %s\n", tool, tg.name, tg.problem.Error)
+			}
 			tg.code = code
 		}
 		t, err := findTool(ctx, cs, tool)
 		if err != nil {
 			fail(report(io.Discard, err), "%v", err)
+			tg.problem.Info = reportCause(err)
 			return
 		}
 		if t.Annotations == nil || !t.Annotations.ReadOnlyHint {
 			fail(exitUsage, "%s is not marked read-only (readOnlyHint); several sessions are for read-only tools only, so call it in one session", tool)
+			tg.problem.Info = failure.Reject(failure.Denied)
 			return
 		}
 		s, err := parseSchema(t.InputSchema)
@@ -116,6 +128,9 @@ func callMulti(ctx context.Context, cio cmdline.IO, tool string, names []string,
 		}
 		args, hints, err := buildArgsHints(s, base, pairs, os.ReadFile, stdinFn)
 		if err == nil {
+			if detail != nil {
+				hints = nil
+			}
 			for _, h := range hints {
 				fmt.Fprintf(stderr, "backscratcher call %s: session %q: %s\n", tool, tg.name, h)
 			}
@@ -148,6 +163,20 @@ func callMulti(ctx context.Context, cio cmdline.IO, tool string, names []string,
 		}
 	}
 	if code != exitOK {
+		if detail != nil {
+			detail.Sessions = map[string]callError{}
+			for _, tg := range targets {
+				if tg.code == exitOK {
+					continue
+				}
+				detail.Sessions[tg.name] = tg.problem
+				if detail.Code == "" {
+					detail.Info = tg.problem.Info
+				} else if detail.Info != tg.problem.Info {
+					detail.Info = failure.Uncertain(failure.Unknown)
+				}
+			}
+		}
 		fmt.Fprintf(stderr, "backscratcher call: %s was not called in any session\n", tool)
 		return code
 	}
@@ -165,6 +194,13 @@ func callMulti(ctx context.Context, cio cmdline.IO, tool string, names []string,
 		if err != nil {
 			failed[i] = true
 			v = map[string]string{"error": err.Error()}
+			if detail != nil {
+				info := failure.Cause(err)
+				if res != nil && res.IsError {
+					info = failure.Result(res)
+				}
+				v = callError{Info: info, Error: err.Error()}
+			}
 		}
 		results[i] = v
 	})

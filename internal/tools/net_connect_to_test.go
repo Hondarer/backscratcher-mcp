@@ -16,6 +16,7 @@ import (
 
 	"github.com/hondarer/backscratcher-mcp/internal/config"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
+	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
 
 type connectFixture struct {
@@ -72,6 +73,7 @@ func (f *connectFixture) url(path string) string {
 }
 
 func TestNetRequestHTTPConnectTo(t *testing.T) {
+	testutil.NoNames(t)
 	f := startConnectFixture(t)
 	d := tlsTestDeps()
 	_, out, err := d.netRequestHTTP(context.Background(), nil, NetRequestHTTPInput{URL: f.url("/"), ConnectTo: f.connectTo(), CACert: f.caFile})
@@ -119,6 +121,7 @@ func TestNetRequestHTTPConnectToPolicy(t *testing.T) {
 }
 
 func TestNetRequestHTTPConnectToRedirect(t *testing.T) {
+	testutil.NoNames(t)
 	f := startConnectFixture(t)
 	d := tlsTestDeps()
 	ctx := context.Background()

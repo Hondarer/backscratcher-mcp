@@ -12,6 +12,8 @@ import (
 	"unicode"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // SinceCandidates are the values offered for the since argument of investigate_service_failure.
@@ -103,10 +105,10 @@ func registerPrompts(s *mcp.Server, d *Deps) {
 func promptValue(args map[string]string, name string) (string, error) {
 	v := strings.TrimSpace(args[name])
 	if len(v) > maxPromptValue {
-		return "", fmt.Errorf("%s is longer than %d bytes", name, maxPromptValue)
+		return "", failure.Errorf(failure.Invalid, "%s is longer than %d bytes", name, maxPromptValue)
 	}
 	if strings.ContainsFunc(v, func(r rune) bool { return unicode.IsControl(r) || r == '`' }) {
-		return "", fmt.Errorf("%s must be one line without control characters or backquotes", name)
+		return "", failure.Errorf(failure.Invalid, "%s must be one line without control characters or backquotes", name)
 	}
 	return v, nil
 }
@@ -119,7 +121,7 @@ func promptNumber(args map[string]string, name string, maxValue int) (int, error
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 1 || n > maxValue {
-		return 0, fmt.Errorf("%s must be an integer from 1 to %d", name, maxValue)
+		return 0, failure.Errorf(failure.Invalid, "%s must be an integer from 1 to %d", name, maxValue)
 	}
 	return n, nil
 }
@@ -166,7 +168,7 @@ func networkBody(args map[string]string) (string, error) {
 		return "", err
 	}
 	if host == "" {
-		return "", fmt.Errorf("host is required")
+		return "", failure.Errorf(failure.Invalid, "host is required")
 	}
 	port, err := promptNumber(args, "port", 65535)
 	if err != nil {
@@ -199,7 +201,7 @@ func serviceFailureBody(args map[string]string) (string, error) {
 		return "", err
 	}
 	if service == "" {
-		return "", fmt.Errorf("service is required")
+		return "", failure.Errorf(failure.Invalid, "service is required")
 	}
 	since, err := promptValue(args, "since")
 	if err != nil {

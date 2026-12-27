@@ -18,6 +18,8 @@ import (
 	"github.com/itchyny/gojq"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.yaml.in/yaml/v3"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 const (
@@ -56,10 +58,11 @@ func (in DataQueryInput) PathArgs() (read, write []string) { return []string{in.
 
 // DataQueryOutput is the output of data_query.
 type DataQueryOutput struct {
-	Format    string `json:"format" jsonschema:"the format the file was read as"`
-	Results   []any  `json:"results" jsonschema:"the values the jq expression produced"`
-	Count     int    `json:"count" jsonschema:"number of results returned"`
-	Truncated bool   `json:"truncated,omitempty" jsonschema:"more results existed than max_results or the output limit allowed"`
+	Format          string `json:"format" jsonschema:"the format the file was read as"`
+	Results         []any  `json:"results" jsonschema:"the values the jq expression produced"`
+	Count           int    `json:"count" jsonschema:"number of results returned"`
+	PageLimitReason string `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool   `json:"truncated,omitempty" jsonschema:"more results existed than max_results or the output limit allowed"`
 }
 
 // AuditSummary reports the amount returned.
@@ -76,13 +79,13 @@ var dataFormatByExt = map[string]string{
 func (d *Deps) dataQuery(ctx context.Context, _ *mcp.CallToolRequest, in DataQueryInput) (*mcp.CallToolResult, DataQueryOutput, error) {
 	out := DataQueryOutput{Results: []any{}}
 	if in.Path == "" {
-		return nil, out, errors.New("path is required")
+		return nil, out, failure.Errorf(failure.Invalid, "path is required")
 	}
 	format := strings.ToLower(in.Format)
 	switch format {
 	case "", "auto", "json", "jsonl", "yaml", "csv", "tsv", "ini":
 	default:
-		return nil, out, fmt.Errorf("format must be auto, json, jsonl, yaml, csv, tsv or ini, not %q", in.Format)
+		return nil, out, failure.Errorf(failure.Invalid, "format must be auto, json, jsonl, yaml, csv, tsv or ini, not %q", in.Format)
 	}
 	maxResults, err := boundedArg("max_results", in.MaxResults, 100, maxDataQueryResults, "")
 	if err != nil {
@@ -94,14 +97,14 @@ func (d *Deps) dataQuery(ctx context.Context, _ *mcp.CallToolRequest, in DataQue
 	}
 	parsed, err := gojq.Parse(expr)
 	if err != nil {
-		return nil, out, fmt.Errorf("query: %w", err)
+		return nil, out, failure.Errorf(failure.Invalid, "query: %w", err)
 	}
 	code, err := gojq.Compile(parsed,
 		gojq.WithEnvironLoader(func() []string { return nil }),
 		gojq.WithInputIter(errInputIter{}),
 	)
 	if err != nil {
-		return nil, out, fmt.Errorf("query: %w", err)
+		return nil, out, failure.Errorf(failure.Invalid, "query: %w", err)
 	}
 
 	data, err := readLimitedFile(ctx, in.Path, maxDataQueryFile)
@@ -120,10 +123,10 @@ func (d *Deps) dataQuery(ctx context.Context, _ *mcp.CallToolRequest, in DataQue
 		} else if doc, err = parseYAMLDocs(data); err == nil {
 			format = "yaml"
 		} else {
-			return nil, out, fmt.Errorf("format could not be decided: not JSON or YAML: %w", err)
+			return nil, out, failure.Errorf(failure.Invalid, "format could not be decided: not JSON or YAML: %w", err)
 		}
 	} else if doc, err = parseData(format, data, header); err != nil {
-		return nil, out, fmt.Errorf("%s: %w", format, err)
+		return nil, out, failure.Errorf(failure.Invalid, "%s: %w", format, err)
 	}
 	out.Format = format
 
@@ -140,7 +143,7 @@ func (d *Deps) dataQuery(ctx context.Context, _ *mcp.CallToolRequest, in DataQue
 			if ctx.Err() != nil {
 				return nil, out, fmt.Errorf("query stopped: %w", ctx.Err())
 			}
-			return nil, out, fmt.Errorf("query: %w", err)
+			return nil, out, failure.Errorf(failure.Invalid, "query: %w", err)
 		}
 		include, stop := pg.take(v)
 		if include {
@@ -151,6 +154,7 @@ func (d *Deps) dataQuery(ctx context.Context, _ *mcp.CallToolRequest, in DataQue
 		}
 	}
 	out.Count = len(out.Results)
+	out.PageLimitReason = pg.reason
 	out.Truncated = pg.truncated
 	return nil, out, nil
 }
@@ -168,14 +172,14 @@ func readLimitedFile(ctx context.Context, path string, limit int64) ([]byte, err
 	}
 	defer f.Close()
 	if info.Size() > limit {
-		return nil, fmt.Errorf("%s is %d bytes, over the %d MiB limit", path, info.Size(), limit>>20)
+		return nil, failure.Errorf(failure.Invalid, "%s is %d bytes, over the %d MiB limit", path, info.Size(), limit>>20)
 	}
 	data, err := io.ReadAll(io.LimitReader(ctxReader{ctx, f}, limit+1))
 	if err != nil {
 		return nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("%s is over the %d MiB limit", path, limit>>20)
+		return nil, failure.Errorf(failure.Invalid, "%s is over the %d MiB limit", path, limit>>20)
 	}
 	return data, nil
 }
@@ -195,7 +199,7 @@ func parseData(format string, data []byte, header bool) (any, error) {
 	case "ini":
 		return parseINI(data)
 	}
-	return nil, fmt.Errorf("unknown format %q", format)
+	return nil, failure.Errorf(failure.Invalid, "unknown format %q", format)
 }
 
 // parseJSONValue reads exactly one JSON value, keeping integers exact.

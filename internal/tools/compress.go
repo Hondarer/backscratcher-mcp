@@ -4,11 +4,12 @@ import (
 	"bytes"
 	"compress/bzip2"
 	"compress/gzip"
-	"fmt"
 	"io"
 
 	"github.com/klauspost/compress/zstd"
 	"github.com/ulikunitz/xz"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // Compression formats, detected by the first bytes of a file.
@@ -51,7 +52,7 @@ func newDecompressor(r io.Reader, comp string) (io.ReadCloser, error) {
 	case compGzip:
 		zr, err := gzip.NewReader(r)
 		if err != nil {
-			return nil, fmt.Errorf("invalid gzip data: %w", err)
+			return nil, failure.Errorf(failure.Invalid, "invalid gzip data: %w", err)
 		}
 		return zr, nil
 	case compBzip2:
@@ -59,17 +60,17 @@ func newDecompressor(r io.Reader, comp string) (io.ReadCloser, error) {
 	case compZstd:
 		zr, err := zstd.NewReader(r, zstd.WithDecoderConcurrency(1), zstd.WithDecoderMaxWindow(maxZstdWindow))
 		if err != nil {
-			return nil, fmt.Errorf("invalid zstd data: %w", err)
+			return nil, failure.Errorf(failure.Invalid, "invalid zstd data: %w", err)
 		}
 		return zstdCloser{zr}, nil
 	case compXz:
 		xr, err := xz.ReaderConfig{DictCap: maxXzDict}.NewReader(r)
 		if err != nil {
-			return nil, fmt.Errorf("invalid xz data: %w", err)
+			return nil, failure.Errorf(failure.Invalid, "invalid xz data: %w", err)
 		}
 		return io.NopCloser(xr), nil
 	}
-	return nil, fmt.Errorf("unknown compression %q", comp)
+	return nil, failure.Errorf(failure.Invalid, "unknown compression %q", comp)
 }
 
 // zstdCloser adapts the decoder, whose Close returns nothing.

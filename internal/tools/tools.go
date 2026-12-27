@@ -16,6 +16,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/clientproxy"
 	"github.com/hondarer/backscratcher-mcp/internal/config"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/forward"
 	"github.com/hondarer/backscratcher-mcp/internal/jobs"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
@@ -46,7 +47,8 @@ type Deps struct {
 	logSession *mcp.ServerSession
 
 	// enabled maps the exposed tool names to their groups. Used for help and the instructions.
-	enabled map[string]string
+	enabled      map[string]string
+	capabilities map[string]Capability
 
 	// confirmKey signs the binding between the user's confirmation answer and the call's arguments.
 	keyOnce    sync.Once
@@ -60,6 +62,7 @@ type Deps struct {
 	// beforeCheckedOp, if set, runs after target identities are recorded and before the handler.
 	// Tests use it to swap a target between the check and the operation. It is nil in production.
 	beforeCheckedOp func()
+	visitEntry      func() // optional benchmark counter for visited directory entries
 
 	// execSlots limits exec_run and exec_sudo. It is built once from Cfg.MaxExec.
 	// Investigation tools that start fixed commands do not take a slot.
@@ -147,6 +150,7 @@ type Registry struct {
 }
 
 type toolDefinition struct {
+	input    any
 	tool     *mcp.Tool
 	group    string
 	register func(*mcp.Server)
@@ -164,9 +168,11 @@ func Prepare(d *Deps) *Registry {
 	}
 	r := definitions(d, false)
 	d.enabled = make(map[string]string)
+	d.capabilities = make(map[string]Capability)
 	selected := r.tools[:0]
 	for _, def := range r.tools {
 		ro := def.tool.Annotations != nil && def.tool.Annotations.ReadOnlyHint
+		d.capabilities[def.tool.Name] = Capability{}
 		if def.group != groupCore {
 			if !d.Policy.Enabled(policy.Tool{Name: def.tool.Name, Group: def.group, ReadOnly: ro}) ||
 				(d.Policy.ReadOnly && !ro && !readOnlyCapable[def.tool.Name]) {
@@ -174,6 +180,7 @@ func Prepare(d *Deps) *Registry {
 			}
 		}
 		d.enabled[def.tool.Name] = def.group
+		d.capabilities[def.tool.Name] = d.capability(def, ro)
 		selected = append(selected, def)
 	}
 	r.tools = selected
@@ -182,6 +189,7 @@ func Prepare(d *Deps) *Registry {
 
 // Register installs the prepared tools, help resources, prompts and the file resource template.
 func (r *Registry) Register(s *mcp.Server) {
+	s.AddReceivingMiddleware(failure.TypedMiddleware)
 	for _, def := range r.tools {
 		def.register(s)
 	}
@@ -229,7 +237,7 @@ func definitions(d *Deps, allOS bool) *Registry {
 
 // add collects a typed tool definition without registering it with the SDK.
 func add[In, Out any](r *Registry, group string, t *mcp.Tool, h mcp.ToolHandlerFor[In, Out]) {
-	r.tools = append(r.tools, toolDefinition{tool: t, group: group, register: func(s *mcp.Server) {
+	r.tools = append(r.tools, toolDefinition{input: *new(In), tool: t, group: group, register: func(s *mcp.Server) {
 		registerTool(s, r.d, group, t, h)
 	}})
 }
@@ -323,7 +331,7 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 		if err != nil && (d.Proxy != nil || d.Policy.Redacting()) {
 			// Error text can carry secrets too (for example the body of a failed download).
 			if masked := d.redact(err.Error()); masked != err.Error() {
-				err = errors.New(masked)
+				err = failure.Cause(err).Wrap(errors.New(masked))
 				d.event(ctx, req, logEvent{kind: EventRedaction, level: "info", tool: t.Name, message: "text in the error matched a redaction pattern and was replaced"})
 			}
 		}
@@ -340,6 +348,11 @@ func registerTool[In, Out any](s *mcp.Server, d *Deps, group string, t *mcp.Tool
 			}
 		}
 		d.Audit.Record(audit.Call{ID: callID, Name: t.Name, Args: in, Duration: time.Since(start), IsError: res != nil && res.IsError, Err: err, Result: summary})
+		// Mark all handler failures, including unknown ones, so validation
+		// failures before the SDK enters this handler remain distinguishable.
+		if err != nil {
+			err = failure.Cause(err).Wrap(err)
+		}
 		return res, out, err
 	})
 }

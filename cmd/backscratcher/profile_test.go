@@ -205,3 +205,69 @@ func TestBridgeProfileErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestDoctor(t *testing.T) {
+	bin := build(t)
+	cmd, _ := json.Marshal([]string{bin, "--mcp", "--no-log", "--tools", "fs_read"})
+	profileFixture(t, map[string]string{
+		"dns":    `{"command":["must-not-run"],"bridge":["--remote-dns-allow-host","example.org"]}`,
+		"proxy":  `{"command":["must-not-run"],"bridge":["--proxy"]}`,
+		"socks":  `{"command":["must-not-run"],"bridge":["--forward-socks","1080"]}`,
+		"probe":  `{"command":` + string(cmd) + `}`,
+		"absent": `{"command":["absent-test-command-xyz"]}`,
+		"option": `{"command":["must-not-run"],"bridge":["--bogus"]}`,
+		"typo":   `{"comand":["must-not-run"]}`,
+	})
+	for _, tt := range []struct {
+		name   string
+		live   bool
+		code   int
+		want   string
+		reason string // on standard error
+	}{
+		{"dns", false, 1, "profile: failed", "require --remote-dns"},
+		{"dns", true, 1, "profile: failed", "require --remote-dns"},
+		{"proxy", false, 1, "profile: failed", "--proxy-allow-host"},
+		{"socks", false, 1, "profile: failed", "--forward-local-allow-host"},
+		{"absent", false, 0, "command: skipped", ""},
+		{"absent", true, 1, "command: failed", "executable file not found"},
+		{"missing", false, 1, "profile: failed", "not found"},
+		{"option", false, 1, "profile: failed", "-bogus"},
+		{"typo", false, 1, "profile: failed", "comand"},
+		{"probe", true, 0, "tools/list: ok (4)", ""},
+	} {
+		args := []string{"doctor", "--profile", tt.name}
+		if tt.live {
+			args = append(args, "--connect")
+		}
+		c, out, err := runCLI(args...)
+		if c != tt.code || !strings.Contains(out, tt.want) || !strings.Contains(err, tt.reason) {
+			t.Errorf("%v: %d %s %s", args, c, out, err)
+		}
+	}
+}
+
+// The reason of a failed connection includes what the command said, without secrets, control
+// characters or text that the target put in a JSON-RPC error.
+func TestDoctorCommandOutput(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses sh")
+	}
+	script := func(s string) string {
+		b, _ := json.Marshal(map[string]any{"command": []string{"sh", "-c", s}, "bridge": []string{"--no-transfer"}})
+		return string(b)
+	}
+	profileFixture(t, map[string]string{
+		"ssh": script(`printf 'Host key verification failed.\n\033[31mauthorization: bearer abc123\n' >&2; exit 255`),
+		"rpc": script(`while read -r x; do id=$(printf %s "$x" | sed -n 's/.*"id":\([0-9]*\).*/\1/p'); echo '{"jsonrpc":"2.0","id":'$id',"error":{"code":-32001,"message":"planted-text"}}'; done`),
+	})
+	code, out, err := runCLI("doctor", "--profile", "ssh", "--connect")
+	if code == 0 || !strings.Contains(out, "initialize: failed") || !strings.Contains(err, "command: Host key verification failed.") || !strings.Contains(err, "[REDACTED]") ||
+		strings.Contains(err, "abc123") || strings.Contains(err, "\033") {
+		t.Errorf("ssh: %d %q %q", code, out, err)
+	}
+	code, out, err = runCLI("doctor", "--profile", "rpc", "--connect")
+	if code == 0 || !strings.Contains(out, "initialize: failed") || !strings.Contains(err, "-32001") || strings.Contains(out+err, "planted-text") {
+		t.Errorf("rpc: %d %q %q", code, out, err)
+	}
+}

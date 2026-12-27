@@ -1063,6 +1063,12 @@ podman run --rm --network none --user 1000:1000 --entrypoint sh \
 
 `IMAGE` には、`sh`、`tar`、`gzip`、`sha256sum`、`pgrep`、`ssh-keygen` を含む Linux のイメージを指定します。Oracle Linux 8、9、10 のイメージで検証済です。
 
+## 失敗の分類とページ処理の測定
+
+原因を判別できる発生元で `internal/failure` の分類を付与します。表示文を解析して推測せず、伏せ字処理の前に原因を保持します。送信済みかどうか不明な操作には `retry=yes` を返しません。何も変更せずに拒否し、同じ要求では成功しない場合は `failure.Errorf` (`retry=no`)、待てば成功しうる実行前の拒否は `failure.Temporary` (`retry=yes`) を使います。ハンドラーの中で宛先やパスを検査するツールは、入力の型に `HandlerChecks` を実装し、`capabilities` の条件に反映します。通常のページ分割は失敗に含めません。
+
+`go test ./internal/tools -run '^$' -bench '^BenchmarkPageWalk$' -benchmem` で、32 ディレクトリに各 32 ファイルを用意し、16 件ずつ取得します。時間、割り当て量、回数、訪問件数を比較します。更新日時順は上位の候補だけを保持しても、候補の走査は必要です。
+
 ## 検証済みの範囲
 
 プロセスの終了 ([終了のさせ方](#終了のさせ方)) の検証の状況は、次の表のとおりです。
@@ -1071,6 +1077,7 @@ Table: sudo のコマンドの終了の検証状況
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
+| ページ処理の測定 | 検証済 | 自動テスト (WSL、Oracle Linux 8.10、amd64、glibc 2.28、Go 1.27.5) |
 | `exec_sudo` のタイムアウトとキャンセル、接続の終了時の、root のコマンドの終了 | 検証済 | 自動テスト (CI の `ubuntu-latest`、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。パスワードなしの `sudo`) |
 | パスワードが必要な `sudo` での、タイムアウトとキャンセルの終了 (`sudo -A` での kill) | 検証済 | 自動テスト (CI の `sudo` ジョブ。ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5)。パスワードが必要なユーザー、sudoers の `timestamp_timeout=0`) |
 | `use_pty` を有効にした `sudo` での、`exec_sudo` のタイムアウトとキャンセルの終了 | 検証済 | 同上の sudoers に `Defaults:bstest use_pty` を加えた実行と、`Defaults:bstest !use_pty` を加えた実行 (ubuntu-latest の sudo-rs 0.2.13 と ubuntu-24.04 の従来の sudo (Sudo version 1.9.15p5))。各回の前に、設定が効いていることを動作で確かめる (`sudo -A` の直後の `sudo -n` が失敗すること。疑似端末の中で、`sudo` の外と中の端末の名前が、`use_pty` が有効なら違い、無効なら同じこと) |

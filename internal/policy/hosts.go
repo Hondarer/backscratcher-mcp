@@ -15,6 +15,8 @@ import (
 	"sync"
 	"syscall"
 	"unicode"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // privateCIDRs are the loopback, link-local (including the instance metadata
@@ -476,7 +478,7 @@ func (rs HostRules) CheckWith(res *Resolution, port int) error {
 	if rs.MatchWith(res, port) {
 		return nil
 	}
-	return fmt.Errorf("policy: connection to %s is not allowed (allowed: %s)", net.JoinHostPort(res.host, strconv.Itoa(port)), rs)
+	return failure.Errorf(failure.Denied, "policy: connection to %s is not allowed (allowed: %s)", net.JoinHostPort(res.host, strconv.Itoa(port)), rs)
 }
 
 // Control returns a net.Dialer Control function that enforces the rules on the address actually

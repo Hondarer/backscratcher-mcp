@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // execSlots is a non-blocking semaphore for exec_run and exec_sudo.
@@ -64,5 +66,5 @@ func (d *Deps) tooManyExec(running, limit int) error {
 			msg += ", or stop a background job with job_stop: " + list
 		}
 	}
-	return errors.New(msg)
+	return failure.Temporary(failure.Unknown).Wrap(errors.New(msg))
 }
