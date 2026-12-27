@@ -269,8 +269,8 @@ func (m *Manager) endJob(j *Job) {
 
 // tooManyJobsLocked is the job_start error at the running-job limit. Caller holds m.mu.
 func (m *Manager) tooManyJobsLocked() error {
-	return fmt.Errorf("too many running jobs (%d/%d, --max-jobs); stop one with job_stop: %s",
-		m.running, m.maxJobs, m.runningListLocked())
+	return failure.Temporary(failure.Unknown).Wrap(fmt.Errorf("too many running jobs (%d/%d, --max-jobs); stop one with job_stop: %s",
+		m.running, m.maxJobs, m.runningListLocked()))
 }
 
 // RunningList formats the running jobs in start order for limit errors.
@@ -553,7 +553,7 @@ func (j *Job) StdinEncoding() textenc.Encoding { return j.stdinEnc }
 // Resize changes the terminal dimensions of a PTY job.
 func (j *Job) Resize(cols, rows int) error {
 	if j.term == nil {
-		return errors.New("the job does not run in a pseudo terminal (start it with pty)")
+		return failure.Errorf(failure.Invalid, "the job does not run in a pseudo terminal (start it with pty)")
 	}
 	if err := j.term.Resize(cols, rows); err != nil {
 		return err
@@ -566,7 +566,7 @@ func (j *Job) Resize(cols, rows int) error {
 // and 0-based cursor position for a PTY job.
 func (j *Job) Screen() (text string, row, col int, err error) {
 	if j.screen == nil {
-		return "", 0, 0, errors.New("the job does not run in a pseudo terminal (start it with pty)")
+		return "", 0, 0, failure.Errorf(failure.Invalid, "the job does not run in a pseudo terminal (start it with pty)")
 	}
 	text, row, col = j.screen.text()
 	return text, row, col, nil
@@ -576,7 +576,7 @@ func (j *Job) Screen() (text string, row, col int, err error) {
 func (j *Job) Signal(name string) error {
 	select {
 	case <-j.done:
-		return errors.New("the job has already ended")
+		return failure.Errorf(failure.Missing, "the job has already ended")
 	default:
 	}
 	// Record the signal before sending it: the job can end before SignalGroup returns, and a

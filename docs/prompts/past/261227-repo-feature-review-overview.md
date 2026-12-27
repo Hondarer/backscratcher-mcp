@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-27 17:17:05 JST
-最終更新エージェント: codex / セッション ID: 01a2b4ed-95f1-7742-9047-f8b8d705f0db
+最終更新日時: 2026-12-27 19:11:44 JST
+最終更新エージェント: Claude Code / セッション ID: bfe493cf-eb6c-446a-ba5b-9d0e90518af6
 稼働 OS: Linux (WSL)
 上流文書: `261227-repo-feature-review-advisory.md` (参照用、削除あり)
 下流文書: `261227-repo-feature-review-discussion.md`、`261227-repo-feature-review-lightadr.md`、`261227-repo-feature-review-design.md`、`261227-repo-feature-review-validation.md`
@@ -183,3 +183,7 @@ Table: 検討の経緯
 診断と起動時の設定検査を共通化し、CLI の独自の真偽値判定を削除しました。JSON-RPC のデータとラップした説明を保持する回帰試験を追加しました。
 
 レビュー後の回帰試験、静的検査と競合検査を確認しました。通常設定での SOCKS 試験のタイムアウトと名前解決の待ち時間を短くした再検査の結果は検証記録に記載しました。
+
+ステージング後のレビューで見つかった 8 件を修正し、回帰試験と日英の文書を追加しました。内容と検査結果は [検証記録](261227-repo-feature-review-validation.md#ステージング後のレビューに対する修正) に記載しました。
+
+外部の DNS に依存していたテスト 5 件を修正し、通常の名前解決の設定で全パッケージのテストを確認しました。

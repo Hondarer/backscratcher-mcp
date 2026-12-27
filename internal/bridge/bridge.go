@@ -532,8 +532,10 @@ func (opt Options) prepare() (*bridgeSetup, error) {
 
 // Open connects to remote (the target backscratcher) and prepares the tools for local clients.
 func Open(ctx context.Context, opt Options, remote mcp.Transport, local Local) (_ *Relay, err error) {
+	began := time.Now()
 	setup, err := opt.prepare()
 	if err != nil {
+		(&Relay{audit: opt.Audit}).record("connect", map[string]any{"reconnect": opt.Reconnect}, began, err, nil)
 		return nil, err
 	}
 	return setup.open(ctx, opt, remote, local)
@@ -652,7 +654,7 @@ func (setup *bridgeSetup) open(ctx context.Context, opt Options, remote mcp.Tran
 	}
 	setTargetLogLevel(ctx, cs)
 	if !opt.NoTransfer {
-		t := &transfer{local: setup.localPolicy, audit: r.audit}
+		t := &transfer{local: setup.localPolicy, audit: r.audit, reconnector: func() *reconnector { return r.rc }}
 		if err := t.init(setup.transferConn.Load()); err != nil {
 			return nil, err
 		}

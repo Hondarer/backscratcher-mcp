@@ -60,6 +60,9 @@ type ContainerListInput struct {
 	Filter string `json:"filter,omitempty" jsonschema:"case-insensitive substring of a container name or image"`
 }
 
+// HandlerChecks reports that the handler checks the engine endpoint.
+func (ContainerListInput) HandlerChecks() handlerChecks { return handlerChecks{sockets: true} }
+
 // Container is one container of container_list.
 type Container struct {
 	ID           string            `json:"id" jsonschema:"first 12 characters of the container ID"`
@@ -99,7 +102,7 @@ func engineJSON(ctx context.Context, socket, path string, query url.Values, v an
 		return fmt.Errorf("container engine %s: %d %s", path, res.status, engineMessage(res.body))
 	}
 	if res.truncated {
-		return fmt.Errorf("container engine %s: response larger than %d MiB", path, engineBodyLimit>>20)
+		return failure.Errorf(failure.Limit, "container engine %s: response larger than %d MiB", path, engineBodyLimit>>20)
 	}
 	if err := json.Unmarshal(res.body, v); err != nil {
 		return fmt.Errorf("container engine %s: unexpected response: %w", path, err)
@@ -235,6 +238,9 @@ type ContainerLogsInput struct {
 	Charset       string `json:"charset,omitempty" jsonschema:"encoding of the log text: auto (default: per line UTF-8 if valid, else host code page), utf-8, system, or a charset name (shift_jis, ...)"`
 	MaxLineBytes  int    `json:"max_line_bytes,omitempty" jsonschema:"clip each returned line to this many bytes (default 500; max half the server output limit, larger values are an error)"`
 }
+
+// HandlerChecks reports that the handler checks the engine endpoint.
+func (ContainerLogsInput) HandlerChecks() handlerChecks { return handlerChecks{sockets: true} }
 
 // ContainerLogLine is one line of container_logs.
 type ContainerLogLine struct {

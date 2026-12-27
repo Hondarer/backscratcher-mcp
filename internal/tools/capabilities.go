@@ -15,20 +15,24 @@ type Capability struct {
 func (d *Deps) capability(def toolDefinition, ro bool) Capability {
 	c := Capability{Available: true}
 	name := def.tool.Name
-	paths, commands, hosts := d.Policy.Constraints()
+	paths, commands, hosts, sockets := d.Policy.Constraints()
 	_, path := def.input.(pathArgs)
 	_, entry := def.input.(entryPathArgs)
 	_, command := def.input.(commandArgs)
+	var own handlerChecks
+	if in, ok := def.input.(handlerPolicy); ok {
+		own = in.HandlerChecks()
+	}
 	if d.Policy.ReadOnly && readOnlyCapable[name] {
 		c.Conditional = append(c.Conditional, "read_only")
 	}
-	if paths && (path || entry) {
+	if paths && (path || entry || own.paths) {
 		c.Conditional = append(c.Conditional, "path")
 	}
 	if commands && command {
 		c.Conditional = append(c.Conditional, "command")
 	}
-	if hosts && (name == "net_check" || name == "net_request_http" || name == "net_exchange") {
+	if hosts && own.hosts || sockets && own.sockets {
 		c.Conditional = append(c.Conditional, "host")
 	}
 	if d.Policy.NeedsConfirm(policy.Tool{Name: name, Group: def.group, ReadOnly: ro}) {

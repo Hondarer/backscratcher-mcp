@@ -341,7 +341,7 @@ func (d *Deps) startupError() error {
 	if d.Enabled("env_init") || d.Enabled("env_clear") {
 		hint = "fix the setup and call env_init, or call env_clear to run without it"
 	}
-	return fmt.Errorf("session environment initialization (--init-command) failed: %s; no command was run; %s", info.Failure, hint)
+	return failure.Errorf(failure.Unknown, "session environment initialization (--init-command) failed: %s; no command was run; %s", info.Failure, hint)
 }
 
 func (d *Deps) envClear(ctx context.Context, req *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, EnvClearOutput, error) {

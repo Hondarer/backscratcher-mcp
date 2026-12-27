@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -66,7 +67,7 @@ func requireRegular(path, tool string, mode fs.FileMode) error {
 	case mode&fs.ModeDevice != 0:
 		kind = "a device"
 	}
-	return fmt.Errorf("%s is %s; %s reads regular files only", path, kind, tool)
+	return failure.Errorf(failure.Invalid, "%s is %s; %s reads regular files only", path, kind, tool)
 }
 
 // capReader passes at most limit bytes through. When the source has more, the stream ends with
@@ -167,7 +168,7 @@ func scanLines(ctx context.Context, r io.Reader, ch textenc.Choice, fn func(n in
 func readAllLimit(r io.Reader, limit int64) ([]byte, error) {
 	b, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err == nil && int64(len(b)) > limit {
-		err = fmt.Errorf("larger than %d bytes", limit)
+		err = failure.Errorf(failure.Invalid, "larger than %d bytes", limit)
 	}
 	return b, err
 }

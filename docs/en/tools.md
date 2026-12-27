@@ -267,7 +267,7 @@ Reading and writing in `base64` mode transfer raw bytes without encoding or line
 
 ## Availability and paging
 
-In `sys_get_info.capabilities`, `available` indicates publication on the target. The optional `conditional` array lists applicable checks for read-only mode (`read_only`), paths (`path`), commands (`command`), destinations (`host`) and confirmation (`confirm`). Hidden tools and tools without conditions omit it. Missing entries on older targets are unknown. Check each request separately. Bridge tools are outside this map. Use `help_get` with `overview` or `limits` to preview eligibility for each `batch_call` operation in `triage`.
+In `sys_get_info.capabilities`, `available` indicates publication on the target. The optional `conditional` array lists applicable checks for read-only mode (`read_only`), paths (`path`), commands (`command`), destinations (`host`) and confirmation (`confirm`). `host` also covers the connection to the container engine (`container_list`, `container_logs`), which `--allow-host` restricts, and `path` the cron files that `sched_list` reads on Linux. Hidden tools and tools without conditions omit it. Missing entries on older targets are unknown. Check each request separately. Bridge tools are outside this map. Use `help_get` with `overview` or `limits` to preview eligibility for each `batch_call` operation in `triage`.
 
 Lists report `page_limit_reason` when another item did not fit. Count (`items`) takes precedence over size (`bytes`). The first item fits even when oversized. Independent lists use fields such as `fds_page_limit_reason` and `hosts_page_limit_reason`.
 

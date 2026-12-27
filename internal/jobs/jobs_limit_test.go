@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
@@ -95,7 +96,7 @@ func TestMaxJobsSlotReturnsWhenStartFails(t *testing.T) {
 		t.Fatalf("slot was not returned: %v", err)
 	}
 	_, err = m.Start(proc.Spec{Argv: []string{"backscratcher-no-such-program"}}, StartOptions{})
-	if err == nil || !strings.Contains(err.Error(), "too many running jobs (1/1, --max-jobs)") {
+	if err == nil || !strings.Contains(err.Error(), "too many running jobs (1/1, --max-jobs)") || failure.Cause(err) != failure.Temporary(failure.Unknown) {
 		t.Fatalf("error = %v, want the limit while a job runs", err)
 	}
 	if got := m.runningCount(); got != 1 {

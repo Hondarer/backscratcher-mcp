@@ -10,7 +10,6 @@ package policy
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -184,8 +183,9 @@ func (p *Policy) Enabled(t Tool) bool { return p.tools.match(t.Name, t.Group, !t
 func (p *Policy) NeedsConfirm(t Tool) bool { return p.confirm.match(t.Name, t.Group, !t.ReadOnly) }
 
 // Constraints returns only the categories, never the configured values.
-func (p *Policy) Constraints() (paths, commands, hosts bool) {
-	return p.writeRoots != nil || p.readRoots != nil, len(p.allowCommands) > 0 || len(p.denyCommands) > 0, !p.allowHosts.Empty() || p.denyPrivate || p.denyUnresolved
+// sockets is separate from hosts: only --allow-host applies to Unix sockets (see CheckUnixSocket).
+func (p *Policy) Constraints() (paths, commands, hosts, sockets bool) {
+	return p.writeRoots != nil || p.readRoots != nil, len(p.allowCommands) > 0 || len(p.denyCommands) > 0, !p.allowHosts.Empty() || p.denyPrivate || p.denyUnresolved, !p.allowHosts.Empty()
 }
 
 // Summary returns active restrictions as (label, value) pairs.
@@ -384,7 +384,7 @@ func checkResolved(real, abs string, roots []string, kind string) error {
 // resolveRoot converts r to a symlink-resolved absolute path.
 func resolveRoot(r string) (string, error) {
 	if r == "" {
-		return "", errors.New("empty path")
+		return "", failure.Errorf(failure.Invalid, "empty path")
 	}
 	abs, err := filepath.Abs(r)
 	if err != nil {

@@ -1065,7 +1065,7 @@ podman run --rm --network none --user 1000:1000 --entrypoint sh \
 
 ## 失敗の分類とページ処理の測定
 
-原因を判別できる発生元で `internal/failure` の分類を付与します。表示文を解析して推測せず、伏せ字処理の前に原因を保持します。送信済みかどうか不明な操作には `retry=yes` を返しません。通常のページ分割は失敗に含めません。
+原因を判別できる発生元で `internal/failure` の分類を付与します。表示文を解析して推測せず、伏せ字処理の前に原因を保持します。送信済みかどうか不明な操作には `retry=yes` を返しません。何も変更せずに拒否し、同じ要求では成功しない場合は `failure.Errorf` (`retry=no`)、待てば成功しうる実行前の拒否は `failure.Temporary` (`retry=yes`) を使います。ハンドラーの中で宛先やパスを検査するツールは、入力の型に `HandlerChecks` を実装し、`capabilities` の条件に反映します。通常のページ分割は失敗に含めません。
 
 `go test ./internal/tools -run '^$' -bench '^BenchmarkPageWalk$' -benchmem` で、32 ディレクトリに各 32 ファイルを用意し、16 件ずつ取得します。時間、割り当て量、回数、訪問件数を比較します。更新日時順は上位の候補だけを保持しても、候補の走査は必要です。
 

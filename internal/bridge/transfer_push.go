@@ -182,9 +182,9 @@ func (t *transfer) pushDestination(ctx context.Context, localPath, remotePath st
 	}
 	switch {
 	case exists && isDir && rstat != "dir":
-		return "", false, fmt.Errorf("remote %s exists and is not a directory", dest)
+		return "", false, failure.Errorf(failure.Invalid, "remote %s exists and is not a directory", dest)
 	case exists && !isDir && rstat != "file":
-		return "", false, fmt.Errorf("remote %s exists and is not a file", dest)
+		return "", false, failure.Errorf(failure.Invalid, "remote %s exists and is not a file", dest)
 	}
 	return dest, exists, nil
 }

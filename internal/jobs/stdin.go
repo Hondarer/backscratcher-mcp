@@ -2,10 +2,11 @@ package jobs
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // This file holds the standard input of a job: reserving and starting a write, finishing it,
@@ -18,10 +19,10 @@ import (
 // Job.mu is not taken here either, and stdinMu is never held during I/O.
 
 // errStdinClosed reports a write to a job whose standard input is closed.
-var errStdinClosed = errors.New("stdin is not open (start the job with stdin_open or pty, and do not close it before writing)")
+var errStdinClosed = failure.Errorf(failure.Invalid, "stdin is not open (start the job with stdin_open or pty, and do not close it before writing)")
 
 func stdinStillWriting(n int) error {
-	return fmt.Errorf("the previous input is still being written (%d bytes pending); retry after the process reads it, or close stdin with close", n)
+	return failure.Temporary(failure.Unknown).Wrap(fmt.Errorf("the previous input is still being written (%d bytes pending); retry after the process reads it, or close stdin with close", n))
 }
 
 func stdinNotRead(wait time.Duration) error {

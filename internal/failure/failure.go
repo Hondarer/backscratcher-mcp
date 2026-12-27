@@ -48,6 +48,10 @@ func (i Info) Wrap(err error) error {
 }
 func Reject(code string) Info    { return Info{code, "no"} }
 func Uncertain(code string) Info { return Info{code, "unknown"} }
+
+// Temporary marks a refusal before anything was executed that the same request can outlast.
+func Temporary(code string) Info { return Info{code, "yes"} }
+
 func Errorf(code, format string, args ...any) error {
 	return Reject(code).Wrap(fmt.Errorf(format, args...))
 }
@@ -72,7 +76,7 @@ func Cause(err error) Info {
 		return Uncertain(Disconnected)
 	case errors.Is(err, fs.ErrNotExist):
 		return Reject(Missing)
-	case errors.As(err, &pattern):
+	case errors.As(err, &pattern), errors.Is(err, fs.ErrExist):
 		return Reject(Invalid)
 	}
 	return Uncertain(Unknown)
@@ -146,11 +150,11 @@ func Middleware(next mcp.MethodHandler) mcp.MethodHandler {
 	}
 }
 
-// wireError follows the SDK's rule for wrapped errors: the code comes from
-// the wire error, the message from the outer error. Keep existing data even
+// wireError follows the SDK's rules: the code comes from the wire error in the
+// chain, or is Internal error without one, and the message from the outer error. Keep existing data even
 // when it cannot accommodate our metadata.
 func wireError(err error) *jsonrpc.Error {
-	out := &jsonrpc.Error{Message: err.Error()}
+	out := &jsonrpc.Error{Code: jsonrpc.CodeInternalError, Message: err.Error()}
 	var rpc *jsonrpc.Error
 	if errors.As(err, &rpc) {
 		out.Code, out.Data = rpc.Code, rpc.Data

@@ -42,6 +42,18 @@ type commandArgs interface {
 	CommandArgs(defaultShell string) (programs []string, text string)
 }
 
+// handlerPolicy is implemented by input types whose handler checks destinations or paths against the
+// policy itself, because they are known only while it runs. sys_get_info reports them as conditions.
+type handlerPolicy interface {
+	HandlerChecks() handlerChecks
+}
+
+type handlerChecks struct {
+	paths   bool // CheckRead of files that the input does not name
+	hosts   bool // CheckHost
+	sockets bool // CheckUnixSocket
+}
+
 // checkPolicy validates that the tool input satisfies configured path and command policies.
 func (d *Deps) checkPolicy(in any) error {
 	if pa, ok := in.(pathArgs); ok {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"regexp"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -28,7 +29,7 @@ var (
 
 // errReconnecting is the error of a call made while the connection to the target is being
 // re-established. The call is not waited for; the agent retries it.
-var errReconnecting = (failure.Info{Code: failure.Reconnecting, Retry: "yes"}).Wrap(errors.New("target disconnected; reconnecting (the connection to the target was lost and is being re-established; retry shortly; jobs that were running on the target do not survive a reconnect)"))
+var errReconnecting = failure.Temporary(failure.Reconnecting).Wrap(errors.New("target disconnected; reconnecting (the connection to the target was lost and is being re-established; retry shortly; jobs that were running on the target do not survive a reconnect)"))
 
 // jobHint is added to the error of a job that is not found once the connection has been
 // re-established: its process on the target ended with the old connection.
@@ -145,7 +146,7 @@ func (rc *reconnector) recover(ctx context.Context, old *mcp.ClientSession, lost
 		// attempt cannot be used. A timer cancels the attempt at the deadline instead.
 		actx, cancel := context.WithCancel(ctx)
 		timer := time.AfterFunc(time.Until(deadline), cancel)
-		recovery := "not_needed"
+		recovery := envRecovery{state: "not_needed"}
 		cs, applied, err := rc.attempt(actx, &recovery)
 		if err != nil || !timer.Stop() {
 			cancel()
@@ -167,11 +168,15 @@ func (rc *reconnector) recover(ctx context.Context, old *mcp.ClientSession, lost
 			rc.reconnects.Add(1)
 			rc.reconnecting.Store(false)
 			if r.local.Reconnecting != nil {
-				r.local.Reconnecting(false, recovery)
+				r.local.Reconnecting(false, recovery.state)
 			}
-			r.record("reconnect", map[string]any{"attempts": attempt}, began, nil, map[string]any{"reapplied": applied, "environment_recovery": recovery})
-			if recovery == "failed" {
-				rc.warn("env_init was not applied after reconnecting; check the environment before running commands")
+			result := map[string]any{"reapplied": applied, "environment_recovery": recovery.state}
+			if recovery.reason != "" {
+				result["environment_recovery_reason"] = recovery.reason
+			}
+			r.record("reconnect", map[string]any{"attempts": attempt}, began, nil, result)
+			if recovery.state == "failed" {
+				rc.warn(fmt.Sprintf("env_init was not applied after reconnecting (%s); check the environment before running commands", recovery.reason))
 			}
 			rc.warn(fmt.Sprintf("reconnected to the target after %s (%d attempt(s)); jobs that were running on the target do not survive", time.Since(began).Round(time.Millisecond), attempt))
 			return nil
@@ -200,7 +205,7 @@ func (rc *reconnector) giveUp(began time.Time, attempts int, why error) error {
 // channel negotiation attaches and listens again (the manager skips a forward that cannot listen
 // and reports it); the transfers move to the new channel; the last successful env_init is called
 // again. applied names what was re-applied, in that order.
-func (rc *reconnector) attempt(ctx context.Context, recovery *string) (*mcp.ClientSession, []string, error) {
+func (rc *reconnector) attempt(ctx context.Context, recovery *envRecovery) (*mcp.ClientSession, []string, error) {
 	r := rc.r
 	redial := rc.opt.Redial
 	if redial == nil {
@@ -264,14 +269,42 @@ func (rc *reconnector) attempt(ctx context.Context, recovery *string) (*mcp.Clie
 			}
 		}
 		if err != nil || !envApplied(res) {
-			*recovery = "failed"
+			*recovery = envRecovery{"failed", envFailure(res, err)}
 		} else {
-			*recovery = "applied"
+			recovery.state = "applied"
 			applied = append(applied, "env_init")
 		}
 	}
 	ok = true
 	return cs, applied, nil
+}
+
+// envRecovery is what became of the saved env_init on a new connection.
+type envRecovery struct{ state, reason string }
+
+// envFailure names why env_init was not applied by its exit code or the kind of the failure only: the
+// output and the error text can hold values of the environment or the setup command.
+func envFailure(res *mcp.CallToolResult, err error) string {
+	switch {
+	case err != nil:
+		return failure.Cause(err).Code
+	case res == nil:
+		return failure.Unknown
+	case res.IsError:
+		return failure.Result(res).Code
+	}
+	m, _ := res.StructuredContent.(map[string]any)
+	// Only the values that env_init defines are copied from the target.
+	switch reason, _ := m["reason"].(string); reason {
+	case "exit_code":
+		// A client may decode numbers as json.Number or float64.
+		if code, err := strconv.Atoi(fmt.Sprint(m["exit_code"])); err == nil {
+			return fmt.Sprintf("exit code %d", code)
+		}
+	case "timed_out", "cancelled", "capture_failed":
+		return reason
+	}
+	return "not confirmed by the target"
 }
 
 // after post-processes the outcome of a call that went to the target: it remembers env_init, turns

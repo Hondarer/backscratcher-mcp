@@ -40,7 +40,7 @@ func (d *Deps) fsMkdir(ctx context.Context, _ *mcp.CallToolRequest, in FsMkdirIn
 	}
 	if info, err := os.Stat(in.Path); err == nil {
 		if !info.IsDir() {
-			return nil, FsMkdirOutput{}, fmt.Errorf("%s exists and is not a directory", in.Path)
+			return nil, FsMkdirOutput{}, failure.Errorf(failure.Invalid, "%s exists and is not a directory", in.Path)
 		}
 		return nil, out, nil
 	}
@@ -163,7 +163,7 @@ func (d *Deps) fsCopy(ctx context.Context, req *mcp.CallToolRequest, in FsCopyIn
 		return nil, FsCopyOutput{}, err
 	}
 	if src.IsDir() && !in.Recursive {
-		return nil, FsCopyOutput{}, fmt.Errorf("%s is a directory; set recursive to copy it", in.Source)
+		return nil, FsCopyOutput{}, failure.Errorf(failure.Invalid, "%s is a directory; set recursive to copy it", in.Source)
 	}
 	if src.IsDir() && isWithin(in.Destination, in.Source) {
 		return nil, FsCopyOutput{}, failure.Errorf(failure.Invalid, "destination is inside the source directory")
@@ -171,7 +171,7 @@ func (d *Deps) fsCopy(ctx context.Context, req *mcp.CallToolRequest, in FsCopyIn
 	if dst, err := os.Lstat(in.Destination); err == nil && src.IsDir() && dst.IsDir() {
 		// Directory onto directory merges contents when overwrite is set.
 		if !in.Overwrite {
-			return nil, FsCopyOutput{}, fmt.Errorf("%s already exists; set overwrite to merge into it", in.Destination)
+			return nil, FsCopyOutput{}, failure.Errorf(failure.Invalid, "%s already exists; set overwrite to merge into it", in.Destination)
 		}
 	} else if err := prepareDestination(in.Destination, in.Overwrite, in.MakeDirs); err != nil {
 		return nil, FsCopyOutput{}, err
@@ -225,10 +225,10 @@ func (d *Deps) fsSymlink(ctx context.Context, _ *mcp.CallToolRequest, in FsSymli
 	// still describes the entry that was just removed on purpose.
 	if info, err := os.Lstat(in.Path); err == nil {
 		if info.IsDir() {
-			return nil, FsSymlinkOutput{}, fmt.Errorf("%s is a directory; choose a different link path", in.Path)
+			return nil, FsSymlinkOutput{}, failure.Errorf(failure.Invalid, "%s is a directory; choose a different link path", in.Path)
 		}
 		if !in.Overwrite {
-			return nil, FsSymlinkOutput{}, fmt.Errorf("%s already exists; set overwrite to replace it", in.Path)
+			return nil, FsSymlinkOutput{}, failure.Errorf(failure.Invalid, "%s already exists; set overwrite to replace it", in.Path)
 		}
 		if err := guard(ctx, in.Path); err != nil {
 			return nil, FsSymlinkOutput{}, err
@@ -301,7 +301,7 @@ func (d *Deps) fsRemove(ctx context.Context, _ *mcp.CallToolRequest, in FsRemove
 		err = os.Remove(in.Path)
 		if err != nil && info.IsDir() {
 			if ents, rerr := os.ReadDir(in.Path); rerr == nil && len(ents) > 0 {
-				err = fmt.Errorf("%s is a non-empty directory (%d entries); set recursive to delete it with its contents", in.Path, len(ents))
+				err = failure.Errorf(failure.Invalid, "%s is a non-empty directory (%d entries); set recursive to delete it with its contents", in.Path, len(ents))
 			}
 		}
 	}
@@ -317,9 +317,9 @@ func prepareDestination(dst string, overwrite, makeDirs bool) error {
 	if info, err := os.Lstat(dst); err == nil {
 		switch {
 		case !overwrite:
-			return fmt.Errorf("%s already exists; set overwrite to replace it", dst)
+			return failure.Errorf(failure.Invalid, "%s already exists; set overwrite to replace it", dst)
 		case info.IsDir():
-			return fmt.Errorf("%s is an existing directory; remove it first with fs_remove", dst)
+			return failure.Errorf(failure.Invalid, "%s is an existing directory; remove it first with fs_remove", dst)
 		}
 		return nil
 	}
@@ -330,7 +330,7 @@ func prepareDestination(dst string, overwrite, makeDirs bool) error {
 	if info, err := os.Stat(parent); err != nil {
 		return failure.Errorf(failure.Missing, "parent directory %s does not exist; set make_dirs to create it", parent)
 	} else if !info.IsDir() {
-		return fmt.Errorf("%s is not a directory", parent)
+		return failure.Errorf(failure.Invalid, "%s is not a directory", parent)
 	}
 	return nil
 }
@@ -417,7 +417,7 @@ func (c *copier) tree(src, dst string, info fs.FileInfo) error {
 	case info.Mode().IsRegular():
 		return c.file(src, dst, info)
 	case !info.IsDir():
-		return fmt.Errorf("%s is not a regular file, directory or symbolic link", src)
+		return failure.Errorf(failure.Invalid, "%s is not a regular file, directory or symbolic link", src)
 	}
 	return filepath.WalkDir(src, func(path string, de fs.DirEntry, err error) error {
 		if err != nil {
@@ -466,7 +466,7 @@ func (c *copier) dir(dst string, perm fs.FileMode) error {
 		return err
 	}
 	if info, lerr := os.Lstat(dst); lerr != nil || !info.IsDir() {
-		return fmt.Errorf("%s exists and is not a directory", dst)
+		return failure.Errorf(failure.Invalid, "%s exists and is not a directory", dst)
 	}
 	return nil
 }

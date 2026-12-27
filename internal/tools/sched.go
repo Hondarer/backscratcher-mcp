@@ -30,6 +30,11 @@ type SchedListInput struct {
 	Filter string `json:"filter,omitempty" jsonschema:"case-insensitive substring of the name, unit, command or actions"`
 }
 
+// HandlerChecks reports that the handler checks each cron file, which only Linux has.
+func (SchedListInput) HandlerChecks() handlerChecks {
+	return handlerChecks{paths: runtime.GOOS == "linux"}
+}
+
 // CommandArgs passes the program that sched_list starts to the command policy: systemctl on Linux
 // for the systemd source and schtasks on Windows. Reading cron files starts nothing.
 func (in SchedListInput) CommandArgs(string) ([]string, string) {

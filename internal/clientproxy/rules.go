@@ -1,9 +1,9 @@
 package clientproxy
 
 import (
-	"fmt"
 	"log"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
@@ -65,11 +65,11 @@ func (g *Gateway) UpdateRules(in UpdateRulesInput) (Rules, error) {
 	next.deny = next.deny.Without(g.pinnedDeny)
 	current := g.rules.Load()
 	if current.revision != in.ExpectedRevision {
-		return Rules{}, fmt.Errorf("proxy rules changed: expected revision %d, current revision %d; read proxy_status before retrying", in.ExpectedRevision, current.revision)
+		return Rules{}, failure.Errorf(failure.Unknown, "proxy rules changed: expected revision %d, current revision %d; read proxy_status before retrying", in.ExpectedRevision, current.revision)
 	}
 	next.revision = current.revision + 1
 	if !g.rules.CompareAndSwap(current, next) {
-		return Rules{}, fmt.Errorf("proxy rules changed concurrently; read proxy_status before retrying")
+		return Rules{}, failure.Errorf(failure.Unknown, "proxy rules changed concurrently; read proxy_status before retrying")
 	}
 	g.closeIdlePlain()
 	enforced := g.effectiveDeny(next.deny)

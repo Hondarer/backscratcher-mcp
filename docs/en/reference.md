@@ -37,6 +37,7 @@ backscratcher call TOOL [--session NAME]... [--json-errors] [--pretty] [--field 
 backscratcher tools [--schema] [TOOL ...]           (local, lists the tools of a session)
 backscratcher args encode|decode [...]              (local and target, makes and checks --args-b64 values)
 backscratcher profile list|show|dir [NAME]          (local, connection profiles)
+backscratcher doctor --profile NAME [--connect]     (local, diagnoses a profile and its connection)
 backscratcher register --agent AGENT --name NAME [...]  (local, prints the command or setting that registers it in an agent)
 backscratcher remote-dns cleanup                    (Windows and Linux targets, cleans up --remote-dns-configure settings)
 backscratcher completion bash|zsh|fish|powershell   (local, prints the completion script of a shell)
@@ -54,6 +55,7 @@ backscratcher --version
 - **`completion`**: Prints the completion script for bash, zsh, fish, or PowerShell to standard output (see [Shell completion](cli-without-mcp.md#shell-completion)). A missing or unknown shell exits with code 2.
 - **`args`**: Makes values for `--args-b64` ([Passing options in Base64 (--args-b64)](#passing-options-in-base64---args-b64)).
 - **`profile`, `register`**: `profile` handles profiles describing how `bridge` is started for a target, used by `bridge --profile` and `session start --profile`. `register` prints the command or setting that registers `bridge` in an agent (it runs nothing). See [Connection profiles (profile)](client.md#connection-profiles-profile) and [Generating registration commands (register)](client.md#generating-registration-commands-register).
+- **`doctor`**: Checks a profile and, with `--connect`, the connection to the target ([Connection diagnostics and recovery](client.md#connection-diagnostics-and-recovery)).
 - **`remote-dns cleanup`**: On a Windows or Linux target, removes resolver settings left by a `--remote-dns-configure` server that was killed. Needs an elevated administrator session on Windows and root on Linux ([Recovery from a forced exit](remote-dns.md#recovery-from-a-forced-exit), [Rewriting `/etc/resolv.conf`](remote-dns.md#rewriting-etcresolvconf---remote-dns-configure)).
 
 If none of `--mcp`, `--version` and a subcommand is given, `backscratcher` prints a one-line error and a short usage to standard error and exits with code 2. Help and exit codes are the same for every subcommand (see [Help and exit codes](#help-and-exit-codes)).
@@ -572,13 +574,13 @@ After those replacements, when `--redact` or `--redact-pattern` has any pattern,
 
 A single failure or preflight failure writes one JSON line with `error`, `code` and `retry` to standard error. Multiple preflight details appear under `sessions`. After execution, individual failures appear in the result on standard output under their session names. `--field` selects successful values and `--pretty` formats standard output. Exit codes stay the same. Check `exit_code` separately for commands inside `exec_run`.
 
-Find `code` and `retry` under `backscratcher/error` in `_meta` for MCP `isError` results or in JSON-RPC `data` when available. Failed `batch_call` entries carry both fields directly. `retry=yes` indicates safe resubmission after recovery, such as a temporary refusal before dispatch. For `no` review inputs, permissions or targets. For `unknown` check execution state first, especially after losing a response. There is no automatic replay.
+Find `code` and `retry` under `backscratcher/error` in `_meta` for MCP `isError` results or in JSON-RPC `data` when available. Failed `batch_call` entries carry both fields directly. `retry=yes` indicates a temporary refusal before execution, such as a reconnect in progress or a full limit (`--max-exec`, `--max-jobs`). The same request is safe to send again after recovery. For `no` review inputs, permissions or targets. For `unknown` check execution state first, especially after losing a response. There is no automatic replay.
 
 Table: Cause codes
 
 | Code | Meaning |
 | --- | --- |
-| `INVALID_ARGUMENT` | Invalid arguments |
+| `INVALID_ARGUMENT` | Invalid arguments, or a request that does not fit the type or state of its target (creating a file that exists, an edit whose text is not found) |
 | `TOOL_DISABLED` | Excluded by configuration |
 | `UNSUPPORTED_OS` | Unsupported OS |
 | `POLICY_DENIED` | Policy refusal |
@@ -588,7 +590,7 @@ Table: Cause codes
 | `FILE_CHANGED` | File mismatch |
 | `TARGET_NOT_FOUND` | Target missing |
 | `OUTPUT_LIMIT` | Output limit prevented a result |
-| `UNKNOWN` | Insufficient information |
+| `UNKNOWN` | Insufficient information, or a failure that no other code covers (a full execution limit, insufficient disk space) |
 
 ## Verified scope
 

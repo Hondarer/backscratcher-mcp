@@ -68,7 +68,7 @@ func (d *Deps) resolveEngineSocket(socket string) (string, error) {
 				}
 			}
 			if socket == "" {
-				return "", fmt.Errorf("no container engine socket found (tried %s); pass socket", strings.Join(engineSockets(), ", "))
+				return "", failure.Errorf(failure.Missing, "no container engine socket found (tried %s); pass socket", strings.Join(engineSockets(), ", "))
 			}
 		}
 	}
@@ -104,7 +104,7 @@ func dialEngine(ctx context.Context, socket string) (io.ReadWriteCloser, error) 
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
-	return nil, errors.New("all pipe instances are busy")
+	return nil, failure.Temporary(failure.Unknown).Wrap(errors.New("all pipe instances are busy"))
 }
 
 // engineError explains a failed connection.

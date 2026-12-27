@@ -2,6 +2,7 @@ package bridge
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
@@ -23,6 +24,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
+	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
 
@@ -76,6 +78,13 @@ func TestReconnectRestoresTheConnection(t *testing.T) {
 	_, after := r.rc.after(t.Context(), &mcp.CallToolParams{Name: "sys_get_info"}, nil, mcp.ErrConnectionClosed)
 	if failure.Cause(before) != (failure.Info{Code: failure.Reconnecting, Retry: "yes"}) || failure.Cause(after) != failure.Uncertain(failure.Reconnecting) {
 		t.Errorf("before %v %v after %v", before, failure.Cause(before), failure.Cause(after))
+	}
+	// Transfers do not go through callTool, and are refused in the same way.
+	for _, name := range []string{"transfer_push", "transfer_pull"} {
+		res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: name, Arguments: map[string]any{"local_path": t.TempDir(), "remote_path": t.TempDir()}})
+		if err != nil || !res.IsError || failure.Result(res) != failure.Temporary(failure.Reconnecting) {
+			t.Errorf("%s while reconnecting: %+v %v", name, res, err)
+		}
 	}
 	if got := testutil.ToolNames(t, cs); !slices.Equal(got, tools) {
 		t.Errorf("tool list while reconnecting differs: %v", got)
@@ -539,7 +548,7 @@ func TestReconnectUnapplied(t *testing.T) {
 	for _, record := range auditRecords(t, base) {
 		if record["operation"] == "reconnect" {
 			result := record["result"].(map[string]any)
-			if result["environment_recovery"] != "failed" || slices.Contains(result["reapplied"].([]any), any("env_init")) {
+			if result["environment_recovery"] != "failed" || result["environment_recovery_reason"] != "exit code 1" || slices.Contains(result["reapplied"].([]any), any("env_init")) {
 				t.Fatal(result)
 			}
 		}
@@ -560,5 +569,70 @@ func TestEnvApplied(t *testing.T) {
 		if envApplied(r) {
 			t.Fatal(r)
 		}
+	}
+}
+
+// A transfer that loses the connection may have written on the target, so it is not safe to repeat.
+func TestTransferLosesConnection(t *testing.T) {
+	r := &Relay{rc: &reconnector{}}
+	tr := &transfer{reconnector: func() *reconnector { return r.rc }}
+	call := func(cause error) failure.Info {
+		_, _, err := tr.audited("transfer_push", func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
+			return nil, TransferOutput{}, cause
+		})(t.Context(), nil, TransferInput{})
+		return failure.Cause(err)
+	}
+	lost := &xfer.ConnError{Err: failure.Uncertain(failure.Disconnected).Wrap(io.EOF)}
+	if got := call(lost); got != failure.Uncertain(failure.Reconnecting) {
+		t.Errorf("lost: %+v", got)
+	}
+	if got := call(failure.Errorf(failure.Denied, "policy")); got != failure.Reject(failure.Denied) {
+		t.Errorf("refused: %+v", got)
+	}
+	r.rc = nil
+	if got := call(lost); got != failure.Uncertain(failure.Disconnected) {
+		t.Errorf("without --reconnect: %+v", got)
+	}
+}
+
+func TestEnvFailure(t *testing.T) {
+	result := func(m map[string]any) *mcp.CallToolResult { return &mcp.CallToolResult{StructuredContent: m} }
+	refused := &mcp.CallToolResult{IsError: true, Meta: mcp.Meta{failure.Key: map[string]any{"code": failure.Denied, "retry": "no"}}, Content: []mcp.Content{&mcp.TextContent{Text: "secret-value"}}}
+	for _, tt := range []struct {
+		res  *mcp.CallToolResult
+		err  error
+		want string
+	}{
+		{nil, context.DeadlineExceeded, failure.Timeout},
+		{nil, nil, failure.Unknown},
+		{refused, nil, failure.Denied},
+		{result(map[string]any{"reason": "exit_code", "exit_code": 7.0, "stderr": "secret-value"}), nil, "exit code 7"},
+		{result(map[string]any{"reason": "exit_code", "exit_code": json.Number("7")}), nil, "exit code 7"},
+		{result(map[string]any{"reason": "exit_code", "exit_code": "secret-value"}), nil, "not confirmed by the target"},
+		{result(map[string]any{"reason": "timed_out", "exit_code": -1.0}), nil, "timed_out"},
+		{result(map[string]any{"reason": "secret-value"}), nil, "not confirmed by the target"},
+		{&mcp.CallToolResult{}, nil, "not confirmed by the target"},
+	} {
+		if got := envFailure(tt.res, tt.err); got != tt.want {
+			t.Errorf("%+v %v: %q, want %q", tt.res, tt.err, got, tt.want)
+		}
+	}
+}
+
+// Options that Open refuses before it connects are recorded like a connection that fails.
+func TestSetupFailureIsAudited(t *testing.T) {
+	for name, opt := range map[string]Options{
+		"proxy":    {ProxyAllowHosts: []string{"a.example"}},
+		"transfer": {TransferAllowPaths: []string{""}},
+	} {
+		al, base := openTestAudit(t, name)
+		opt.Audit = al
+		if _, err := Open(t.Context(), opt, nil, Local{}); err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
+		if rs := findOps(auditRecords(t, base), "connect"); len(rs) != 1 || rs[0]["error"] == nil {
+			t.Errorf("%s: %v", name, rs)
+		}
+		al.Close()
 	}
 }

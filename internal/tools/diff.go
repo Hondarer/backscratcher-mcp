@@ -79,7 +79,7 @@ func splitDiffLines(text string) ([]diffLine, error) {
 	var lines []diffLine
 	for len(text) > 0 {
 		if len(lines) >= maxDiffLines {
-			return nil, fmt.Errorf("more than %d lines", maxDiffLines)
+			return nil, failure.Errorf(failure.Invalid, "more than %d lines", maxDiffLines)
 		}
 		i := strings.IndexByte(text, '\n')
 		if i < 0 {
@@ -100,7 +100,7 @@ func loadDiffText(ctx context.Context, path string, ch textenc.Choice) (string, 
 	}
 	defer f.Close()
 	if info.Size() > maxDiffFileBytes {
-		return "", fmt.Errorf("%s is too large to compare (%d bytes, limit %d)", path, info.Size(), maxDiffFileBytes)
+		return "", failure.Errorf(failure.Invalid, "%s is too large to compare (%d bytes, limit %d)", path, info.Size(), maxDiffFileBytes)
 	}
 	// Read one byte more than the limit: the size reported at open time may be stale.
 	raw, err := readAllLimit(ctxReader{ctx, f}, maxDiffFileBytes)
@@ -112,7 +112,7 @@ func loadDiffText(ctx context.Context, path string, ch textenc.Choice) (string, 
 	}
 	head := raw[:min(len(raw), 8000)]
 	if _, _, ok := ch.Detect(head); !ok && ch.Enc.ASCIICompatible() && bytes.IndexByte(head, 0) >= 0 {
-		return "", fmt.Errorf("%s looks binary (contains NUL bytes); fs_diff compares text files", path)
+		return "", failure.Errorf(failure.Invalid, "%s looks binary (contains NUL bytes); fs_diff compares text files", path)
 	}
 	return ch.DecodeWhole(raw).Text, nil
 }

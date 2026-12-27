@@ -42,6 +42,11 @@ type NetExchangeInput struct {
 	ReceivedEncoding string `json:"received_encoding,omitempty" jsonschema:"auto (default: text if valid UTF-8, else base64), text or base64"`
 }
 
+// HandlerChecks reports that the handler checks the destination or the Unix socket.
+func (NetExchangeInput) HandlerChecks() handlerChecks {
+	return handlerChecks{hosts: true, sockets: true}
+}
+
 // PathArgs passes the certificate files read to the policy check.
 func (in NetExchangeInput) PathArgs() (read, write []string) {
 	return tlsFileArgs(in.CACert, in.ClientCert, in.ClientKey), nil

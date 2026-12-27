@@ -267,7 +267,7 @@ Table: 文字コードの変換の対象
 
 ## 公開状態とページの続き
 
-`sys_get_info.capabilities` の各ツールの `available` は接続先での公開状態です。`conditional` は読み取り専用 (`read_only`)、パス (`path`)、コマンド (`command`)、宛先 (`host`)、利用者確認 (`confirm`) のうち適用される条件を示します。非公開または条件なしでは省略します。項目がない旧版では未確認です。個々の引数での許可や bridge のツールは保証しません。`help_get` の `overview` と `limits` で `batch_call` の `triage` の各操作の可否を実行前に確認できます。
+`sys_get_info.capabilities` の各ツールの `available` は接続先での公開状態です。`conditional` は読み取り専用 (`read_only`)、パス (`path`)、コマンド (`command`)、宛先 (`host`)、利用者確認 (`confirm`) のうち適用される条件を示します。`host` は、`--allow-host` で制限されるコンテナー エンジンへの接続 (`container_list`、`container_logs`) にも付きます。`path` は、Linux の `sched_list` が読む cron ファイルにも付きます。非公開または条件なしでは省略します。項目がない旧版では未確認です。個々の引数での許可や bridge のツールは保証しません。`help_get` の `overview` と `limits` で `batch_call` の `triage` の各操作の可否を実行前に確認できます。
 
 一覧の `page_limit_reason` は次の項目が入らなかった理由です。件数は `items`、出力量は `bytes` で、同時なら件数を優先します。先頭の 1 件は大きくても返します。独立した一覧には `fds_page_limit_reason`、`hosts_page_limit_reason` などを使います。
 

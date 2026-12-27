@@ -123,10 +123,10 @@ func (d *Deps) dataQuery(ctx context.Context, _ *mcp.CallToolRequest, in DataQue
 		} else if doc, err = parseYAMLDocs(data); err == nil {
 			format = "yaml"
 		} else {
-			return nil, out, fmt.Errorf("format could not be decided: not JSON or YAML: %w", err)
+			return nil, out, failure.Errorf(failure.Invalid, "format could not be decided: not JSON or YAML: %w", err)
 		}
 	} else if doc, err = parseData(format, data, header); err != nil {
-		return nil, out, fmt.Errorf("%s: %w", format, err)
+		return nil, out, failure.Errorf(failure.Invalid, "%s: %w", format, err)
 	}
 	out.Format = format
 
@@ -172,14 +172,14 @@ func readLimitedFile(ctx context.Context, path string, limit int64) ([]byte, err
 	}
 	defer f.Close()
 	if info.Size() > limit {
-		return nil, fmt.Errorf("%s is %d bytes, over the %d MiB limit", path, info.Size(), limit>>20)
+		return nil, failure.Errorf(failure.Invalid, "%s is %d bytes, over the %d MiB limit", path, info.Size(), limit>>20)
 	}
 	data, err := io.ReadAll(io.LimitReader(ctxReader{ctx, f}, limit+1))
 	if err != nil {
 		return nil, err
 	}
 	if int64(len(data)) > limit {
-		return nil, fmt.Errorf("%s is over the %d MiB limit", path, limit>>20)
+		return nil, failure.Errorf(failure.Invalid, "%s is over the %d MiB limit", path, limit>>20)
 	}
 	return data, nil
 }

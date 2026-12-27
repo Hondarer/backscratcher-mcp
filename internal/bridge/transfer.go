@@ -45,6 +45,8 @@ type transfer struct {
 	audit  *audit.Logger // nil records nothing
 	// conn is the channel the client dials; it changes when the connection is re-established.
 	conn atomic.Pointer[channel.Conn]
+	// reconnector returns the reconnector of the relay, or nil without --reconnect.
+	reconnector func() *reconnector
 }
 
 // Dial opens a stream on the current channel. It implements xfer.Dialer, so that the client of
@@ -57,11 +59,26 @@ func (t *transfer) Dial(ctx context.Context, kind, host string, port int, forwar
 	return c.Dial(ctx, kind, host, port, forward)
 }
 
-// audited records a transfer in the local audit log.
+// audited records a transfer in the local audit log. Like a relayed call, it is refused while the
+// connection is being re-established, and a connection lost on the way is the reconnecting error.
 func (t *transfer) audited(op string, handle func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error)) func(context.Context, *mcp.CallToolRequest, TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
 	return func(ctx context.Context, req *mcp.CallToolRequest, in TransferInput) (*mcp.CallToolResult, TransferOutput, error) {
 		start := time.Now()
-		res, out, err := handle(ctx, req, in)
+		var rc *reconnector
+		if t.reconnector != nil {
+			rc = t.reconnector()
+		}
+		var res *mcp.CallToolResult
+		var out TransferOutput
+		var err error
+		if rc != nil && rc.active() {
+			err = errReconnecting
+		} else {
+			res, out, err = handle(ctx, req, in)
+			if rc != nil && ctx.Err() == nil && xfer.IsConnError(err) && failure.Cause(err).Code == failure.Disconnected {
+				err = failure.Uncertain(failure.Reconnecting).Wrap(fmt.Errorf("%w (%v)", errReconnecting, err))
+			}
+		}
 		t.audit.Record(audit.Call{Name: op, Args: in, Duration: time.Since(start), Err: err, IsError: out.Failed > 0, Result: map[string]any{
 			"transferred": out.Transferred, "unchanged": out.Unchanged, "failed": out.Failed, "deleted": out.Deleted, "dirs": out.Dirs, "bytes": out.Bytes,
 		}})
@@ -357,7 +374,7 @@ func (t *transfer) checkRemoteSpace(ctx context.Context, dest string, need int64
 		if st.AvailableBytes == nil || uint64(need) <= *st.AvailableBytes {
 			return nil
 		}
-		return fmt.Errorf("not enough space on the target: %s needed, %s available on the file system of %s; free space or choose another remote_path",
+		return failure.Errorf(failure.Unknown, "not enough space on the target: %s needed, %s available on the file system of %s; free space or choose another remote_path",
 			bytesize.Format(uint64(need)), bytesize.Format(*st.AvailableBytes), p)
 	}
 }
@@ -391,7 +408,7 @@ func (t *transfer) manifestTree(ctx context.Context, p string, exclude []string)
 // hashLocal returns the SHA-256 of a regular local file (see wire.HashFile).
 func hashLocal(p string) (string, error) {
 	if fi, err := os.Stat(p); err != nil || !fi.Mode().IsRegular() {
-		return "", fmt.Errorf("%s is not a regular file", p)
+		return "", failure.Errorf(failure.Invalid, "%s is not a regular file", p)
 	}
 	_, sum, err := wire.HashFile(p)
 	return sum, err

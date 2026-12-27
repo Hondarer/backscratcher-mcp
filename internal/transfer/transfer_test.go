@@ -356,8 +356,8 @@ func TestPushResumesAfterALostConnection(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), "f")
 	d.wrap = func(c net.Conn) net.Conn { return &cutAfter{Conn: c, left: 3*(ChunkBytes+5) + 2000} }
 	_, err := c.Push(t.Context(), pushOf(dest, data), bytes.NewReader(data), nil)
-	if !IsConnError(err) {
-		t.Fatalf("push over a cut stream: %v", err)
+	if !IsConnError(err) || failure.Cause(err) != failure.Uncertain(failure.Disconnected) {
+		t.Fatalf("push over a cut stream: %v (%+v)", err, failure.Cause(err))
 	}
 	d.wg.Wait()
 	part, err := os.ReadFile(dest + PartSuffix)
@@ -924,5 +924,22 @@ func TestFramesRejectOversizedPayloads(t *testing.T) {
 	}
 	if _, _, err := newFrameReader(bytes.NewReader([]byte{frameData, 0, 0})).read(); !errors.Is(err, io.ErrUnexpectedEOF) {
 		t.Errorf("truncated frame: %v", err)
+	}
+}
+
+func TestConnErrorCause(t *testing.T) {
+	for _, tt := range []struct {
+		err  error
+		want failure.Info
+	}{
+		{io.ErrClosedPipe, failure.Uncertain(failure.Disconnected)},
+		{&channel.Error{Code: channel.CodeClosed}, failure.Uncertain(failure.Disconnected)},
+		{channel.ErrAborted, failure.Uncertain(failure.Disconnected)},
+		{channel.ErrLimit, failure.Uncertain(failure.Unknown)},
+		{errProtocol, failure.Uncertain(failure.Unknown)},
+	} {
+		if err := connError(tt.err); !IsConnError(err) || !errors.Is(err, tt.err) || failure.Cause(err) != tt.want {
+			t.Errorf("%v: %+v", err, failure.Cause(err))
+		}
 	}
 }

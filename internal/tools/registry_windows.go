@@ -279,7 +279,7 @@ func (d *Deps) regWrite(_ context.Context, _ *mcp.CallToolRequest, in RegWriteIn
 		}
 		b, derr := base64.StdEncoding.DecodeString(s)
 		if derr != nil {
-			return nil, RegWriteOutput{}, fmt.Errorf("data: %w", derr)
+			return nil, RegWriteOutput{}, failure.Errorf(failure.Invalid, "data: %w", derr)
 		}
 		err = k.SetBinaryValue(name, b)
 	default:
@@ -340,7 +340,7 @@ func deleteRegKey(root registry.Key, path string, view uint32) error {
 	subs, _ := k.ReadSubKeyNames(1)
 	k.Close()
 	if len(subs) > 0 {
-		return fmt.Errorf("%s has subkeys; set recursive to delete them too", path)
+		return failure.Errorf(failure.Invalid, "%s has subkeys; set recursive to delete them too", path)
 	}
 	parent, name := "", path
 	if i := strings.LastIndex(path, `\`); i >= 0 {

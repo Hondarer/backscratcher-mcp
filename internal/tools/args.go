@@ -190,5 +190,5 @@ func checkSpace(path string, size int64) error {
 	if !ok || uint64(size) <= avail {
 		return nil
 	}
-	return fmt.Errorf("not enough space for %s: %s needed, %s available on its file system", path, bytesize.Format(uint64(size)), bytesize.Format(avail))
+	return failure.Errorf(failure.Unknown, "not enough space for %s: %s needed, %s available on its file system", path, bytesize.Format(uint64(size)), bytesize.Format(avail))
 }

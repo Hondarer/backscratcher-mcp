@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // Directions.
@@ -113,7 +114,7 @@ func listenAddress(v string) (string, error) {
 	case "::1", "[::1]":
 		return "::1", nil
 	}
-	return "", fmt.Errorf("listen address %q is not 127.0.0.1 or [::1]", v)
+	return "", failure.Errorf(failure.Invalid, "listen address %q is not 127.0.0.1 or [::1]", v)
 }
 
 func parsePort(v string, listen bool) (int, error) {
@@ -123,7 +124,7 @@ func parsePort(v string, listen bool) (int, error) {
 		low = 0
 	}
 	if err != nil || p < low || p > 65535 {
-		return 0, fmt.Errorf("invalid port %q", v)
+		return 0, failure.Errorf(failure.Invalid, "invalid port %q", v)
 	}
 	return p, nil
 }
@@ -132,12 +133,12 @@ func parseHost(v string) (string, error) {
 	if strings.HasPrefix(v, "[") {
 		h := strings.Trim(v, "[]")
 		if ip := net.ParseIP(h); ip == nil || ip.To4() != nil {
-			return "", fmt.Errorf("invalid IPv6 host %q", v)
+			return "", failure.Errorf(failure.Invalid, "invalid IPv6 host %q", v)
 		}
 		return h, nil
 	}
 	if !validHost(v) || strings.Contains(v, ":") {
-		return "", fmt.Errorf("invalid host %q", v)
+		return "", failure.Errorf(failure.Invalid, "invalid host %q", v)
 	}
 	return v, nil
 }

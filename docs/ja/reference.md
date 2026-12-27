@@ -37,6 +37,7 @@ backscratcher call TOOL [--session NAME]... [--json-errors] [--pretty] [--field 
 backscratcher tools [--schema] [TOOL ...]           (接続元、セッションのツールの一覧)
 backscratcher args encode|decode [...]              (接続元と接続先、--args-b64 の値の作成と確認)
 backscratcher profile list|show|dir [NAME]          (接続元、接続先のプロファイル)
+backscratcher doctor --profile NAME [--connect]     (接続元、プロファイルと接続の診断)
 backscratcher register --agent AGENT --name NAME [...]  (接続元、エージェントへの登録のコマンドや設定の表示)
 backscratcher remote-dns cleanup                    (Windows と Linux の接続先、--remote-dns-configure の設定の片付け)
 backscratcher completion bash|zsh|fish|powershell   (接続元、シェルの補完のスクリプトの表示)
@@ -54,6 +55,7 @@ backscratcher --version
 - **`completion`**: bash、zsh、fish、PowerShell の補完スクリプトを標準出力へ出力します (使い方は [シェルの補完](cli-without-mcp.md#シェルの補完))。シェルの指定がない場合と未知のシェルは終了コード 2 です。
 - **`args`**: `--args-b64` の値を作るサブコマンドです ([オプションを Base64 で渡す (--args-b64)](#オプションを-base64-で渡す---args-b64))。
 - **`profile`、`register`**: `profile` は接続先ごとの `bridge` の起動方法を書いたプロファイルを扱い、`bridge --profile` と `session start --profile` で使います。`register` はエージェントへ `bridge` を登録するコマンドや設定を表示します (実行しません)。詳細は [接続先のプロファイル (profile)](client.md#接続先のプロファイル-profile) と [登録コマンドの生成 (register)](client.md#登録コマンドの生成-register) を参照してください。
+- **`doctor`**: プロファイルを検査し、`--connect` を指定すると接続先への接続も確認します ([接続診断と復旧の確認](client.md#接続診断と復旧の確認))。
 - **`remote-dns cleanup`**: Windows と Linux の接続先で、強制終了した `--remote-dns-configure` のサーバーが残した名前解決の設定を片付けます。Windows では昇格済みの管理者セッション、Linux では root が必要です ([強制終了からの回復](remote-dns.md#強制終了からの回復)、[`/etc/resolv.conf` の書き換え](remote-dns.md#etcresolvconf-の書き換え---remote-dns-configure))。
 
 `--mcp`、`--version`、サブコマンドのいずれも指定しない場合は、誤りの 1 行と短い使い方を標準エラーに出力して終了コード 2 で終了します。ヘルプと終了コードは、すべてのサブコマンドで共通です ([ヘルプと終了コード](#ヘルプと終了コード))。
@@ -572,13 +574,13 @@ Table: 操作ログで置き換える値
 
 単一の失敗や実行前の失敗は、標準エラーに `error`、`code`、`retry` を持つ JSON を 1 行だけ出力します。複数の事前検査の詳細は `sessions` に入ります。実行後の個別失敗は、標準出力のセッションごとの値に含めます。`--field` は成功時の値に、`--pretty` は標準出力に適用します。終了コードは変わりません。`exec_run` 内のコマンドの終了コードは結果の `exit_code` で確認します。
 
-MCP の `isError` では `_meta` の `backscratcher/error`、捕捉可能な JSON-RPC エラーでは `data` の同じキー、`batch_call` では失敗した各項目に `code` と `retry` が入ります。`retry=yes` は送信前の一時的な拒否など、回復後に再送できる場合です。`no` は入力や権限、対象の再確認が必要です。`unknown` は送信後の切断などで再送の安全性が不明なため、まず実行状態を確認してください。自動再送はしません。
+MCP の `isError` では `_meta` の `backscratcher/error`、捕捉可能な JSON-RPC エラーでは `data` の同じキー、`batch_call` では失敗した各項目に `code` と `retry` が入ります。`retry=yes` は再接続中や、実行数の上限 (`--max-exec`、`--max-jobs`) への到達など、実行前の一時的な拒否で、回復後に再送できる場合です。`no` は入力や権限、対象の再確認が必要です。`unknown` は送信後の切断などで再送の安全性が不明なため、まず実行状態を確認してください。自動再送はしません。
 
 Table: 原因コード
 
 | コード | 意味 |
 | --- | --- |
-| `INVALID_ARGUMENT` | 引数不正 |
+| `INVALID_ARGUMENT` | 引数不正、または対象の種類や状態に合わない指定 (既存のファイルへの新規作成、編集箇所の不一致など) |
 | `TOOL_DISABLED` | 公開設定による除外 |
 | `UNSUPPORTED_OS` | OS が非対応 |
 | `POLICY_DENIED` | 操作制限による拒否 |
@@ -588,7 +590,7 @@ Table: 原因コード
 | `FILE_CHANGED` | ファイルの照合不一致 |
 | `TARGET_NOT_FOUND` | 対象なし |
 | `OUTPUT_LIMIT` | 出力上限による失敗 |
-| `UNKNOWN` | 原因不明 |
+| `UNKNOWN` | 原因不明、またはほかのコードに当てはまらない失敗 (実行数の上限、空き容量の不足など) |
 
 ## 検証済みの範囲
 

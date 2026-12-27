@@ -53,7 +53,7 @@ func FileResourcePath(uri string) (string, error) {
 	}
 	p, err := url.PathUnescape(rest)
 	if err != nil {
-		return "", fmt.Errorf("bad escape in the URI: %w", err)
+		return "", failure.Errorf(failure.Invalid, "bad escape in the URI: %w", err)
 	}
 	if p == "" || strings.ContainsRune(p, 0) || !filepath.IsAbs(p) {
 		return "", failure.Errorf(failure.Invalid, "the path must be absolute (got %q)", p)

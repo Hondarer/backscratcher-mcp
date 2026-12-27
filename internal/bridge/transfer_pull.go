@@ -40,7 +40,7 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		return nil, TransferOutput{}, failure.Errorf(failure.Missing, "remote %s does not exist", in.RemotePath)
 	}
 	if rstat != "file" && rstat != "dir" {
-		return nil, TransferOutput{}, fmt.Errorf("remote %s is a %s, not a file or directory", in.RemotePath, rstat)
+		return nil, TransferOutput{}, failure.Errorf(failure.Invalid, "remote %s is a %s, not a file or directory", in.RemotePath, rstat)
 	}
 	isDir := rstat == "dir"
 	dest := in.LocalPath
@@ -58,7 +58,7 @@ func (t *transfer) pull(ctx context.Context, req *mcp.CallToolRequest, in Transf
 		return nil, TransferOutput{}, err
 	}
 	if fi, err := os.Stat(dest); err == nil && fi.IsDir() != isDir {
-		return nil, TransferOutput{}, fmt.Errorf("local %s exists and is not a %s", dest, rstat)
+		return nil, TransferOutput{}, failure.Errorf(failure.Invalid, "local %s exists and is not a %s", dest, rstat)
 	}
 
 	// The target lists what exclude matches without walking or hashing it. The lists are filtered

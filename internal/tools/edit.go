@@ -104,7 +104,7 @@ func (d *Deps) fsEdit(ctx context.Context, _ *mcp.CallToolRequest, in FsEditInpu
 		case old == repl:
 			return nil, FsEditOutput{}, failure.Errorf(failure.Invalid, "%sold_string and new_string are identical", where)
 		case n == 0:
-			return nil, FsEditOutput{}, fmt.Errorf("%s%s", where, notFoundMessage(in.Path, text, op.OldString))
+			return nil, FsEditOutput{}, failure.Errorf(failure.Invalid, "%s%s", where, notFoundMessage(in.Path, text, op.OldString))
 		case n > 1 && !op.ReplaceAll:
 			return nil, FsEditOutput{}, failure.Errorf(failure.Invalid, "%sold_string occurs %d times in %s (at lines %s). Include more surrounding lines to make it unique, or set replace_all",
 				where, n, in.Path, joinInts(occurrenceLines(text, old, 10)))
@@ -209,10 +209,10 @@ func openText(ctx context.Context, path, charset string) (textFile, []byte, erro
 		return textFile{}, nil, err
 	}
 	if info.IsDir() {
-		return textFile{}, nil, fmt.Errorf("%s is a directory", path)
+		return textFile{}, nil, failure.Errorf(failure.Invalid, "%s is a directory", path)
 	}
 	if info.Size() > maxEditBytes {
-		return textFile{}, nil, fmt.Errorf("%s is too large to edit (%d bytes, limit %d); use fs_write with offset", path, info.Size(), maxEditBytes)
+		return textFile{}, nil, failure.Errorf(failure.Invalid, "%s is too large to edit (%d bytes, limit %d); use fs_write with offset", path, info.Size(), maxEditBytes)
 	}
 	raw, err := io.ReadAll(ctxReader{ctx, f})
 	if err != nil {
@@ -224,7 +224,7 @@ func openText(ctx context.Context, path, charset string) (textFile, []byte, erro
 	case w.Lossless():
 		return textFile{enc: w.Enc, bom: w.BOM, text: w.Text}, raw, nil
 	case w.Enc.IsUTF8():
-		return textFile{}, nil, fmt.Errorf("%s is not valid UTF-8; specify its charset", path)
+		return textFile{}, nil, failure.Errorf(failure.Invalid, "%s is not valid UTF-8; specify its charset", path)
 	}
 	return textFile{}, nil, failure.Errorf(failure.Invalid, "%s cannot be decoded as %s without loss; specify the correct charset", path, w.Enc.Name)
 }

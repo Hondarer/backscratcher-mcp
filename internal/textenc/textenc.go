@@ -17,6 +17,8 @@ import (
 	"golang.org/x/text/encoding/traditionalchinese"
 	"golang.org/x/text/encoding/unicode"
 	"golang.org/x/text/transform"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // Encoding pairs a character encoding with its canonical name.
@@ -82,7 +84,7 @@ func (e Encoding) Encode(s string) ([]byte, error) {
 	}
 	for i, r := range s {
 		if _, err := e.enc.NewEncoder().String(string(r)); err != nil {
-			return nil, fmt.Errorf("character %q at byte %d cannot be encoded in %s", r, i, e.Name)
+			return nil, failure.Errorf(failure.Invalid, "character %q at byte %d cannot be encoded in %s", r, i, e.Name)
 		}
 	}
 	return nil, fmt.Errorf("encode to %s: %w", e.Name, err)
@@ -281,7 +283,7 @@ func Lookup(name string) (Encoding, error) {
 	}
 	enc, err := htmlindex.Get(n)
 	if err != nil {
-		return Encoding{}, fmt.Errorf("unknown charset %q", name)
+		return Encoding{}, failure.Errorf(failure.Invalid, "unknown charset %q", name)
 	}
 	canonical, err := htmlindex.Name(enc)
 	if err != nil {
@@ -332,7 +334,7 @@ func ParseFixed(name string, system func() Encoding, def Encoding) (Choice, erro
 	case "":
 		return Choice{Enc: def}, nil
 	case "auto":
-		return Choice{}, fmt.Errorf("charset auto is not allowed here")
+		return Choice{}, failure.Errorf(failure.Invalid, "charset auto is not allowed here")
 	case "system":
 		return Choice{Enc: system()}, nil
 	}
@@ -403,7 +405,7 @@ func ConvertNewline(s, mode string) (string, error) {
 	case "cr":
 		to = "\r"
 	default:
-		return "", fmt.Errorf("unknown newline %q (use keep, lf, crlf, cr or mixed)", mode)
+		return "", failure.Errorf(failure.Invalid, "unknown newline %q (use keep, lf, crlf, cr or mixed)", mode)
 	}
 	s = strings.ReplaceAll(s, "\r\n", "\n")
 	s = strings.ReplaceAll(s, "\r", "\n")

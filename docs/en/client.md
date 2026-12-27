@@ -3,7 +3,7 @@
 > [!NOTE]
 > This is an English translation. The Japanese version ([../ja/client.md](../ja/client.md)) is the single source of truth (SSOT) and takes precedence if they differ.
 
-This document defines the client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`, `profile`, `register`).  
+This document defines the client-side subcommands (`bridge`, `connect`, `session`, `call`, `tools`, `profile`, `register`, `doctor`).  
 For target startup options, restrictions (policy), MCP server behavior, and the audit log, see the [Reference](reference.md); for tool inputs and outputs, see the [Tools Reference](tools.md).
 
 ## Contents
@@ -545,11 +545,13 @@ Table: Fields of compression
 
 `backscratcher doctor --profile NAME` checks the profile, permissions and arguments locally. For example, specifying `--remote-dns-allow-host` without `--remote-dns` fails at the `profile` stage. The offline check skips command startup and port availability checks.
 
-Adding `--connect` starts the command, initializes MCP and reads all pages of `tools/list` within 30 seconds. Use a trusted profile because authentication, startup actions and network settings take effect. The probe makes no tool calls and creates no persistent session. Standard output shows `ok`, `failed` or `skipped` per stage and the tool count. Exit codes are 0 for success, 1 for failure, 2 for usage, 4 for connection loss and 5 for interruption.
+Adding `--connect` starts the command, initializes MCP and reads all pages of `tools/list` within 30 seconds. Use a trusted profile because authentication, startup actions and network settings take effect. The probe makes no tool calls and creates no persistent session. Standard output shows `ok`, `failed` or `skipped` per stage and the tool count.
 
-When transfers are enabled, `transfer_push` accepts `dry_run=true` even on a read-only target. `would-send` predicts a difference and guarantees neither permission nor space. Actual writes undergo individual checks. Inspect `failed` and `files`. Use `--no-transfer` to disable transfers.
+The reason of a failure goes to standard error. When the connection fails, the last 4 KiB that the command (such as `ssh`) wrote to its standard error follow as `command:` lines. The built-in redactions apply to both, and control characters are removed. For a JSON-RPC error from the target only the code is shown. Exit codes are 0 for success, 1 for failure, 2 for usage, 4 for connection loss and 5 for interruption.
 
-The audit field `reapplied` includes `env_init` only on confirmed application.
+When transfers are enabled, `transfer_push` accepts `dry_run=true` even on a read-only target. `would-send` predicts a difference and guarantees neither permission nor space. Actual writes undergo individual checks. Inspect `failed` and `files`. Use `--no-transfer` to disable transfers. During a reconnect, transfers are refused with `RECONNECTING` like the other tools.
+
+The audit field `reapplied` includes `env_init` only on confirmed application. Otherwise the warning and the audit field `environment_recovery_reason` give the exit code or the kind of the failure (such as `timed_out` or `POLICY_DENIED`). They contain no command output or environment values.
 
 The `environment_recovery` field of `session status` reports the last completed reconnect. It is initially absent. Wait while `reconnecting`. It is `not_needed` without saved settings, `applied` when `env_init` returns `applied=true` without an error, and `failed` otherwise. Even when `ready`, check warnings, the audit log and `session_env` in `sys_get_info` before rerunning `env_init` if needed. Manual setup leaves this record intact. Only the last successful setup is saved. A successful `env_clear` removes it.
 

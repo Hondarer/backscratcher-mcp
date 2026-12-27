@@ -101,7 +101,7 @@ func (a tlsArgs) config() (*tls.Config, error) {
 			pool = x509.NewCertPool()
 		}
 		if !pool.AppendCertsFromPEM(pem) {
-			return nil, fmt.Errorf("ca_cert: no certificates found in %s", a.CACert)
+			return nil, failure.Errorf(failure.Invalid, "ca_cert: no certificates found in %s", a.CACert)
 		}
 		c.RootCAs = pool
 	}

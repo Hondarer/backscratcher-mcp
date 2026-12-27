@@ -51,6 +51,11 @@ type NetRequestHTTPInput struct {
 	SaveTo               string            `json:"save_to,omitempty" jsonschema:"save a 2xx response body atomically (temp file + rename) to this remote file path instead of returning it; non-2xx responses fail without saving"`
 }
 
+// HandlerChecks reports that the handler checks each destination, including redirects, or the Unix socket.
+func (NetRequestHTTPInput) HandlerChecks() handlerChecks {
+	return handlerChecks{hosts: true, sockets: true}
+}
+
 // AuditArgs redacts the body, the user information of the URL and proxy, and sensitive headers for audit logging.
 func (in NetRequestHTTPInput) AuditArgs() any {
 	in.Body = redactedLen(in.Body)

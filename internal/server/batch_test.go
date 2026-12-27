@@ -257,7 +257,9 @@ func resMap(v any) map[string]any {
 
 func TestFailureCodes(t *testing.T) {
 	cs := connect(t)
-	path := writeBatchFile(t, t.TempDir(), "a", "日本語")
+	dir := t.TempDir()
+	path := writeBatchFile(t, dir, "a", "日本語")
+	other := writeBatchFile(t, dir, "bad.json", "{")
 	for _, tc := range []struct {
 		tool, code string
 		args       map[string]any
@@ -266,10 +268,27 @@ func TestFailureCodes(t *testing.T) {
 		{"fs_write", "FILE_CHANGED", map[string]any{"path": path, "content": "x", "expect_sha256": strings.Repeat("0", 64)}},
 		{"job_read", "TARGET_NOT_FOUND", map[string]any{"id": "job-1"}},
 		{"search_find", "INVALID_ARGUMENT", map[string]any{"offset": -1}},
+		// Refusals that leave the target as it was: the same request cannot succeed.
+		{"fs_edit", "INVALID_ARGUMENT", map[string]any{"path": path, "old_string": "zzz", "new_string": "y"}},
+		{"fs_edit", "INVALID_ARGUMENT", map[string]any{"path": dir, "old_string": "a", "new_string": "b"}},
+		{"fs_write", "INVALID_ARGUMENT", map[string]any{"path": path, "content": "x", "mode": "create"}},
+		{"fs_mkdir", "INVALID_ARGUMENT", map[string]any{"path": path}},
+		{"fs_copy", "INVALID_ARGUMENT", map[string]any{"source": dir, "destination": dir + "-copy"}},
+		{"fs_copy", "INVALID_ARGUMENT", map[string]any{"source": path, "destination": other}},
+		{"fs_move", "INVALID_ARGUMENT", map[string]any{"source": path, "destination": other}},
+		{"fs_remove", "INVALID_ARGUMENT", map[string]any{"path": dir}},
+		{"fs_read", "INVALID_ARGUMENT", map[string]any{"path": dir}},
+		{"fs_read", "INVALID_ARGUMENT", map[string]any{"path": path, "charset": "no-such-charset"}},
+		{"data_query", "INVALID_ARGUMENT", map[string]any{"path": other, "query": "."}},
+		{"archive_list", "INVALID_ARGUMENT", map[string]any{"path": path}},
 	} {
 		r, e := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: tc.tool, Arguments: tc.args})
-		if e != nil || !r.IsError || r.Meta["backscratcher/error"].(map[string]any)["code"] != tc.code {
-			t.Errorf("%s %+v %v", tc.tool, r, e)
+		if e != nil || !r.IsError {
+			t.Errorf("%s %v: %+v %v", tc.tool, tc.args, r, e)
+			continue
+		}
+		if info := r.Meta["backscratcher/error"].(map[string]any); info["code"] != tc.code || info["retry"] != "no" {
+			t.Errorf("%s %v: %v, want %s: %s", tc.tool, tc.args, info, tc.code, testutil.Text(r))
 		}
 	}
 }

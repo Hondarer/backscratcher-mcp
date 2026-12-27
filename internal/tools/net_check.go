@@ -32,6 +32,9 @@ type NetCheckInput struct {
 	TimeoutMs  int      `json:"timeout_ms,omitempty" jsonschema:"per-target timeout in ms (default 5000; max: --max-timeout, larger values are an error)"`
 }
 
+// HandlerChecks reports that the handler checks each destination, including the hops of a proxy.
+func (NetCheckInput) HandlerChecks() handlerChecks { return handlerChecks{hosts: true} }
+
 // AuditArgs hides the user information of URL targets (user:password@host) for audit logging.
 func (in NetCheckInput) AuditArgs() any {
 	targets := make([]string, len(in.Targets))

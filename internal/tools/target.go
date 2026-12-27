@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -242,7 +241,7 @@ func resolveDangling(path string, depth int, seen map[string]bool) (string, bool
 	cur := path
 	for depth < 40 {
 		if seen[cur] {
-			return "", false, fmt.Errorf("%s: symbolic link loop", path)
+			return "", false, failure.Errorf(failure.Invalid, "%s: symbolic link loop", path)
 		}
 		fi, err := os.Lstat(cur)
 		if errors.Is(err, fs.ErrNotExist) {
@@ -269,7 +268,7 @@ func resolveDangling(path string, depth int, seen map[string]bool) (string, bool
 		cur = filepath.Clean(target)
 		depth++
 	}
-	return "", false, fmt.Errorf("%s: symbolic link loop", path)
+	return "", false, failure.Errorf(failure.Invalid, "%s: symbolic link loop", path)
 }
 
 // isFollowLink reports whether a write through path would follow fi.

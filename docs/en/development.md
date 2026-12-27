@@ -1066,7 +1066,7 @@ podman run --rm --network none --user 1000:1000 --entrypoint sh \
 
 ## Failure classification and paging benchmarks
 
-Use `internal/failure` at the point where the cause is known. Preserve it before redaction. Avoid parsing messages or recommending retries when dispatch is uncertain. Ordinary paging is successful.
+Use `internal/failure` at the point where the cause is known. Preserve it before redaction. Avoid parsing messages or recommending retries when dispatch is uncertain. Use `failure.Errorf` (`retry=no`) for a refusal that changes nothing and that the same request cannot pass, and `failure.Temporary` (`retry=yes`) for a refusal before execution that waiting can resolve. A tool whose handler checks destinations or paths itself implements `HandlerChecks` on its input type, so that `capabilities` reports the condition. Ordinary paging is successful.
 
 Run `go test ./internal/tools -run '^$' -bench '^BenchmarkPageWalk$' -benchmem` for 16-item pages across 32 directories of 32 files each. Compare time, allocated bytes, allocations and visited entries. Modification-time order still scans candidates even when retaining only the top entries.
 

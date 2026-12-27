@@ -46,7 +46,7 @@ func (c *Client) start(ctx context.Context, req Request) (*call, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, &ConnError{Err: err}
+		return nil, connError(err)
 	}
 	k := &call{conn: conn, fr: newFrameReader(conn), fw: newFrameWriter(conn)}
 	k.stop = context.AfterFunc(ctx, func() {
@@ -77,7 +77,7 @@ func (k *call) wrap(ctx context.Context, err error) error {
 	if errors.As(err, &re) {
 		return err
 	}
-	return &ConnError{Err: err}
+	return connError(err)
 }
 
 // header reads the header of the answer and returns the remote error it carries.
@@ -353,7 +353,7 @@ func (c *Client) Push(ctx context.Context, req PushRequest, src io.ReaderAt, pro
 	if sent != req.Size {
 		// The source ended early: tell the target, which keeps its partial file.
 		k.fw.writeJSON(frameTrailer, Trailer{Error: "the source file is shorter than announced"})
-		return "", fmt.Errorf("%s has %d bytes, fewer than the %d announced (the file may have changed while sending)", filepath.Base(req.Path), sent, req.Size)
+		return "", failure.Errorf(failure.Changed, "%s has %d bytes, fewer than the %d announced (the file may have changed while sending)", filepath.Base(req.Path), sent, req.Size)
 	}
 	sum := hex.EncodeToString(h.Sum(nil))
 	if err := k.fw.writeJSON(frameTrailer, Trailer{SHA256: sum, Size: sent}); err != nil {

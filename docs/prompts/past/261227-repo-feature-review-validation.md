@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検証記録 (validation)
-最終更新日時: 2026-12-27 17:06:55 JST
-最終更新エージェント: codex / セッション ID: 01a2b4ed-95f1-7742-9047-f8b8d705f0db
+最終更新日時: 2026-12-27 19:11:44 JST
+最終更新エージェント: Claude Code / セッション ID: bfe493cf-eb6c-446a-ba5b-9d0e90518af6
 稼働 OS: Linux (WSL)
 上流文書: `261227-repo-feature-review-overview.md`、`261227-repo-feature-review-discussion.md`、`261227-repo-feature-review-lightadr.md`、`261227-repo-feature-review-design.md`
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。上流の `overview.md` がある場合はそこから進行位置を確認し、なければ単体の最終仕様として扱います。
@@ -110,3 +110,37 @@ Table: 1 回当たりの測定値
 上記の回帰試験、`go vet ./...`、`internal/failure`、`internal/bridge`、`internal/cli` の対象テストの `-race`、文書リンクとリファレンスの検査を確認しました。
 
 `go test -count=1 ./...` は 32 パッケージで検証済み、5 パッケージはテスト ファイルなしです。`internal/forward` の `TestSOCKSFailuresAndIPv6Bind` は `backscratcher-test.invalid` の名前解決時に応答待ちの上限 10 秒に達し、単独のパッケージ検査でも再現しました。テスト プロセスに限って `RES_OPTIONS='attempts:1 timeout:1' GODEBUG=netdns=cgo go test -count=1 ./internal/forward` を実行し、同パッケージの全テストを確認しました。通常設定でのタイムアウトは残っています。システムの DNS 設定と転送の実装には手を加えていません。
+
+## ステージング後のレビューに対する修正
+
+ステージング済みの変更のレビューで、[最終仕様](261227-repo-feature-review-design.md) と異なる 8 件を確認し、修正しました。修正前後の動作は、ビルドした実行ファイルをローカルの別プロセスで起動して比較しました。
+
+Table: 修正と回帰試験
+
+| 対象 | 修正前 | 修正後 | 回帰試験 |
+| --- | --- | --- | --- |
+| JSON-RPC のコード | コードを持たないエラーが 0 になる | 従来の -32603 を保つ | `TestRPCDefaultCode` |
+| 変更を伴わない拒否 | 編集箇所の不一致や既存ファイルへの新規作成などが `UNKNOWN`、`unknown` | 発生元で分類し、`retry=no` | `TestFailureCodes`、`TestCause` |
+| 実行数の上限 | `UNKNOWN`、`unknown` | `UNKNOWN`、`yes` | `TestExecLimitIsTemporary`、`TestMaxJobsSlotReturnsWhenStartFails` |
+| `doctor` の失敗理由 | 段階名だけを出力 | 理由とコマンドの標準エラーの末尾を、伏せ字を適用して標準エラーに出力 | `TestDoctor`、`TestDoctorCommandOutput` |
+| 再接続中の転送 | `UNKNOWN`、`unknown` | 送信前は `RECONNECTING`、`yes`。転送中の切断は `RECONNECTING`、`unknown`。`--reconnect` がなければ `DISCONNECTED`、`unknown` | `TestReconnectRestoresTheConnection`、`TestTransferLosesConnection`、`TestConnErrorCause` |
+| `capabilities` の条件 | `container_list`、`container_logs` の `host` と `sched_list` の `path` が欠落 | ハンドラー内の検査を入力の型で宣言し、条件に反映 | `TestCapabilityConditions` |
+| 起動前の設定エラーの監査 | `connect` の失敗を記録しない | 失敗を 1 件記録 | `TestSetupFailureIsAudited` |
+| 環境の再適用に失敗した理由 | 警告と監査に理由がない | 終了コードまたは失敗の種類を `environment_recovery_reason` と警告に記録 | `TestReconnectUnapplied`、`TestEnvFailure` |
+
+外部コマンド、コンテナー エンジン、OS のアクセス拒否など、副作用の有無や再送の安全性を発生元で断定できない失敗は、`UNKNOWN`、`unknown` のままです。
+
+### 修正後の検査
+
+- `go test -count=1` は、通常の名前解決の設定で、テストのある 33 パッケージすべてを検証済みです。
+- `go test -race` を、変更した `internal/failure`、`tools`、`server`、`bridge`、`session`、`cli`、`clientproxy`、`jobs`、`transfer`、`policy`、`textenc`、`forward` の全テストで実行し、競合の報告はありませんでした。`tools` は、次節の修正後に対象のテストだけを再実行しました。
+- `go vet ./...` は Linux (amd64)、Windows (amd64)、macOS (arm64) を対象に確認しました。Windows と macOS での実行、実 SSH 経由の接続、外部 CI は未検証です。
+
+### 外部の DNS に依存するテストの修正
+
+`TestSOCKSFailuresAndIPv6Bind` のタイムアウトは、存在しない名前の問い合わせをテスト環境の DNS に送り、その応答に約 10 秒かかることが原因です。転送の実装は、応答を受けた後に正しいコードを返します。
+
+テスト内の DNS サーバーが「名前が存在しない」と応答する `testutil.NoNames` を追加し、名前解決から SOCKS の応答までの実装を変えずに検証します。システムコールの追跡で、同じ依存を `TestNetRequestHTTPConnectTo`、`TestNetRequestHTTPConnectToRedirect`、`TestSettingsAndStatus`、`TestHosts` にも確認し、修正しました。`TestHosts` は `policy.LookupIP` を置き換えます。
+
+- `TestSOCKSFailuresAndIPv6Bind` は 20 回の連続実行で検証済みです。1 回の実行時間は 10 秒のタイムアウトから約 0.01 秒になりました。
+- 修正後の追跡では、`forward`、`policy`、`clientproxy`、`tools` から環境の DNS への問い合わせはありませんでした。`cmd/backscratcher` の追跡は時間内に終わらず、一部が未検証です。
