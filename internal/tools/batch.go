@@ -3,7 +3,6 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"runtime"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
 
@@ -50,6 +50,8 @@ type BatchCallItem struct {
 
 // BatchResult is the outcome of one call of batch_call.
 type BatchResult struct {
+	Code   string `json:"code,omitempty"`
+	Retry  string `json:"retry,omitempty"`
 	Tool   string `json:"tool"`
 	Result any    `json:"result,omitempty" jsonschema:"the structured output of the tool"`
 	Error  string `json:"error,omitempty" jsonschema:"why the call failed (arguments, policy, the tool itself or not allowed in batch_call)"`
@@ -86,16 +88,16 @@ func (d *Deps) batchCall(ctx context.Context, req *mcp.CallToolRequest, in Batch
 	calls := in.Calls
 	switch {
 	case in.Preset != "" && len(in.Calls) > 0:
-		return nil, BatchCallOutput{}, errors.New("preset cannot be used with calls")
+		return nil, BatchCallOutput{}, failure.Errorf(failure.Invalid, "preset cannot be used with calls")
 	case in.Preset != "":
 		if _, err := enumArg("preset", in.Preset, "", "triage"); err != nil {
 			return nil, BatchCallOutput{}, err
 		}
 		calls = triagePreset()
 	case len(calls) == 0:
-		return nil, BatchCallOutput{}, errors.New("calls or preset is required (calls: 1 to 20 items of {tool, args}; preset: triage)")
+		return nil, BatchCallOutput{}, failure.Errorf(failure.Invalid, "calls or preset is required (calls: 1 to 20 items of {tool, args}; preset: triage)")
 	case len(calls) > maxBatchCalls:
-		return nil, BatchCallOutput{}, fmt.Errorf("at most %d calls (got %d); split the batch", maxBatchCalls, len(calls))
+		return nil, BatchCallOutput{}, failure.Errorf(failure.Invalid, "at most %d calls (got %d); split the batch", maxBatchCalls, len(calls))
 	}
 
 	budget := d.Cfg.MaxOutputBytes
@@ -109,40 +111,25 @@ func (d *Deps) batchCall(ctx context.Context, req *mcp.CallToolRequest, in Batch
 	child := &Deps{
 		DNS: d.DNS, Cfg: d.Cfg, Audit: d.Audit, Jobs: d.Jobs, DefaultShell: d.DefaultShell,
 		Policy: d.Policy, Proxy: d.Proxy, Forward: d.Forward, SessionEnv: d.SessionEnv,
-		enabled: d.enabled, now: d.now, beforeCheckedOp: d.beforeCheckedOp,
+		enabled: d.enabled, capabilities: d.capabilities, now: d.now, beforeCheckedOp: d.beforeCheckedOp,
 		Notify: d.Notify, logSession: outer,
 	}
 	child.Cfg.MaxOutputBytes = budget
 
 	// The tools a call may name: read-only, enabled here, supported on this OS.
 	reg := definitions(child, false)
-	allowed := map[string]toolDefinition{}
+	allowed := d.batchTools(reg)
 	server := mcp.NewServer(&mcp.Implementation{Name: "backscratcher-batch", Version: "1"}, nil)
-	for _, def := range reg.tools {
-		name := def.tool.Name
-		ro := def.tool.Annotations != nil && def.tool.Annotations.ReadOnlyHint
-		if name == "batch_call" || !ro || !d.Enabled(name) {
-			continue
-		}
-		allowed[name] = def
-	}
+	server.AddReceivingMiddleware(failure.TypedMiddleware)
 	results := make([]BatchResult, len(calls))
 	runnable := make([]bool, len(calls))
 	var needServer bool
 	for i, c := range calls {
 		results[i].Tool = c.Tool
-		def, ok := allowed[c.Tool]
-		switch {
-		case c.Tool == "":
-			results[i].Error = "tool is required"
-		case c.Tool == "batch_call":
-			results[i].Error = "batch_call cannot call itself"
-		case !ok:
-			results[i].Error = d.batchRefusal(c.Tool)
-		case d.Policy.NeedsConfirm(policy.Tool{Name: c.Tool, Group: def.group, ReadOnly: true}):
-			// The calls of a batch have no way to ask the user.
-			results[i].Error = fmt.Sprintf("policy: %s requires confirmation by the user; call it on its own", c.Tool)
-		default:
+		if reason, info := d.batchCheck(c.Tool, allowed); reason != "" {
+			results[i].Code, results[i].Retry = info.Code, info.Retry
+			results[i].Error = reason
+		} else {
 			runnable[i] = true
 			needServer = true
 		}
@@ -191,8 +178,12 @@ func (d *Deps) batchCall(ctx context.Context, req *mcp.CallToolRequest, in Batch
 			switch {
 			case err != nil:
 				results[i].Error = err.Error()
+				info := failure.Cause(err)
+				results[i].Code, results[i].Retry = info.Code, info.Retry
 			case res.IsError:
 				results[i].Error = resultText(res)
+				info := failure.Result(res)
+				results[i].Code, results[i].Retry = info.Code, info.Retry
 			case res.StructuredContent != nil:
 				results[i].Result = res.StructuredContent
 			default:
@@ -208,15 +199,19 @@ func (d *Deps) batchCall(ctx context.Context, req *mcp.CallToolRequest, in Batch
 }
 
 // batchRefusal explains why a tool cannot be called in a batch.
-func (d *Deps) batchRefusal(name string) string {
+func (d *Deps) batchRefusal(name string) (string, failure.Info) {
 	_, known := Catalog()[name]
 	switch {
 	case !known:
-		return fmt.Sprintf("unknown tool %q (batch_call runs target-side read-only tools exposed by the server)", name)
+		return fmt.Sprintf("unknown tool %q (batch_call runs target-side read-only tools exposed by the server)", name), failure.Reject(failure.Unknown)
 	case d.Enabled(name):
-		return fmt.Sprintf("%s is not read-only; batch_call runs read-only tools only, call it on its own", name)
+		return fmt.Sprintf("%s is not read-only; batch_call runs read-only tools only, call it on its own", name), failure.Reject(failure.Denied)
 	default:
-		return fmt.Sprintf("%s is not available: it is not enabled on this server or not supported on %s", name, runtime.GOOS)
+		code := failure.Unsupported
+		if _, ok := d.capabilities[name]; ok {
+			code = failure.Disabled
+		}
+		return fmt.Sprintf("%s is not available: it is not enabled on this server or not supported on %s", name, runtime.GOOS), failure.Reject(code)
 	}
 }
 
@@ -231,4 +226,33 @@ func resultText(res *mcp.CallToolResult) string {
 		}
 	}
 	return strings.Join(parts, "\n")
+}
+
+func (d *Deps) batchTools(reg *Registry) map[string]toolDefinition {
+	allowed := map[string]toolDefinition{}
+	for _, def := range reg.tools {
+		name := def.tool.Name
+		ro := def.tool.Annotations != nil && def.tool.Annotations.ReadOnlyHint
+		if name == "batch_call" || !ro || !d.Enabled(name) {
+			continue
+		}
+		allowed[name] = def
+	}
+	return allowed
+}
+
+func (d *Deps) batchCheck(name string, allowed map[string]toolDefinition) (string, failure.Info) {
+	def, ok := allowed[name]
+	switch {
+	case name == "":
+		return "tool is required", failure.Reject(failure.Invalid)
+	case name == "batch_call":
+		return "batch_call cannot call itself", failure.Reject(failure.Invalid)
+	case !ok:
+		return d.batchRefusal(name)
+	case d.Policy.NeedsConfirm(policy.Tool{Name: name, Group: def.group, ReadOnly: true}):
+		// The calls of a batch have no way to ask the user.
+		return fmt.Sprintf("policy: %s requires confirmation by the user; call it on its own", name), failure.Reject(failure.Denied)
+	}
+	return "", failure.Info{}
 }

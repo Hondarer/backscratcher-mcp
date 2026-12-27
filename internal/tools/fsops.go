@@ -14,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
@@ -31,7 +32,7 @@ type FsMkdirOutput struct {
 
 func (d *Deps) fsMkdir(ctx context.Context, _ *mcp.CallToolRequest, in FsMkdirInput) (*mcp.CallToolResult, FsMkdirOutput, error) {
 	if in.Path == "" {
-		return nil, FsMkdirOutput{}, errors.New("path is required")
+		return nil, FsMkdirOutput{}, failure.Errorf(failure.Invalid, "path is required")
 	}
 	out := FsMkdirOutput{Path: absPath(in.Path)}
 	if err := guard(ctx, in.Path); err != nil {
@@ -165,7 +166,7 @@ func (d *Deps) fsCopy(ctx context.Context, req *mcp.CallToolRequest, in FsCopyIn
 		return nil, FsCopyOutput{}, fmt.Errorf("%s is a directory; set recursive to copy it", in.Source)
 	}
 	if src.IsDir() && isWithin(in.Destination, in.Source) {
-		return nil, FsCopyOutput{}, errors.New("destination is inside the source directory")
+		return nil, FsCopyOutput{}, failure.Errorf(failure.Invalid, "destination is inside the source directory")
 	}
 	if dst, err := os.Lstat(in.Destination); err == nil && src.IsDir() && dst.IsDir() {
 		// Directory onto directory merges contents when overwrite is set.
@@ -209,10 +210,10 @@ type FsSymlinkOutput struct {
 // link is checked against the resolved path at the time of that write, as for links fs_copy makes.
 func (d *Deps) fsSymlink(ctx context.Context, _ *mcp.CallToolRequest, in FsSymlinkInput) (*mcp.CallToolResult, FsSymlinkOutput, error) {
 	if in.Path == "" || in.Target == "" {
-		return nil, FsSymlinkOutput{}, errors.New("path and target are required")
+		return nil, FsSymlinkOutput{}, failure.Errorf(failure.Invalid, "path and target are required")
 	}
 	if strings.ContainsRune(in.Target, 0) {
-		return nil, FsSymlinkOutput{}, errors.New("target cannot contain a NUL byte")
+		return nil, FsSymlinkOutput{}, failure.Errorf(failure.Invalid, "target cannot contain a NUL byte")
 	}
 	var err error
 	if in.Path, err = policy.CleanEntry(in.Path); err != nil {
@@ -267,7 +268,7 @@ type FsRemoveOutput struct {
 
 func (d *Deps) fsRemove(ctx context.Context, _ *mcp.CallToolRequest, in FsRemoveInput) (*mcp.CallToolResult, FsRemoveOutput, error) {
 	if in.Path == "" {
-		return nil, FsRemoveOutput{}, errors.New("path is required")
+		return nil, FsRemoveOutput{}, failure.Errorf(failure.Invalid, "path is required")
 	}
 	// Operate on the cleaned entry: "link/" would make the OS follow the link, while the policy check
 	// and protectedPath judge the link entry itself.
@@ -288,7 +289,7 @@ func (d *Deps) fsRemove(ctx context.Context, _ *mcp.CallToolRequest, in FsRemove
 		return nil, FsRemoveOutput{}, err
 	}
 	if protectedPath(out.Path) {
-		return nil, FsRemoveOutput{}, fmt.Errorf("refusing to remove %s (file system root or home directory)", out.Path)
+		return nil, FsRemoveOutput{}, failure.Errorf(failure.Denied, "refusing to remove %s (file system root or home directory)", out.Path)
 	}
 	out.Type = fswalk.Kind(info.Mode())
 	if err := guard(ctx, in.Path); err != nil {
@@ -327,7 +328,7 @@ func prepareDestination(dst string, overwrite, makeDirs bool) error {
 		return os.MkdirAll(parent, 0o755)
 	}
 	if info, err := os.Stat(parent); err != nil {
-		return fmt.Errorf("parent directory %s does not exist; set make_dirs to create it", parent)
+		return failure.Errorf(failure.Missing, "parent directory %s does not exist; set make_dirs to create it", parent)
 	} else if !info.IsDir() {
 		return fmt.Errorf("%s is not a directory", parent)
 	}

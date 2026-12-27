@@ -382,7 +382,7 @@ backscratcher session stop [--session NAME]
 backscratcher session list
 backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 backscratcher session approve [--session NAME]
-backscratcher call TOOL [--session NAME]... [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
+backscratcher call TOOL [--session NAME]... [--json FILE] [--quiet] [--json-errors] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
 backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
@@ -541,6 +541,18 @@ Table: compression のフィールド
 
 `session`、`call`、`tools` は結果を標準出力に出力します。標準出力を MCP の通信だけに使うのは `--mcp` と `bridge` です。
 
+## 接続診断と復旧の確認
+
+`backscratcher doctor --profile NAME` はプロファイルの読み込み、権限、引数を接続元だけで検査します。たとえば、`--remote-dns` なしで `--remote-dns-allow-host` を指定すると、`profile` の段階で失敗します。接続コマンドの起動可否やポートの空き状況は検査しません。
+
+`--connect` を加えると、設定したコマンドを起動し、MCP の初期化と `tools/list` の最終ページまでを 30 秒以内に確認します。認証、起動時の初期化、ネットワーク設定が実行されるため、信頼できる設定を使ってください。ツール呼び出しや常駐セッションの作成は行いません。標準出力には段階ごとの結果 (`ok`、`failed`、`skipped`) と取得したツール数を出力します。終了コードは正常 0、失敗 1、使い方の誤り 2、接続喪失 4、割り込み 5 です。
+
+転送が有効なら、読み取り専用でも `transfer_push` の `dry_run=true` が使えます。`would-send` は差分からの予測であり、書き込み権限や空き容量は保証しません。実転送は操作ごとの検査を受けるため、`failed` と `files` を確認してください。`--no-transfer` で転送を無効にできます。
+
+監査の `reapplied` に `env_init` を含めるのは適用を確認できたときだけです。
+
+`session status` の `environment_recovery` は直近に完了した再接続の結果です。初回 (再接続前) は省略され、`reconnecting` の間は完了を待ちます。保存した設定がなければ `not_needed`、`env_init` がエラーなく `applied=true` を返せば `applied`、それ以外は `failed` です。`ready` でも環境が戻っていない場合があります。警告、監査ログ、`sys_get_info` の `session_env` で現在の状態を確認し、必要に応じて `env_init` を実行してください。手動の設定で復旧記録は変わりません。成功した最後の設定だけを保存し、`env_clear` が成功すると消去します。
+
 ## 接続先のプロファイル (profile)
 
 接続先ごとの `bridge` の起動方法 (経路、接続元のオプション、接続先のオプション) を 1 つの JSON ファイルに書いて名前を付け、`--profile` で使います。長い `COMMAND` と起動オプションを、`bridge`、`session start`、[登録コマンド](#登録コマンドの生成-register) で繰り返さずに済みます。
@@ -614,6 +626,7 @@ Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
+| 診断、復旧判定 | 検証済 | 自動テスト (WSL、Oracle Linux 8.10、amd64、glibc 2.28、Go 1.27.5) |
 | 接続元の監査ログ: 各操作の記録の項目、秘密の値の伏せ字、`--no-log`、`--log-file`、書き込みの失敗での継続、中継するだけの呼び出しを記録しないこと、`session approve` の答えの記録 | 検証済 | 自動テスト (`internal/bridge`、`internal/session`、`internal/audit`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)、Go 1.27.5) |
 | チャネルの圧縮: 各レベルの交渉、`--compress off`、接続先の `--no-compress`、`compression` を返さない旧版の接続先と送らない旧版の `bridge`、知らないレベルと共通の方式がない場合、`MCP`・`MCP_PART`・`DATA` の往復、しきい値と縮まないフレーム、`flagCompressed` の不正 (未交渉、対象外の種類、展開後の上限、壊れたペイロード)、回線のバイト数と展開後のバイト数の数え方、標準エラーの行、`session status` の `compression` (再接続の後の合計を含む)、`--compress` の値の検査 | 検証済 | 自動テスト (`internal/channel`、`internal/bridge`、`internal/session`、`cmd/backscratcher`。`backscratcher` の実プロセスどうしの接続を含む)。Linux (WSL2、amd64、Go 1.27.5) |
 | 転送結果の省略 (`would-delete` の行 501 件が `truncated: true` と 500 行になり、`deleted` が 501 を数えること) | 検証済 | 自動テスト (`internal/bridge`)。Linux (amd64)、Go 1.27.5 |

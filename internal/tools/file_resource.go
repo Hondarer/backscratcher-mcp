@@ -18,6 +18,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
@@ -48,14 +49,14 @@ var fileMIME = map[string]string{
 func FileResourcePath(uri string) (string, error) {
 	rest, ok := strings.CutPrefix(uri, FileResourcePrefix)
 	if !ok {
-		return "", fmt.Errorf("not a file resource URI: %s", uri)
+		return "", failure.Errorf(failure.Invalid, "not a file resource URI: %s", uri)
 	}
 	p, err := url.PathUnescape(rest)
 	if err != nil {
 		return "", fmt.Errorf("bad escape in the URI: %w", err)
 	}
 	if p == "" || strings.ContainsRune(p, 0) || !filepath.IsAbs(p) {
-		return "", fmt.Errorf("the path must be absolute (got %q)", p)
+		return "", failure.Errorf(failure.Invalid, "the path must be absolute (got %q)", p)
 	}
 	return p, nil
 }
@@ -104,7 +105,7 @@ func (d *Deps) readFileResource(ctx context.Context, req *mcp.ReadResourceReques
 	res, err := d.fileResource(ctx, req, uri)
 	if err != nil && (d.Proxy != nil || d.Policy.Redacting()) {
 		if masked := d.redact(err.Error()); masked != err.Error() {
-			err = errors.New(masked)
+			err = failure.Cause(err).Wrap(errors.New(masked))
 			d.event(ctx, req, logEvent{kind: EventRedaction, level: "info", tool: resourceReadName, message: "text in the error matched a redaction pattern and was replaced"})
 		}
 	}
@@ -123,7 +124,7 @@ func (d *Deps) fileResource(ctx context.Context, req *mcp.ReadResourceRequest, u
 		return nil, err
 	}
 	if d.Policy.NeedsConfirm(policy.Tool{Name: "fs_read", Group: groupFiles, ReadOnly: true}) {
-		err := errors.New("policy: fs_read requires confirmation by the user (--confirm), which a resource read cannot ask for; use the fs_read tool")
+		err := failure.Errorf(failure.Denied, "policy: fs_read requires confirmation by the user (--confirm), which a resource read cannot ask for; use the fs_read tool")
 		d.event(ctx, req, logEvent{kind: EventPolicyDenied, level: "warning", tool: resourceReadName, message: err.Error()})
 		return nil, err
 	}

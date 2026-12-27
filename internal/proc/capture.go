@@ -1,6 +1,8 @@
 package proc
 
-import "fmt"
+import (
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
+)
 
 // WrapCapture runs a before capture, the setup command, and an after capture in the same shell.
 // cmd's && associativity makes the after capture depend on the whole setup line's exit status, and
@@ -9,7 +11,7 @@ import "fmt"
 func WrapCapture(shell, line string) (string, error) {
 	family, ok := familyOf(shell)
 	if !ok {
-		return "", fmt.Errorf("shell %q is not supported for environment capture", shell)
+		return "", failure.Errorf(failure.Invalid, "shell %q is not supported for environment capture", shell)
 	}
 	switch family {
 	case FamilyCmd:

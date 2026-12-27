@@ -181,12 +181,17 @@ Figure: 子プロセスの環境変数の適用順
 
 操作ログには `session_env_init` と `session_env_clear` が記録されます。初期化の記録には起点 (`source`: `startup` または `env_init`)、シェル、成否、変数名または失敗理由が含まれます。環境変数の値と起動時の初期化のコマンド文字列は記録しません。ただし、`env_init` のコマンドは通常の `tool_call` 引数として記録されるため、秘密の値をコマンド文字列に含めないでください。
 
+## 再接続時の環境
+
+`session status` の `environment_recovery` は直近に完了した再接続の結果です。初回 (再接続前) は省略され、`reconnecting` の間は完了を待ちます。保存した設定がなければ `not_needed`、`env_init` がエラーなく `applied=true` を返せば `applied`、それ以外は `failed` です。`ready` でも環境が戻っていない場合があります。警告、監査ログ、`sys_get_info` の `session_env` で現在の状態を確認し、必要に応じて `env_init` を実行してください。手動の設定で復旧記録は変わりません。成功した最後の設定だけを保存し、`env_clear` が成功すると消去します。
+
 ## 検証済みの範囲
 
 Table: セッション環境の検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
+| 再接続時の環境の再適用 | 検証済 | 自動テスト (WSL、Oracle Linux 8.10、amd64、glibc 2.28、Go 1.27.5) |
 | 自動テスト (Windows) | 検証済 | Windows 11 x86_64 で `go test ./...` を実行 (Windows PowerShell 5.1 と pwsh 7.7 のセッション環境テストを含む) |
 | 自動テスト (Linux) | 検証済 | Linux/amd64 向けテスト バイナリ (`CGO_ENABLED=0`) を WSL 上の Oracle Linux 8 x86_64 で実行 |
 | CI (Ubuntu、Windows、macOS) | 検証済 | GitHub Actions: `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 macOS) で `go test ./...` を実行 (`ubuntu-latest` は `go test -race ./...` も実行) |

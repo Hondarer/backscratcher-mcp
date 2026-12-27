@@ -15,6 +15,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // Waits between reconnect attempts: the first, doubled after each failed attempt up to the longest.
@@ -27,7 +28,7 @@ var (
 
 // errReconnecting is the error of a call made while the connection to the target is being
 // re-established. The call is not waited for; the agent retries it.
-var errReconnecting = errors.New("target disconnected; reconnecting (the connection to the target was lost and is being re-established; retry shortly; jobs that were running on the target do not survive a reconnect)")
+var errReconnecting = (failure.Info{Code: failure.Reconnecting, Retry: "yes"}).Wrap(errors.New("target disconnected; reconnecting (the connection to the target was lost and is being re-established; retry shortly; jobs that were running on the target do not survive a reconnect)"))
 
 // jobHint is added to the error of a job that is not found once the connection has been
 // re-established: its process on the target ended with the old connection.
@@ -121,7 +122,7 @@ func (rc *reconnector) recover(ctx context.Context, old *mcp.ClientSession, lost
 	deadline := began.Add(rc.opt.ReconnectTimeout)
 	rc.reconnecting.Store(true)
 	if r.local.Reconnecting != nil {
-		r.local.Reconnecting(true)
+		r.local.Reconnecting(true, "")
 	}
 	r.mu.Lock()
 	r.lost = true
@@ -144,7 +145,8 @@ func (rc *reconnector) recover(ctx context.Context, old *mcp.ClientSession, lost
 		// attempt cannot be used. A timer cancels the attempt at the deadline instead.
 		actx, cancel := context.WithCancel(ctx)
 		timer := time.AfterFunc(time.Until(deadline), cancel)
-		cs, applied, err := rc.attempt(actx)
+		recovery := "not_needed"
+		cs, applied, err := rc.attempt(actx, &recovery)
 		if err != nil || !timer.Stop() {
 			cancel()
 			if err == nil {
@@ -165,9 +167,12 @@ func (rc *reconnector) recover(ctx context.Context, old *mcp.ClientSession, lost
 			rc.reconnects.Add(1)
 			rc.reconnecting.Store(false)
 			if r.local.Reconnecting != nil {
-				r.local.Reconnecting(false)
+				r.local.Reconnecting(false, recovery)
 			}
-			r.record("reconnect", map[string]any{"attempts": attempt}, began, nil, map[string]any{"reapplied": applied})
+			r.record("reconnect", map[string]any{"attempts": attempt}, began, nil, map[string]any{"reapplied": applied, "environment_recovery": recovery})
+			if recovery == "failed" {
+				rc.warn("env_init was not applied after reconnecting; check the environment before running commands")
+			}
 			rc.warn(fmt.Sprintf("reconnected to the target after %s (%d attempt(s)); jobs that were running on the target do not survive", time.Since(began).Round(time.Millisecond), attempt))
 			return nil
 		}
@@ -195,7 +200,7 @@ func (rc *reconnector) giveUp(began time.Time, attempts int, why error) error {
 // channel negotiation attaches and listens again (the manager skips a forward that cannot listen
 // and reports it); the transfers move to the new channel; the last successful env_init is called
 // again. applied names what was re-applied, in that order.
-func (rc *reconnector) attempt(ctx context.Context) (*mcp.ClientSession, []string, error) {
+func (rc *reconnector) attempt(ctx context.Context, recovery *string) (*mcp.ClientSession, []string, error) {
 	r := rc.r
 	redial := rc.opt.Redial
 	if redial == nil {
@@ -252,35 +257,21 @@ func (rc *reconnector) attempt(ctx context.Context) (*mcp.ClientSession, []strin
 	rc.mu.Unlock()
 	if env != nil {
 		// A failure is reported and does not end the reconnect: the session works without it.
-		if res, err := cs.CallTool(ctx, env); err != nil || res.IsError {
-			log.Printf("bridge: env_init could not be applied again after reconnecting: %v", firstNonNil(err, resultError(res)))
+		res, err := cs.CallTool(ctx, env)
+		if err != nil {
+			if cs.Ping(ctx, &mcp.PingParams{}) != nil {
+				return nil, nil, errors.New("lost connection during environment recovery")
+			}
+		}
+		if err != nil || !envApplied(res) {
+			*recovery = "failed"
 		} else {
+			*recovery = "applied"
 			applied = append(applied, "env_init")
 		}
 	}
 	ok = true
 	return cs, applied, nil
-}
-
-func firstNonNil(errs ...error) error {
-	for _, err := range errs {
-		if err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func resultError(res *mcp.CallToolResult) error {
-	if res == nil || !res.IsError {
-		return nil
-	}
-	for _, c := range res.Content {
-		if t, ok := c.(*mcp.TextContent); ok {
-			return errors.New(t.Text)
-		}
-	}
-	return errors.New("the tool reported an error")
 }
 
 // after post-processes the outcome of a call that went to the target: it remembers env_init, turns
@@ -289,7 +280,7 @@ func resultError(res *mcp.CallToolResult) error {
 func (rc *reconnector) after(ctx context.Context, p *mcp.CallToolParams, res *mcp.CallToolResult, err error) (*mcp.CallToolResult, error) {
 	if err != nil {
 		if ctx.Err() == nil && (rc.active() || errors.Is(err, mcp.ErrConnectionClosed)) {
-			return nil, errReconnecting
+			return nil, failure.Uncertain(failure.Reconnecting).Wrap(errReconnecting)
 		}
 		if rc.reconnects.Load() > 0 && jobNotFound.MatchString(err.Error()) {
 			return nil, fmt.Errorf("%w%s", err, jobHint)
@@ -320,6 +311,9 @@ func (rc *reconnector) after(ctx context.Context, p *mcp.CallToolParams, res *mc
 
 // envApplied reports whether an env_init result says the session environment was applied.
 func envApplied(res *mcp.CallToolResult) bool {
+	if res == nil || res.IsError {
+		return false
+	}
 	m, ok := res.StructuredContent.(map[string]any)
 	if !ok {
 		return false

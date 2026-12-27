@@ -8,7 +8,6 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -18,6 +17,7 @@ import (
 	"time"
 	"unicode/utf16"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/limit"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
@@ -77,7 +77,7 @@ func Command(ctx context.Context, spec Spec, defaultShell string) (*exec.Cmd, er
 	var cmd *exec.Cmd
 	switch {
 	case len(spec.Argv) > 0 && spec.Command != "":
-		return nil, errors.New("command and argv are mutually exclusive")
+		return nil, failure.Errorf(failure.Invalid, "command and argv are mutually exclusive")
 	case len(spec.Argv) > 0:
 		// exec.Command resolves argv[0] with the parent PATH. Resolve it again below using cmd.Env
 		// because session environment changes (including PATH) must affect direct child execution.
@@ -92,7 +92,7 @@ func Command(ctx context.Context, spec Spec, defaultShell string) (*exec.Cmd, er
 			return nil, err
 		}
 	default:
-		return nil, errors.New("either command or argv is required")
+		return nil, failure.Errorf(failure.Invalid, "either command or argv is required")
 	}
 	cmd.Dir = spec.Dir
 	cmd.Env = Environment(spec)
@@ -124,12 +124,12 @@ func verifyTrusted(argv0, resolved, trustedPath string) error {
 	}
 	trusted, err := lookupPath(name, env)
 	if err != nil && !errors.Is(err, exec.ErrDot) {
-		return fmt.Errorf("policy: %q is not found in the trusted PATH (%v)", argv0, err)
+		return failure.Errorf(failure.Denied, "policy: %q is not found in the trusted PATH (%v)", argv0, err)
 	}
 	a, errA := os.Stat(resolved)
 	b, errB := os.Stat(trusted)
 	if errA != nil || errB != nil || !os.SameFile(a, b) {
-		return fmt.Errorf("policy: %q resolves to %s, which is not the program %s that the trusted PATH finds", argv0, resolved, trusted)
+		return failure.Errorf(failure.Denied, "policy: %q resolves to %s, which is not the program %s that the trusted PATH finds", argv0, resolved, trusted)
 	}
 	return nil
 }

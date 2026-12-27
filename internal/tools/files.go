@@ -152,10 +152,11 @@ type FsListInput struct {
 
 // FsListOutput is the output of fs_list.
 type FsListOutput struct {
-	Path       string  `json:"path"`
-	Entries    []Entry `json:"entries"`
-	Truncated  bool    `json:"truncated,omitempty" jsonschema:"stopped at max_entries or the output limit; continue with offset=next_offset"`
-	NextOffset int     `json:"next_offset,omitempty" jsonschema:"offset of the first entry not returned (only when truncated)"`
+	Path            string  `json:"path"`
+	Entries         []Entry `json:"entries"`
+	PageLimitReason string  `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool    `json:"truncated,omitempty" jsonschema:"stopped at max_entries or the output limit; continue with offset=next_offset"`
+	NextOffset      int     `json:"next_offset,omitempty" jsonschema:"offset of the first entry not returned (only when truncated)"`
 }
 
 // listBatch is how many directory entries readDirContext reads between checks of ctx.
@@ -224,6 +225,7 @@ func (d *Deps) fsList(ctx context.Context, _ *mcp.CallToolRequest, in FsListInpu
 			out.Entries = append(out.Entries, entry)
 		}
 	}
+	out.PageLimitReason = pg.reason
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }

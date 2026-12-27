@@ -36,14 +36,17 @@ type ManifestLink struct {
 // (FIFOs, sockets, devices, Windows junctions). All three are empty with include or a file root.
 // All entries share one sequence in walk order for max_files, the output limit and pagination.
 type FsManifestOutput struct {
-	Root       string          `json:"root"`
-	Files      []ManifestEntry `json:"files"`
-	Dirs       []string        `json:"dirs" jsonschema:"directories below root, relative to root with forward slashes; empty with include or a file root"`
-	Links      []ManifestLink  `json:"links" jsonschema:"symbolic links below root, excluding junctions; empty with include or a file root"`
-	Others     []string        `json:"others" jsonschema:"entries below root that are not regular files, directories or symbolic links (FIFOs, sockets, devices, Windows junctions), relative to root with forward slashes; empty with include or a file root"`
-	Skipped    int             `json:"skipped,omitempty" jsonschema:"number of unreadable entries, including links whose text could not be read"`
-	Truncated  bool            `json:"truncated,omitempty" jsonschema:"stopped at max_files or the output limit (files, dirs, links and others may be cut); continue with offset=next_offset"`
-	NextOffset int             `json:"next_offset,omitempty" jsonschema:"offset of the first entry (file, directory, link or other) not returned (only when truncated)"`
+	Root            string          `json:"root"`
+	Files           []ManifestEntry `json:"files"`
+	Dirs            []string        `json:"dirs" jsonschema:"directories below root, relative to root with forward slashes; empty with include or a file root"`
+	Links           []ManifestLink  `json:"links" jsonschema:"symbolic links below root, excluding junctions; empty with include or a file root"`
+	Others          []string        `json:"others" jsonschema:"entries below root that are not regular files, directories or symbolic links (FIFOs, sockets, devices, Windows junctions), relative to root with forward slashes; empty with include or a file root"`
+	Skipped         int             `json:"skipped,omitempty" jsonschema:"number of unreadable entries, including links whose text could not be read"`
+	NextCursor      string          `json:"next_cursor,omitempty" jsonschema:"opaque position for the next page on the same target process"`
+	CursorWarning   string          `json:"cursor_warning,omitempty" jsonschema:"position_changed when the previous position changed or disappeared"`
+	PageLimitReason string          `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool            `json:"truncated,omitempty" jsonschema:"stopped at max_files or the output limit (files, dirs, links and others may be cut); continue with offset=next_offset"`
+	NextOffset      int             `json:"next_offset,omitempty" jsonschema:"offset of the first entry (file, directory, link or other) not returned (only when truncated)"`
 }
 
 // HashFile returns the size and hex SHA-256 of the file at path, the digest ManifestEntry.SHA256

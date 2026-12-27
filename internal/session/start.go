@@ -117,13 +117,14 @@ func serve(ctx context.Context, opt serveOptions) error {
 	s.stop = cancel
 	go s.accept(ctx)
 
-	local := bridge.Local{Confirm: refuseConfirm, Reconnecting: func(reconnecting bool) {
+	local := bridge.Local{Confirm: refuseConfirm, Reconnecting: func(reconnecting bool, recovery string) {
 		// session status shows reconnecting while the connection to the target is re-established.
 		s.mu.Lock()
 		if reconnecting {
 			s.state.State = "reconnecting"
 		} else {
 			s.state.State = "ready"
+			s.state.EnvironmentRecovery = recovery
 		}
 		s.mu.Unlock()
 		s.writeState(statePath)

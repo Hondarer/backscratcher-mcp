@@ -382,7 +382,7 @@ backscratcher session stop [--session NAME]
 backscratcher session list
 backscratcher session logs [--session NAME] [--previous] [--tail N] [--follow]
 backscratcher session approve [--session NAME]
-backscratcher call TOOL [--session NAME]... [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
+backscratcher call TOOL [--session NAME]... [--json FILE] [--quiet] [--json-errors] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
 backscratcher tools [--session NAME] [--schema] [--instructions] [TOOL ...]
 ```
 
@@ -541,6 +541,18 @@ Table: Fields of compression
 
 `session`, `call` and `tools` print their results to standard output. Only `--mcp` and `bridge` reserve standard output for MCP messages.
 
+## Connection diagnostics and recovery
+
+`backscratcher doctor --profile NAME` checks the profile, permissions and arguments locally. For example, specifying `--remote-dns-allow-host` without `--remote-dns` fails at the `profile` stage. The offline check skips command startup and port availability checks.
+
+Adding `--connect` starts the command, initializes MCP and reads all pages of `tools/list` within 30 seconds. Use a trusted profile because authentication, startup actions and network settings take effect. The probe makes no tool calls and creates no persistent session. Standard output shows `ok`, `failed` or `skipped` per stage and the tool count. Exit codes are 0 for success, 1 for failure, 2 for usage, 4 for connection loss and 5 for interruption.
+
+When transfers are enabled, `transfer_push` accepts `dry_run=true` even on a read-only target. `would-send` predicts a difference and guarantees neither permission nor space. Actual writes undergo individual checks. Inspect `failed` and `files`. Use `--no-transfer` to disable transfers.
+
+The audit field `reapplied` includes `env_init` only on confirmed application.
+
+The `environment_recovery` field of `session status` reports the last completed reconnect. It is initially absent. Wait while `reconnecting`. It is `not_needed` without saved settings, `applied` when `env_init` returns `applied=true` without an error, and `failed` otherwise. Even when `ready`, check warnings, the audit log and `session_env` in `sys_get_info` before rerunning `env_init` if needed. Manual setup leaves this record intact. Only the last successful setup is saved. A successful `env_clear` removes it.
+
 ## Connection profiles (profile)
 
 A profile is one JSON file that names how `bridge` is started for a target (the route, the local options and the target options). With `--profile`, `bridge`, `session start` and the [registration command](#generating-registration-commands-register) do not repeat a long `COMMAND` and its startup options.
@@ -614,6 +626,7 @@ Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
+| Diagnostics and recovery decisions | Verified | Automated tests (WSL, Oracle Linux 8.10, amd64, glibc 2.28, Go 1.27.5) |
 | Local audit log: the fields of each operation, masking of secret values, `--no-log`, `--log-file`, continuing after a write failure, not recording relayed calls, recording the answer of `session approve` | Verified | Automated tests (`internal/bridge`, `internal/session`, `internal/audit`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS), Go 1.27.5) |
 | Channel compression: negotiation at each level, `--compress off`, the target's `--no-compress`, an older target that returns no `compression` and an older `bridge` that sends none, an unknown level and no common method, round trips of `MCP`, `MCP_PART` and `DATA`, the threshold and frames that do not shrink, invalid `flagCompressed` (not negotiated, a frame type that cannot carry it, the decompressed limit, a corrupt payload), the counting of wire bytes and of decompressed bytes, the line on standard error, `compression` in `session status` (including the total after a reconnect), checking of the `--compress` value | Verified | Automated tests (`internal/channel`, `internal/bridge`, `internal/session`, `cmd/backscratcher`, including a connection between real `backscratcher` processes). Linux (WSL2, amd64, Go 1.27.5) |
 | Omission of transfer result rows (501 `would-delete` rows giving `truncated: true`, 500 rows, and `deleted` of 501) | Verified | Automated test (`internal/bridge`). Linux (amd64), Go 1.27.5 |

@@ -3,7 +3,6 @@ package tools
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"regexp"
 	"runtime"
@@ -14,6 +13,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
@@ -119,7 +119,7 @@ type ProcKillOutput struct {
 
 func (d *Deps) procKill(ctx context.Context, _ *mcp.CallToolRequest, in ProcKillInput) (*mcp.CallToolResult, ProcKillOutput, error) {
 	if in.PID <= 0 {
-		return nil, ProcKillOutput{}, errors.New("pid is required")
+		return nil, ProcKillOutput{}, failure.Errorf(failure.Invalid, "pid is required")
 	}
 	sig := in.Signal
 	if sig == "" {
@@ -172,9 +172,10 @@ type Service struct {
 
 // SvcListOutput is the output of svc_list.
 type SvcListOutput struct {
-	Services   []Service `json:"services"`
-	Truncated  bool      `json:"truncated,omitempty" jsonschema:"stopped at 2000 services or the output limit; continue with offset=next_offset"`
-	NextOffset int       `json:"next_offset,omitempty" jsonschema:"offset of the first service not returned (only when truncated)"`
+	Services        []Service `json:"services"`
+	PageLimitReason string    `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool      `json:"truncated,omitempty" jsonschema:"stopped at 2000 services or the output limit; continue with offset=next_offset"`
+	NextOffset      int       `json:"next_offset,omitempty" jsonschema:"offset of the first service not returned (only when truncated)"`
 }
 
 func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListInput) (*mcp.CallToolResult, SvcListOutput, error) {
@@ -183,7 +184,7 @@ func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListIn
 	}
 	state := cmp.Or(in.State, "all")
 	if !slices.Contains(svcListStates, state) {
-		return nil, SvcListOutput{}, fmt.Errorf("unknown state %q (use one of %s)", in.State, strings.Join(svcListStates, ", "))
+		return nil, SvcListOutput{}, failure.Errorf(failure.Invalid, "unknown state %q (use one of %s)", in.State, strings.Join(svcListStates, ", "))
 	}
 	all, err := listServices(ctx, d, in.User)
 	if err != nil {
@@ -201,7 +202,7 @@ func (d *Deps) svcList(ctx context.Context, _ *mcp.CallToolRequest, in SvcListIn
 		matched = append(matched, s)
 	}
 	var out SvcListOutput
-	out.Services, out.Truncated, out.NextOffset = pageSlice(matched, in.Offset, 2000, d.Cfg.MaxOutputBytes)
+	out.Services, out.Truncated, out.NextOffset, out.PageLimitReason = pageSlice(matched, in.Offset, 2000, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }
 
@@ -221,7 +222,7 @@ type SvcStatusOutput struct {
 
 func (d *Deps) svcStatus(ctx context.Context, _ *mcp.CallToolRequest, in SvcStatusInput) (*mcp.CallToolResult, SvcStatusOutput, error) {
 	if in.Name == "" {
-		return nil, SvcStatusOutput{}, errors.New("name is required")
+		return nil, SvcStatusOutput{}, failure.Errorf(failure.Invalid, "name is required")
 	}
 	out, err := controlService(ctx, d, SvcControlInput{Name: in.Name, User: in.User, Sudo: in.Sudo}, "status", d.Cfg.DefaultTimeout)
 	if err != nil {
@@ -259,13 +260,13 @@ func (d *Deps) svcControl(ctx context.Context, _ *mcp.CallToolRequest, in SvcCon
 	actions := strings.Join(serviceActions, ", ")
 	switch {
 	case in.Action == "" || in.Action == "status":
-		return nil, SvcControlOutput{}, fmt.Errorf("action is required (%s); to look at a service, use svc_status", actions)
+		return nil, SvcControlOutput{}, failure.Errorf(failure.Invalid, "action is required (%s); to look at a service, use svc_status", actions)
 	case !slices.Contains(serviceActions, in.Action):
-		return nil, SvcControlOutput{}, fmt.Errorf("unknown action %q on %s (use %s)", in.Action, runtime.GOOS, actions)
+		return nil, SvcControlOutput{}, failure.Errorf(failure.Invalid, "unknown action %q on %s (use %s)", in.Action, runtime.GOOS, actions)
 	case in.Action == "daemon-reload" && in.Name != "":
-		return nil, SvcControlOutput{}, errors.New("daemon-reload applies to all units; leave name empty")
+		return nil, SvcControlOutput{}, failure.Errorf(failure.Invalid, "daemon-reload applies to all units; leave name empty")
 	case in.Action != "daemon-reload" && in.Name == "":
-		return nil, SvcControlOutput{}, errors.New("name is required")
+		return nil, SvcControlOutput{}, failure.Errorf(failure.Invalid, "name is required")
 	}
 	out, err := controlService(ctx, d, in, in.Action, wait)
 	if err != nil {
@@ -275,7 +276,7 @@ func (d *Deps) svcControl(ctx context.Context, _ *mcp.CallToolRequest, in SvcCon
 }
 
 // errAdminUnsupported is the error of the administrative tools on other OSes.
-var errAdminUnsupported = errors.New("this tool is supported on Linux and Windows; use exec_run with the OS commands instead")
+var errAdminUnsupported = failure.Errorf(failure.Unsupported, "this tool is supported on Linux and Windows; use exec_run with the OS commands instead")
 
 // ---- log_query ----
 
@@ -398,13 +399,13 @@ func newFieldSet(fields []string) (*fieldSet, error) {
 		return nil, nil
 	}
 	if len(fields) > maxLogFields {
-		return nil, fmt.Errorf("fields has %d names; at most %d", len(fields), maxLogFields)
+		return nil, failure.Errorf(failure.Invalid, "fields has %d names; at most %d", len(fields), maxLogFields)
 	}
 	fs := &fieldSet{names: map[string]bool{}}
 	for _, f := range fields {
 		switch {
 		case f == "":
-			return nil, errors.New("fields must not contain an empty name")
+			return nil, failure.Errorf(failure.Invalid, "fields must not contain an empty name")
 		case f == "*":
 			fs.all = true
 		default:
@@ -518,11 +519,12 @@ type Disk struct {
 type DiskListOutput struct {
 	Disks []Disk `json:"disks"`
 	// Devices is present (even when empty) only with io_stats on the first page.
-	Devices      *[]DiskDevice `json:"devices,omitempty" jsonschema:"block devices with cumulative I/O counters; with sample_ms also rates (Linux: /proc/diskstats; Windows: physical drives)"`
-	IOStatsError string        `json:"io_stats_error,omitempty" jsonschema:"why devices is empty"`
-	SampledMS    int64         `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only when devices were sampled"`
-	Truncated    bool          `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
-	NextOffset   int           `json:"next_offset,omitempty" jsonschema:"offset of the first file system not returned (only when truncated)"`
+	Devices         *[]DiskDevice `json:"devices,omitempty" jsonschema:"block devices with cumulative I/O counters; with sample_ms also rates (Linux: /proc/diskstats; Windows: physical drives)"`
+	IOStatsError    string        `json:"io_stats_error,omitempty" jsonschema:"why devices is empty"`
+	SampledMS       int64         `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only when devices were sampled"`
+	PageLimitReason string        `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool          `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
+	NextOffset      int           `json:"next_offset,omitempty" jsonschema:"offset of the first file system not returned (only when truncated)"`
 }
 
 // diskUsedPercent is the used percentage as df reports it: used / (used + avail) * 100, rounded to
@@ -544,7 +546,7 @@ func (d *Deps) diskList(ctx context.Context, _ *mcp.CallToolRequest, in DiskList
 		return nil, DiskListOutput{}, err
 	}
 	if in.SampleMS > 0 && !in.IOStats {
-		return nil, DiskListOutput{}, errors.New("sample_ms requires io_stats")
+		return nil, DiskListOutput{}, failure.Errorf(failure.Invalid, "sample_ms requires io_stats")
 	}
 	disks, err := listDisks(in.All)
 	if err != nil {
@@ -556,7 +558,7 @@ func (d *Deps) diskList(ctx context.Context, _ *mcp.CallToolRequest, in DiskList
 		dk.Total, dk.Free = bytesize.Format(dk.TotalBytes), bytesize.Format(dk.FreeBytes)
 	}
 	var out DiskListOutput
-	out.Disks, out.Truncated, out.NextOffset = pageSlice(disks, in.Offset, 0, d.Cfg.MaxOutputBytes)
+	out.Disks, out.Truncated, out.NextOffset, out.PageLimitReason = pageSlice(disks, in.Offset, 0, d.Cfg.MaxOutputBytes)
 	if in.IOStats && in.Offset == 0 {
 		devices := []DiskDevice{}
 		if in.SampleMS > 0 {

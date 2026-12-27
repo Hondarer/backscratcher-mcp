@@ -1,8 +1,9 @@
 package tools
 
 import (
-	"fmt"
 	"regexp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // compileGrep compiles the grep argument of a tool. An empty pattern gives nil (no filter). Unless
@@ -16,7 +17,7 @@ func compileGrep(pattern string, caseSensitive bool) (*regexp.Regexp, error) {
 	}
 	re, err := regexp.Compile(pattern)
 	if err != nil {
-		return nil, fmt.Errorf("invalid grep (Go RE2 syntax): %w", err)
+		return nil, failure.Errorf(failure.Invalid, "invalid grep (Go RE2 syntax): %w", err)
 	}
 	return re, nil
 }

@@ -33,7 +33,7 @@ backscratcher connect [options] -H PROXY HOST PORT   (接続元、ssh の ProxyC
 backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (接続元、SSH のパスワードの保存)
 backscratcher ssh|scp [引数...]                     (接続元、保存したパスワードを使う ssh・scp)
 backscratcher session start|status|stop|list|approve|logs [...]  (接続元、MCP を使わないエージェント向けのセッション)
-backscratcher call TOOL [--session NAME]... [--pretty] [--field KEY] [KEY=VALUE ...]  (接続元、セッションのツールの呼び出し)
+backscratcher call TOOL [--session NAME]... [--json-errors] [--pretty] [--field KEY] [KEY=VALUE ...]  (接続元、セッションのツールの呼び出し)
 backscratcher tools [--schema] [TOOL ...]           (接続元、セッションのツールの一覧)
 backscratcher args encode|decode [...]              (接続元と接続先、--args-b64 の値の作成と確認)
 backscratcher profile list|show|dir [NAME]          (接続元、接続先のプロファイル)
@@ -566,12 +566,37 @@ Table: 操作ログで置き換える値
 
 `command` と `argv` はそのまま記録されます。`net_request_http` の URL も、上のユーザー情報とクエリの値以外はそのまま記録されます。パスワードやトークン等の機密値はコマンド ラインや URL に含めず、`stdin` や `headers` 等で渡してください。
 
+## 呼び出しの失敗と再試行
+
+`backscratcher call TOOL --json-errors` は通常の進捗とログを抑えます。`--json-errors=1` や `--json-errors=true` でも有効にできます。`--` の後や別のオプションの値にある `--json-errors` は出力形式を変えません。
+
+単一の失敗や実行前の失敗は、標準エラーに `error`、`code`、`retry` を持つ JSON を 1 行だけ出力します。複数の事前検査の詳細は `sessions` に入ります。実行後の個別失敗は、標準出力のセッションごとの値に含めます。`--field` は成功時の値に、`--pretty` は標準出力に適用します。終了コードは変わりません。`exec_run` 内のコマンドの終了コードは結果の `exit_code` で確認します。
+
+MCP の `isError` では `_meta` の `backscratcher/error`、捕捉可能な JSON-RPC エラーでは `data` の同じキー、`batch_call` では失敗した各項目に `code` と `retry` が入ります。`retry=yes` は送信前の一時的な拒否など、回復後に再送できる場合です。`no` は入力や権限、対象の再確認が必要です。`unknown` は送信後の切断などで再送の安全性が不明なため、まず実行状態を確認してください。自動再送はしません。
+
+Table: 原因コード
+
+| コード | 意味 |
+| --- | --- |
+| `INVALID_ARGUMENT` | 引数不正 |
+| `TOOL_DISABLED` | 公開設定による除外 |
+| `UNSUPPORTED_OS` | OS が非対応 |
+| `POLICY_DENIED` | 操作制限による拒否 |
+| `RECONNECTING` | 再接続中 |
+| `DISCONNECTED` | 接続喪失 |
+| `TIMEOUT` | 時間切れ |
+| `FILE_CHANGED` | ファイルの照合不一致 |
+| `TARGET_NOT_FOUND` | 対象なし |
+| `OUTPUT_LIMIT` | 出力上限による失敗 |
+| `UNKNOWN` | 原因不明 |
+
 ## 検証済みの範囲
 
 Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
+| 原因と再試行の伝達 | 検証済 | 自動テスト (WSL、Oracle Linux 8.10、amd64、glibc 2.28、Go 1.27.5) |
 | 既定の読み取り専用 (`--allow-write` なしでの変更系ツールの非公開、書き込みの転送のエラー、`net_request_http` と `net_exchange` の制限、`instructions` の案内、`restrictions` と `help_get` の表示)、`--allow-write` でのツールの公開と `--tools`・`--allow-path`・`--confirm` との組み合わせ | 検証済 | 自動テスト (`go test ./cmd/backscratcher ./internal/policy ./internal/server ./internal/transfer ./internal/bridge`)。Linux (amd64) |
 | 全パッケージの単体・結合テスト (起動オプション、ポリシー、ツール、セッション環境、操作ログ、bridge、session、CLI) | 検証済 | 自動テスト (`go test ./...`)。CI (GitHub Actions の `ubuntu-latest`、`ubuntu-24.04-arm` (arm64 の Linux)、`windows-latest` (Windows Server 2025)、`macos-latest` (`macos-26-arm64`、arm64)、`macos-26-intel` (amd64 の macOS)。`ubuntu-latest` は `-race` を含む) |
 | `--deny-private` (既定は制限しない)、操作ログの `session_id` と `pid`、`call_id`、`result`、`--log-max-bytes` による当日の切り替え、所有者だけのファイル権限 | 検証済 | 自動テスト (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`)。CI の行列は上の行と同じ |

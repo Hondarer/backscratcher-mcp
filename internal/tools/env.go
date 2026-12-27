@@ -13,6 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	"github.com/hondarer/backscratcher-mcp/internal/sessionenv"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
@@ -106,7 +107,7 @@ type envInitPlan struct {
 // Errors are reported before anything runs.
 func (d *Deps) planEnvInit(shell, command, cwd, outputEncoding string, timeout time.Duration) (envInitPlan, error) {
 	if command == "" {
-		return envInitPlan{}, errors.New("command is required")
+		return envInitPlan{}, failure.Errorf(failure.Invalid, "command is required")
 	}
 	if err := proc.CheckShell(shell); err != nil {
 		return envInitPlan{}, err

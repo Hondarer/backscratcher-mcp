@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"net/http"
@@ -17,6 +16,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -76,11 +76,12 @@ type Container struct {
 
 // ContainerListOutput is the output of container_list.
 type ContainerListOutput struct {
-	Containers []Container `json:"containers"`
-	Runtime    string      `json:"runtime" jsonschema:"docker or podman, from the engine's /version"`
-	APIVersion string      `json:"api_version,omitempty"`
-	Socket     string      `json:"socket" jsonschema:"the endpoint that was used"`
-	Truncated  bool        `json:"truncated,omitempty" jsonschema:"stopped at the output limit; narrow the list with filter"`
+	Containers      []Container `json:"containers"`
+	Runtime         string      `json:"runtime" jsonschema:"docker or podman, from the engine's /version"`
+	APIVersion      string      `json:"api_version,omitempty"`
+	Socket          string      `json:"socket" jsonschema:"the endpoint that was used"`
+	PageLimitReason string      `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool        `json:"truncated,omitempty" jsonschema:"stopped at the output limit; narrow the list with filter"`
 }
 
 // AuditSummary reports how many containers were returned.
@@ -217,7 +218,7 @@ func (d *Deps) containerList(ctx context.Context, _ *mcp.CallToolRequest, in Con
 		}
 		list = append(list, ct)
 	}
-	out.Containers, out.Truncated, _ = pageSlice(list, 0, 0, d.Cfg.MaxOutputBytes)
+	out.Containers, out.Truncated, _, out.PageLimitReason = pageSlice(list, 0, 0, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }
 
@@ -256,10 +257,10 @@ func (o ContainerLogsOutput) AuditSummary() map[string]any {
 func (d *Deps) containerLogs(ctx context.Context, _ *mcp.CallToolRequest, in ContainerLogsInput) (*mcp.CallToolResult, ContainerLogsOutput, error) {
 	out := ContainerLogsOutput{Lines: []ContainerLogLine{}}
 	if in.Container == "" {
-		return nil, out, errors.New("container is required (ID or name; see container_list)")
+		return nil, out, failure.Errorf(failure.Invalid, "container is required (ID or name; see container_list)")
 	}
 	if !containerNameRe.MatchString(in.Container) {
-		return nil, out, fmt.Errorf("invalid container %q (use an ID or a name; see container_list)", in.Container)
+		return nil, out, failure.Errorf(failure.Invalid, "invalid container %q (use an ID or a name; see container_list)", in.Container)
 	}
 	tail, err := boundedArg("tail_lines", in.TailLines, defaultContainerTail, maxTailLines, "")
 	if err != nil {
@@ -293,7 +294,7 @@ func (d *Deps) containerLogs(ctx context.Context, _ *mcp.CallToolRequest, in Con
 		q.Set("until", engineTime(until))
 	}
 	if !since.IsZero() && !until.IsZero() && since.After(until) {
-		return nil, out, errors.New("since is after until")
+		return nil, out, failure.Errorf(failure.Invalid, "since is after until")
 	}
 	if in.Timestamps {
 		q.Set("timestamps", "1")
@@ -319,7 +320,7 @@ func (d *Deps) containerLogs(ctx context.Context, _ *mcp.CallToolRequest, in Con
 	}
 	switch {
 	case res.status == http.StatusNotFound:
-		return nil, out, fmt.Errorf("container %q not found (see container_list)", in.Container)
+		return nil, out, failure.Errorf(failure.Missing, "container %q not found (see container_list)", in.Container)
 	case res.status != http.StatusOK:
 		return nil, out, fmt.Errorf("container engine inspect: %d %s", res.status, engineMessage(res.body))
 	}
@@ -335,7 +336,7 @@ func (d *Deps) containerLogs(ctx context.Context, _ *mcp.CallToolRequest, in Con
 	}
 	if res.truncated {
 		// The part that was read is the oldest, not the newest lines.
-		return nil, out, fmt.Errorf("container engine logs: response larger than %d MiB; ask for less with tail_lines or since", engineBodyLimit>>20)
+		return nil, out, failure.Errorf(failure.Limit, "container engine logs: response larger than %d MiB; ask for less with tail_lines or since", engineBodyLimit>>20)
 	}
 	lines := parseEngineLogs(res.body, info.Config.Tty, ch, in.Timestamps, lineMax, re)
 	if ctx.Err() != nil {

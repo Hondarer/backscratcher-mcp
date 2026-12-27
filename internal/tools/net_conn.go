@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // ---- net_list_connections ----
@@ -37,12 +39,13 @@ type Connection struct {
 
 // NetListConnectionsOutput is the output of net_list_connections.
 type NetListConnectionsOutput struct {
-	Connections []Connection   `json:"connections"`
-	Summary     map[string]int `json:"summary" jsonschema:"connections per state after the proto, port and pid filters (the state filter does not apply)"`
-	Total       int            `json:"total" jsonschema:"connections matching all filters"`
-	Truncated   bool           `json:"truncated,omitempty"`
-	NextOffset  int            `json:"next_offset,omitempty" jsonschema:"offset that continues a truncated result"`
-	Note        string         `json:"note,omitempty"`
+	Connections     []Connection   `json:"connections"`
+	Summary         map[string]int `json:"summary" jsonschema:"connections per state after the proto, port and pid filters (the state filter does not apply)"`
+	Total           int            `json:"total" jsonschema:"connections matching all filters"`
+	PageLimitReason string         `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool           `json:"truncated,omitempty"`
+	NextOffset      int            `json:"next_offset,omitempty" jsonschema:"offset that continues a truncated result"`
+	Note            string         `json:"note,omitempty"`
 }
 
 func (d *Deps) netListConnections(ctx context.Context, _ *mcp.CallToolRequest, in NetListConnectionsInput) (*mcp.CallToolResult, NetListConnectionsOutput, error) {
@@ -51,7 +54,7 @@ func (d *Deps) netListConnections(ctx context.Context, _ *mcp.CallToolRequest, i
 		proto = "all"
 	}
 	if proto != "all" && proto != "tcp" && proto != "udp" {
-		return nil, NetListConnectionsOutput{}, fmt.Errorf("proto must be all, tcp or udp, got %q", in.Proto)
+		return nil, NetListConnectionsOutput{}, failure.Errorf(failure.Invalid, "proto must be all, tcp or udp, got %q", in.Proto)
 	}
 	for name, v := range map[string]int{"pid": in.PID, "port": in.Port, "offset": in.Offset} {
 		if err := nonNegativeArg(name, v); err != nil {
@@ -82,6 +85,7 @@ func (d *Deps) netListConnections(ctx context.Context, _ *mcp.CallToolRequest, i
 			out.Connections = append(out.Connections, c)
 		}
 	}
+	out.PageLimitReason = pg.reason
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }

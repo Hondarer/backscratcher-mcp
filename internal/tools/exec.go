@@ -3,7 +3,6 @@ package tools
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"math"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/jobs"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	"github.com/hondarer/backscratcher-mcp/internal/remotedns"
@@ -116,15 +116,15 @@ type IOCharset struct {
 func (e IOCharset) resolve(stdin string, def textenc.Encoding) (textenc.Choice, string, textenc.Encoding, error) {
 	out, err := textenc.ParseAuto(e.OutputCharset, textenc.Console)
 	if err != nil {
-		return textenc.Choice{}, "", textenc.Encoding{}, fmt.Errorf("output_charset: %w", err)
+		return textenc.Choice{}, "", textenc.Encoding{}, failure.Errorf(failure.Invalid, "output_charset: %w", err)
 	}
 	in, err := textenc.ParseFixed(e.StdinCharset, textenc.Console, def)
 	if err != nil {
-		return textenc.Choice{}, "", textenc.Encoding{}, fmt.Errorf("stdin_charset: %w", err)
+		return textenc.Choice{}, "", textenc.Encoding{}, failure.Errorf(failure.Invalid, "stdin_charset: %w", err)
 	}
 	b, err := in.Enc.Encode(stdin)
 	if err != nil {
-		return textenc.Choice{}, "", textenc.Encoding{}, fmt.Errorf("stdin: %w (set stdin_charset to a charset the command reads, e.g. utf-8)", err)
+		return textenc.Choice{}, "", textenc.Encoding{}, failure.Errorf(failure.Invalid, "stdin: %w (set stdin_charset to a charset the command reads, e.g. utf-8)", err)
 	}
 	return out, string(b), in.Enc, nil
 }
@@ -436,10 +436,10 @@ func (d *Deps) jobWrite(ctx context.Context, _ *mcp.CallToolRequest, in JobWrite
 	}
 	resized := in.Cols > 0 || in.Rows > 0
 	if resized && (in.Cols <= 0 || in.Rows <= 0) {
-		return nil, JobWriteOutput{}, errors.New("set both cols and rows to resize")
+		return nil, JobWriteOutput{}, failure.Errorf(failure.Invalid, "set both cols and rows to resize")
 	}
 	if in.Input == "" && !in.Close && !resized {
-		return nil, JobWriteOutput{}, errors.New("input, close or cols/rows is required")
+		return nil, JobWriteOutput{}, failure.Errorf(failure.Invalid, "input, close or cols/rows is required")
 	}
 	var data []byte
 	if in.Input != "" {
@@ -516,9 +516,9 @@ func (d *Deps) jobRead(ctx context.Context, req *mcp.CallToolRequest, in JobRead
 	if in.WaitSec <= 0 {
 		switch {
 		case in.Until != "":
-			return nil, JobReadOutput{}, errors.New("until requires wait_sec > 0 (set wait_sec to the seconds to wait for a match)")
+			return nil, JobReadOutput{}, failure.Errorf(failure.Invalid, "until requires wait_sec > 0 (set wait_sec to the seconds to wait for a match)")
 		case in.IdleMs > 0:
-			return nil, JobReadOutput{}, errors.New("idle_ms requires wait_sec > 0 (set wait_sec to the seconds to wait for the output to go quiet)")
+			return nil, JobReadOutput{}, failure.Errorf(failure.Invalid, "idle_ms requires wait_sec > 0 (set wait_sec to the seconds to wait for the output to go quiet)")
 		}
 	}
 	j, err := d.Jobs.Get(in.ID)
@@ -534,7 +534,7 @@ func (d *Deps) jobRead(ctx context.Context, req *mcp.CallToolRequest, in JobRead
 		return nil, JobReadOutput{}, err
 	}
 	if in.Screen && !j.PTY() {
-		return nil, JobReadOutput{}, errors.New("screen needs a pty job (job_start with pty)")
+		return nil, JobReadOutput{}, failure.Errorf(failure.Invalid, "screen needs a pty job (job_start with pty)")
 	}
 	strip := j.PTY() && !in.Raw
 	out := JobReadOutput{}
@@ -759,9 +759,10 @@ func (d *Deps) jobStop(ctx context.Context, _ *mcp.CallToolRequest, in JobStopIn
 
 // JobListOutput is the output of job_list.
 type JobListOutput struct {
-	Jobs       []jobs.Status `json:"jobs"`
-	Truncated  bool          `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
-	NextOffset int           `json:"next_offset,omitempty" jsonschema:"offset of the first job not returned (only when truncated)"`
+	Jobs            []jobs.Status `json:"jobs"`
+	PageLimitReason string        `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool          `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
+	NextOffset      int           `json:"next_offset,omitempty" jsonschema:"offset of the first job not returned (only when truncated)"`
 }
 
 // JobListInput is the input of job_list.
@@ -774,6 +775,6 @@ func (d *Deps) jobList(_ context.Context, _ *mcp.CallToolRequest, in JobListInpu
 		return nil, JobListOutput{}, err
 	}
 	var out JobListOutput
-	out.Jobs, out.Truncated, out.NextOffset = pageSlice(d.Jobs.List(), in.Offset, 0, d.Cfg.MaxOutputBytes)
+	out.Jobs, out.Truncated, out.NextOffset, out.PageLimitReason = pageSlice(d.Jobs.List(), in.Offset, 0, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }

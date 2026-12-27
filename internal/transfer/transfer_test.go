@@ -22,6 +22,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/diskfree"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	"github.com/hondarer/backscratcher-mcp/internal/testutil"
 )
@@ -677,6 +678,9 @@ func TestPolicyReadOnlyRefusesChanges(t *testing.T) {
 	write(t, filepath.Join(dir, "f"), []byte("data"))
 	data := []byte("new")
 	_, err := c.Push(t.Context(), pushOf(filepath.Join(dir, "g"), data), bytes.NewReader(data), nil)
+	if failure.Cause(err) != failure.Reject(failure.Denied) {
+		t.Fatal(err)
+	}
 	wantRemote(t, err, "the target is read-only (started without --allow-write), so transfers cannot")
 	wantRemote(t, c.Mkdir(t.Context(), filepath.Join(dir, "d")), "the target is read-only (started without --allow-write), so transfers cannot")
 	wantRemote(t, c.Symlink(t.Context(), filepath.Join(dir, "l"), "f", false), "the target is read-only (started without --allow-write), so transfers cannot")

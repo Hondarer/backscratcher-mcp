@@ -24,6 +24,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 )
 
@@ -181,6 +182,11 @@ func (p *Policy) Enabled(t Tool) bool { return p.tools.match(t.Name, t.Group, !t
 
 // NeedsConfirm reports whether the tool needs user confirmation before it runs.
 func (p *Policy) NeedsConfirm(t Tool) bool { return p.confirm.match(t.Name, t.Group, !t.ReadOnly) }
+
+// Constraints returns only the categories, never the configured values.
+func (p *Policy) Constraints() (paths, commands, hosts bool) {
+	return p.writeRoots != nil || p.readRoots != nil, len(p.allowCommands) > 0 || len(p.denyCommands) > 0, !p.allowHosts.Empty() || p.denyPrivate || p.denyUnresolved
+}
 
 // Summary returns active restrictions as (label, value) pairs.
 func (p *Policy) Summary() [][2]string {
@@ -348,7 +354,7 @@ func CleanEntry(pth string) (string, error) {
 		return clean, nil
 	}
 	if fi, err := os.Lstat(clean); err == nil && isLink(clean, fi) {
-		return "", fmt.Errorf("policy: %q has a trailing path separator and %s is a symbolic link; name the link without the trailing separator to change the link itself", pth, clean)
+		return "", failure.Errorf(failure.Denied, "policy: %q has a trailing path separator and %s is a symbolic link; name the link without the trailing separator to change the link itself", pth, clean)
 	}
 	return clean, nil
 }
@@ -372,7 +378,7 @@ func checkResolved(real, abs string, roots []string, kind string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("policy: %s access to %s is not allowed (allowed: %s)", kind, abs, listOrNone(roots))
+	return failure.Errorf(failure.Denied, "policy: %s access to %s is not allowed (allowed: %s)", kind, abs, listOrNone(roots))
 }
 
 // resolveRoot converts r to a symlink-resolved absolute path.
@@ -451,20 +457,20 @@ func (p *Policy) CheckCommand(programs []string, text string) error {
 		for _, prog := range programs {
 			name := normalizeProgram(baseName(prog))
 			if hasDir(prog) && !isPathProgram(prog) {
-				return fmt.Errorf("policy: program %q is not the %q found in PATH; give the program name alone, or the path of the program PATH finds", prog, baseName(prog))
+				return failure.Errorf(failure.Denied, "policy: program %q is not the %q found in PATH; give the program name alone, or the path of the program PATH finds", prog, baseName(prog))
 			}
 			if !slices.ContainsFunc(p.allowCommands, func(g string) bool {
 				ok, _ := path.Match(g, name)
 				return ok
 			}) {
-				return fmt.Errorf("policy: program %q is not allowed (allowed: %s). Shell command lines need the shell itself (%s) to be allowed; use argv to run an allowed program directly",
+				return failure.Errorf(failure.Denied, "policy: program %q is not allowed (allowed: %s). Shell command lines need the shell itself (%s) to be allowed; use argv to run an allowed program directly",
 					name, strings.Join(p.allowCommands, ", "), strings.Join(proc.AllShells(), ", "))
 			}
 		}
 	}
 	for _, re := range p.denyCommands {
 		if re.MatchString(text) {
-			return fmt.Errorf("policy: command matches denied pattern %q", re.String())
+			return failure.Errorf(failure.Denied, "policy: command matches denied pattern %q", re.String())
 		}
 	}
 	return nil
@@ -567,7 +573,7 @@ func (p *Policy) CheckEnvNames(what string, names []string) error {
 		return nil
 	}
 	slices.Sort(bad)
-	return fmt.Errorf("policy: %s may not set %s while --allow-command is configured (these variables change how programs are found or loaded; the administrator sets them with --init-command)",
+	return failure.Errorf(failure.Denied, "policy: %s may not set %s while --allow-command is configured (these variables change how programs are found or loaded; the administrator sets them with --init-command)",
 		what, strings.Join(slices.Compact(bad), ", "))
 }
 
@@ -633,7 +639,7 @@ func (p *Policy) CheckHost(host string, port int) error {
 // resolves the name once for the decision.
 func (p *Policy) CheckHostWith(res *Resolution, port int) error {
 	if p.denyHosts.TouchesWith(res, port) {
-		return fmt.Errorf("policy: connection to %s is denied (denied: %s)", net.JoinHostPort(res.host, strconv.Itoa(port)), p.denyHosts)
+		return failure.Errorf(failure.Denied, "policy: connection to %s is denied (denied: %s)", net.JoinHostPort(res.host, strconv.Itoa(port)), p.denyHosts)
 	}
 	if p.allowHosts.Empty() {
 		return nil
@@ -665,7 +671,7 @@ func (p *Policy) DialContext(ctx context.Context, network, addr string) (net.Con
 	}
 	port, err := strconv.Atoi(ps)
 	if err != nil {
-		return nil, fmt.Errorf("policy: the port of %s must be a number", addr)
+		return nil, failure.Errorf(failure.Denied, "policy: the port of %s must be a number", addr)
 	}
 	return DialContext(ctx, net.Dialer{}, p.Control(host, port), network, addr)
 }
@@ -675,7 +681,7 @@ func (p *Policy) CheckUnixSocket(sock string) error {
 	if p.allowHosts.Empty() || p.allowHosts.MatchUnix(sock) {
 		return nil
 	}
-	return fmt.Errorf("policy: connection to unix socket %s is not allowed (allowed: %s)", sock, p.allowHosts)
+	return failure.Errorf(failure.Denied, "policy: connection to unix socket %s is not allowed (allowed: %s)", sock, p.allowHosts)
 }
 
 // ---- Redaction ----

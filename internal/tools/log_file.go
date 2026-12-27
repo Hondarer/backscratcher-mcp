@@ -15,6 +15,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -87,14 +88,15 @@ func (in LogReadFileInput) PathArgs() (read, write []string) {
 
 // LogReadFileOutput is the output of log_read_file.
 type LogReadFileOutput struct {
-	Matches      []LogMatch     `json:"matches" jsonschema:"selected lines in file order (in time order with merge): path, 1-based line, text, before and after context, time (with merge, since or until)"`
-	FilesScanned int            `json:"files_scanned" jsonschema:"files read as text"`
-	Skipped      int            `json:"skipped,omitempty" jsonschema:"files not scanned (binary, unreadable, corrupt, without a time that can be read, or that cannot be followed); see warnings and events"`
-	Warnings     []string       `json:"warnings,omitempty"`
-	Truncated    bool           `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset, or with the returned cursor when cursor was set"`
-	NextOffset   int            `json:"next_offset,omitempty" jsonschema:"offset of the first line not returned (only when truncated)"`
-	Cursor       string         `json:"cursor,omitempty" jsonschema:"with follow or cursor: pass it as cursor to read the lines appended after this result (after the last returned line when truncated with cursor)"`
-	Events       []LogFileEvent `json:"events,omitempty" jsonschema:"with follow or cursor: rotated, truncated or error of a file"`
+	Matches         []LogMatch     `json:"matches" jsonschema:"selected lines in file order (in time order with merge): path, 1-based line, text, before and after context, time (with merge, since or until)"`
+	FilesScanned    int            `json:"files_scanned" jsonschema:"files read as text"`
+	Skipped         int            `json:"skipped,omitempty" jsonschema:"files not scanned (binary, unreadable, corrupt, without a time that can be read, or that cannot be followed); see warnings and events"`
+	Warnings        []string       `json:"warnings,omitempty"`
+	PageLimitReason string         `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool           `json:"truncated,omitempty" jsonschema:"stopped at max_matches or the output limit; continue with offset=next_offset, or with the returned cursor when cursor was set"`
+	NextOffset      int            `json:"next_offset,omitempty" jsonschema:"offset of the first line not returned (only when truncated)"`
+	Cursor          string         `json:"cursor,omitempty" jsonschema:"with follow or cursor: pass it as cursor to read the lines appended after this result (after the last returned line when truncated with cursor)"`
+	Events          []LogFileEvent `json:"events,omitempty" jsonschema:"with follow or cursor: rotated, truncated or error of a file"`
 }
 
 // AuditSummary reports the amount scanned and returned.
@@ -147,7 +149,7 @@ func (d *Deps) expandLogPaths(in LogReadFileInput) ([]string, error) {
 		default:
 			matches, err := filepath.Glob(p)
 			if err != nil {
-				return nil, fmt.Errorf("invalid glob %q: %w", p, err)
+				return nil, failure.Errorf(failure.Invalid, "invalid glob %q: %w", p, err)
 			}
 			type found struct {
 				path string
@@ -160,7 +162,7 @@ func (d *Deps) expandLogPaths(in LogReadFileInput) ([]string, error) {
 				}
 			}
 			if len(list) == 0 {
-				return nil, fmt.Errorf("no regular file matches %q", p)
+				return nil, failure.Errorf(failure.Missing, "no regular file matches %q", p)
 			}
 			slices.SortFunc(list, func(a, b found) int {
 				if c := a.mod.Compare(b.mod); c != 0 {
@@ -173,11 +175,11 @@ func (d *Deps) expandLogPaths(in LogReadFileInput) ([]string, error) {
 			}
 		}
 		if len(files) > maxLogFiles {
-			return nil, fmt.Errorf("more than %d files; narrow the glob", maxLogFiles)
+			return nil, failure.Errorf(failure.Invalid, "more than %d files; narrow the glob", maxLogFiles)
 		}
 	}
 	if len(files) == 0 {
-		return nil, errors.New("path or paths is required")
+		return nil, failure.Errorf(failure.Invalid, "path or paths is required")
 	}
 	// The policy checks the base of a glob up front (PathArgs); each file it expanded to is checked
 	// here, so that a link inside an allowed directory cannot lead out of it.
@@ -229,23 +231,23 @@ func (d *Deps) checkLogReadArgs(in *LogReadFileInput) error {
 func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in LogReadFileInput) (*mcp.CallToolResult, LogReadFileOutput, error) {
 	out := LogReadFileOutput{Matches: []LogMatch{}}
 	if in.Path == "" && len(in.Paths) == 0 && in.Cursor == "" {
-		return nil, out, errors.New("path or paths is required")
+		return nil, out, failure.Errorf(failure.Invalid, "path or paths is required")
 	}
 	if err := d.checkLogReadArgs(&in); err != nil {
 		return nil, out, err
 	}
 	if in.Cursor == "" && in.WaitMS > 0 {
-		return nil, out, errors.New("wait_ms requires cursor (call with follow first to get one)")
+		return nil, out, failure.Errorf(failure.Invalid, "wait_ms requires cursor (call with follow first to get one)")
 	}
 	if in.Cursor != "" && in.Offset > 0 {
-		return nil, out, errors.New("offset cannot be used with cursor (a truncated result continues from its cursor)")
+		return nil, out, failure.Errorf(failure.Invalid, "offset cannot be used with cursor (a truncated result continues from its cursor)")
 	}
 	re, err := compileGrep(in.Grep, in.CaseSensitive)
 	if err != nil {
 		return nil, out, err
 	}
 	if re == nil && in.InvertMatch {
-		return nil, out, errors.New("invert_match requires grep")
+		return nil, out, failure.Errorf(failure.Invalid, "invert_match requires grep")
 	}
 	ch, err := readCharset(in.Charset)
 	if err != nil {
@@ -260,7 +262,7 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 	var since, until time.Time
 	if timed {
 		if in.Follow || in.Cursor != "" {
-			return nil, out, errors.New("merge, since and until cannot be used with follow or cursor")
+			return nil, out, failure.Errorf(failure.Invalid, "merge, since and until cannot be used with follow or cursor")
 		}
 		if in.Since != "" {
 			if since, err = parseSince(in.Since); err != nil {
@@ -273,7 +275,7 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 			}
 		}
 		if !since.IsZero() && !until.IsZero() && since.After(until) {
-			return nil, out, errors.New("since is after until")
+			return nil, out, failure.Errorf(failure.Invalid, "since is after until")
 		}
 	}
 	if in.Cursor != "" {
@@ -292,12 +294,13 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 	pg := newPager(in.Offset, in.MaxMatches, d.Cfg.MaxOutputBytes)
 	if timed {
 		if in.Merge && len(files) > maxMergeFiles {
-			return nil, out, fmt.Errorf("merge reads at most %d files at once; %d files match, narrow the paths", maxMergeFiles, len(files))
+			return nil, out, failure.Errorf(failure.Invalid, "merge reads at most %d files at once; %d files match, narrow the paths", maxMergeFiles, len(files))
 		}
 		opt := &timedOptions{merge: in.Merge, since: since, until: until, format: timeFormat, tail: tail, before: before, after: after, lineMax: lineMax, selects: selects}
 		if err := d.logReadTimed(ctx, req, files, ch, opt, pg, &out); err != nil {
 			return nil, out, err
 		}
+		out.PageLimitReason = pg.reason
 		out.Truncated, out.NextOffset = pg.truncated, pg.next()
 		return nil, out, nil
 	}
@@ -410,6 +413,7 @@ func (d *Deps) logReadFile(ctx context.Context, req *mcp.CallToolRequest, in Log
 			break
 		}
 	}
+	out.PageLimitReason = pg.reason
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	if in.Follow {
 		// A stopped scan did not reach the later files: follow them from their end.

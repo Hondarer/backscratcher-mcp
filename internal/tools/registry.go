@@ -27,11 +27,12 @@ type RegValue struct {
 
 // RegReadOutput is the output of reg_read.
 type RegReadOutput struct {
-	Key        string     `json:"key"`
-	Subkeys    []string   `json:"subkeys,omitempty"`
-	Values     []RegValue `json:"values"`
-	Truncated  bool       `json:"truncated,omitempty" jsonschema:"listing stopped at the output limit; continue with offset=next_offset"`
-	NextOffset int        `json:"next_offset,omitempty" jsonschema:"offset of the first entry not returned (only when truncated)"`
+	Key             string     `json:"key"`
+	Subkeys         []string   `json:"subkeys,omitempty"`
+	Values          []RegValue `json:"values"`
+	PageLimitReason string     `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool       `json:"truncated,omitempty" jsonschema:"listing stopped at the output limit; continue with offset=next_offset"`
+	NextOffset      int        `json:"next_offset,omitempty" jsonschema:"offset of the first entry not returned (only when truncated)"`
 }
 
 // RegWriteInput is the input of reg_write.

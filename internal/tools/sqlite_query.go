@@ -16,6 +16,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"modernc.org/sqlite"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 const (
@@ -64,12 +66,13 @@ type SQLiteTable struct {
 
 // SQLiteQueryOutput is the output of sqlite_query.
 type SQLiteQueryOutput struct {
-	Immutable bool          `json:"immutable,omitempty" jsonschema:"the database was opened immutable because its WAL index could not be created; changes still in the WAL are not included"`
-	Tables    []SQLiteTable `json:"tables,omitempty" jsonschema:"schema (when sql is omitted)"`
-	Columns   []string      `json:"columns"`
-	Rows      [][]any       `json:"rows" jsonschema:"each row is an array of values in the order of columns"`
-	Count     int           `json:"count" jsonschema:"rows (or schema objects) returned"`
-	Truncated bool          `json:"truncated,omitempty" jsonschema:"more rows existed than max_rows or the output limit allowed"`
+	Immutable       bool          `json:"immutable,omitempty" jsonschema:"the database was opened immutable because its WAL index could not be created; changes still in the WAL are not included"`
+	Tables          []SQLiteTable `json:"tables,omitempty" jsonschema:"schema (when sql is omitted)"`
+	Columns         []string      `json:"columns"`
+	Rows            [][]any       `json:"rows" jsonschema:"each row is an array of values in the order of columns"`
+	Count           int           `json:"count" jsonschema:"rows (or schema objects) returned"`
+	PageLimitReason string        `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool          `json:"truncated,omitempty" jsonschema:"more rows existed than max_rows or the output limit allowed"`
 }
 
 // AuditSummary reports the amount returned.
@@ -167,7 +170,7 @@ func checkSQLiteStatement(q string) error {
 			continue
 		}
 		if end >= 0 {
-			return errors.New("only one statement is allowed")
+			return failure.Errorf(failure.Invalid, "only one statement is allowed")
 		}
 		if first == "" {
 			j := i
@@ -182,11 +185,11 @@ func checkSQLiteStatement(q string) error {
 	case "select", "with", "values", "explain", "pragma":
 		return nil
 	case "":
-		return errors.New("sql is empty")
+		return failure.Errorf(failure.Invalid, "sql is empty")
 	case "attach":
-		return errors.New("ATTACH is not allowed")
+		return failure.Errorf(failure.Denied, "ATTACH is not allowed")
 	}
-	return fmt.Errorf("only SELECT, WITH, VALUES, EXPLAIN and read-only PRAGMA statements are allowed, not %q", first)
+	return failure.Errorf(failure.Invalid, "only SELECT, WITH, VALUES, EXPLAIN and read-only PRAGMA statements are allowed, not %q", first)
 }
 
 func sqliteDSN(path string, immutable bool) string {
@@ -219,7 +222,7 @@ func sqliteParam(v any) (any, error) {
 		}
 		return x, nil
 	}
-	return nil, fmt.Errorf("params must be strings, numbers, booleans or null, not %T", v)
+	return nil, failure.Errorf(failure.Invalid, "params must be strings, numbers, booleans or null, not %T", v)
 }
 
 // sqliteValue converts a column value for JSON output.
@@ -245,7 +248,7 @@ func sqliteValue(v any) any {
 func (d *Deps) sqliteQuery(ctx context.Context, _ *mcp.CallToolRequest, in SQLiteQueryInput) (*mcp.CallToolResult, SQLiteQueryOutput, error) {
 	var out SQLiteQueryOutput
 	if in.Path == "" {
-		return nil, out, errors.New("path is required")
+		return nil, out, failure.Errorf(failure.Invalid, "path is required")
 	}
 	rowCap, err := boundedArg("max_rows", in.MaxRows, 100, maxSQLiteRows, "")
 	if err != nil {
@@ -262,7 +265,7 @@ func (d *Deps) sqliteQuery(ctx context.Context, _ *mcp.CallToolRequest, in SQLit
 	schema := strings.TrimSpace(in.SQL) == ""
 	if schema {
 		if len(args) > 0 {
-			return nil, out, errors.New("params need sql")
+			return nil, out, failure.Errorf(failure.Invalid, "params need sql")
 		}
 	} else if err := checkSQLiteStatement(in.SQL); err != nil {
 		return nil, out, err
@@ -392,6 +395,7 @@ func (d *Deps) sqliteRows(ctx context.Context, in SQLiteQueryInput, immutable bo
 		return err
 	}
 	out.Count = len(out.Rows)
+	out.PageLimitReason = pg.reason
 	out.Truncated = pg.truncated
 	return nil
 }
@@ -439,9 +443,10 @@ func (d *Deps) sqliteSchema(ctx context.Context, in SQLiteQueryInput, immutable 
 			all[i].RowCount = &n
 		}
 	}
-	page, truncated, _ := pageSlice(all, 0, rowCap, d.Cfg.MaxOutputBytes)
+	page, truncated, _, reason := pageSlice(all, 0, rowCap, d.Cfg.MaxOutputBytes)
 	out.Tables = page
 	out.Count = len(page)
+	out.PageLimitReason = reason
 	out.Truncated = truncated
 	return nil
 }

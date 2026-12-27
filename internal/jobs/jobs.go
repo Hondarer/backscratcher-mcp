@@ -3,6 +3,7 @@ package jobs
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/limit"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	"github.com/hondarer/backscratcher-mcp/internal/pty"
@@ -36,7 +38,8 @@ const drainWait = 2 * time.Second
 type Manager struct {
 	mu           sync.Mutex
 	jobs         map[string]*Job
-	seq          int
+	namespace    string
+	seq          uint64
 	running      int    // jobs running or still starting; finished jobs are not included
 	finished     []*Job // finished jobs still in jobs, in the order they ended; guarded by mu, so pruning does not take Job.mu
 	maxJobs      int    // 0 means no limit; set from config by server.New
@@ -52,7 +55,10 @@ type Manager struct {
 // NewManager creates a Manager that retains up to bufferBytes of output per job.
 // The running-job limit is unlimited until SetMaxJobs. The server sets it from --max-jobs.
 func NewManager(defaultShell string, bufferBytes int) *Manager {
-	return &Manager{jobs: map[string]*Job{}, defaultShell: defaultShell, bufferBytes: bufferBytes, Groups: proc.NewGroups()}
+	// A fresh namespace prevents an old handle from addressing another job after reconnect.
+	var id [16]byte
+	rand.Read(id[:])
+	return &Manager{namespace: fmt.Sprintf("%x", id), jobs: map[string]*Job{}, defaultShell: defaultShell, bufferBytes: bufferBytes, Groups: proc.NewGroups()}
 }
 
 // SetOnEnd sets a function called with the final status of every job when it ends, from the goroutine
@@ -211,7 +217,7 @@ func (m *Manager) Start(spec proc.Spec, opt StartOptions) (*Job, error) {
 
 	m.mu.Lock()
 	m.seq++
-	j.id = fmt.Sprintf("job-%d", m.seq)
+	j.id = fmt.Sprintf("job-%s-%d", m.namespace, m.seq)
 	m.jobs[j.id] = j
 	m.mu.Unlock()
 
@@ -417,7 +423,7 @@ func (m *Manager) Get(id string) (*Job, error) {
 	defer m.mu.Unlock()
 	j, ok := m.jobs[id]
 	if !ok {
-		return nil, fmt.Errorf("job %q not found (finished jobs are kept up to %d; see job_list)", id, maxFinished)
+		return nil, failure.Errorf(failure.Missing, "job %q not found (finished jobs are kept up to %d; see job_list)", id, maxFinished)
 	}
 	return j, nil
 }

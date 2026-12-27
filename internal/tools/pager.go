@@ -25,6 +25,7 @@ type pager struct {
 	limited   bool // the output limit applies
 	left      int  // bytes left of the output limit (negative after a first item larger than it)
 	taken     int
+	reason    string
 	truncated bool
 }
 
@@ -50,6 +51,7 @@ func (p *pager) take(item any) (include, stop bool) {
 		return false, false
 	}
 	if p.max > 0 && p.taken >= p.max {
+		p.reason = "items"
 		p.truncated = true
 		return false, true
 	}
@@ -57,6 +59,7 @@ func (p *pager) take(item any) (include, stop bool) {
 		b, _ := json.Marshal(item)
 		size := len(b) + 1 // with the separating comma
 		if p.taken > 0 && size > p.left {
+			p.reason = "bytes"
 			p.truncated = true
 			return false, true
 		}
@@ -78,7 +81,7 @@ func (p *pager) next() int {
 // pageSlice applies offset, the item cap (0: none) and the output limit (negative: none) to an
 // already built list, for the listing tools that gather every item first. It returns a non-nil page,
 // whether the result stopped before the end of items, and the offset that continues it (0 when complete).
-func pageSlice[T any](items []T, offset, itemCap, limit int) (page []T, truncated bool, next int) {
+func pageSlice[T any](items []T, offset, itemCap, limit int) (page []T, truncated bool, next int, reason string) {
 	pg := newPager(offset, itemCap, limit)
 	page = []T{}
 	for _, it := range items {
@@ -90,5 +93,5 @@ func pageSlice[T any](items []T, offset, itemCap, limit int) (page []T, truncate
 			break
 		}
 	}
-	return page, pg.truncated, pg.next()
+	return page, pg.truncated, pg.next(), pg.reason
 }

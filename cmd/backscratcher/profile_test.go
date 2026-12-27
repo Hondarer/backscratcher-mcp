@@ -205,3 +205,39 @@ func TestBridgeProfileErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestDoctor(t *testing.T) {
+	bin := build(t)
+	cmd, _ := json.Marshal([]string{bin, "--mcp", "--no-log", "--tools", "fs_read"})
+	profileFixture(t, map[string]string{
+		"dns":    `{"command":["must-not-run"],"bridge":["--remote-dns-allow-host","example.org"]}`,
+		"proxy":  `{"command":["must-not-run"],"bridge":["--proxy"]}`,
+		"socks":  `{"command":["must-not-run"],"bridge":["--forward-socks","1080"]}`,
+		"probe":  `{"command":` + string(cmd) + `}`,
+		"absent": `{"command":["absent-test-command-xyz"]}`,
+	})
+	for _, tt := range []struct {
+		name string
+		live bool
+		code int
+		want string
+	}{
+		{"dns", false, 1, "profile: failed"},
+		{"dns", true, 1, "profile: failed"},
+		{"proxy", false, 1, "profile: failed"},
+		{"socks", false, 1, "profile: failed"},
+		{"absent", false, 0, "command: skipped"},
+		{"absent", true, 1, "command: failed"},
+		{"missing", false, 1, "profile: failed"},
+		{"probe", true, 0, "tools/list: ok (4)"},
+	} {
+		args := []string{"doctor", "--profile", tt.name}
+		if tt.live {
+			args = append(args, "--connect")
+		}
+		c, out, err := runCLI(args...)
+		if c != tt.code || !strings.Contains(out, tt.want) {
+			t.Errorf("%v: %d %s %s", args, c, out, err)
+		}
+	}
+}

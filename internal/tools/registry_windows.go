@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"golang.org/x/sys/windows/registry"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -36,7 +36,7 @@ func splitRegKey(key string) (registry.Key, string, error) {
 	root, rest, _ := strings.Cut(key, `\`)
 	k, ok := regRoots[strings.ToUpper(strings.TrimSuffix(root, ":"))]
 	if !ok {
-		return 0, "", fmt.Errorf("unknown registry root %q (use HKLM, HKCU, HKCR, HKU or HKCC)", root)
+		return 0, "", failure.Errorf(failure.Invalid, "unknown registry root %q (use HKLM, HKCU, HKCR, HKU or HKCC)", root)
 	}
 	return k, rest, nil
 }
@@ -50,7 +50,7 @@ func regView(view string) (uint32, error) {
 	case "32":
 		return registry.WOW64_32KEY, nil
 	}
-	return 0, fmt.Errorf("view must be 32 or 64: %q", view)
+	return 0, failure.Errorf(failure.Invalid, "view must be 32 or 64: %q", view)
 }
 
 func openRegKey(key, view string, access uint32) (registry.Key, error) {
@@ -212,6 +212,7 @@ func (d *Deps) regRead(ctx context.Context, _ *mcp.CallToolRequest, in RegReadIn
 			out.Values = append(out.Values, v)
 		}
 	}
+	out.PageLimitReason = pg.reason
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }
@@ -239,7 +240,7 @@ func (d *Deps) regWrite(_ context.Context, _ *mcp.CallToolRequest, in RegWriteIn
 	case "REG_SZ", "REG_EXPAND_SZ":
 		s, ok := in.Data.(string)
 		if !ok {
-			return nil, RegWriteOutput{}, errors.New("data must be a string")
+			return nil, RegWriteOutput{}, failure.Errorf(failure.Invalid, "data must be a string")
 		}
 		if strings.EqualFold(in.Type, "REG_EXPAND_SZ") {
 			err = k.SetExpandStringValue(name, s)
@@ -249,23 +250,23 @@ func (d *Deps) regWrite(_ context.Context, _ *mcp.CallToolRequest, in RegWriteIn
 	case "REG_MULTI_SZ":
 		arr, ok := in.Data.([]any)
 		if !ok {
-			return nil, RegWriteOutput{}, errors.New("data must be an array of strings")
+			return nil, RegWriteOutput{}, failure.Errorf(failure.Invalid, "data must be an array of strings")
 		}
 		ss := make([]string, len(arr))
 		for i, a := range arr {
 			if ss[i], ok = a.(string); !ok {
-				return nil, RegWriteOutput{}, errors.New("data must be an array of strings")
+				return nil, RegWriteOutput{}, failure.Errorf(failure.Invalid, "data must be an array of strings")
 			}
 		}
 		err = k.SetStringsValue(name, ss)
 	case "REG_DWORD", "REG_QWORD":
 		f, ok := in.Data.(float64)
 		if !ok || f < 0 || f != math.Trunc(f) {
-			return nil, RegWriteOutput{}, errors.New("data must be a non-negative integer")
+			return nil, RegWriteOutput{}, failure.Errorf(failure.Invalid, "data must be a non-negative integer")
 		}
 		if strings.EqualFold(in.Type, "REG_DWORD") {
 			if f > math.MaxUint32 {
-				return nil, RegWriteOutput{}, errors.New("REG_DWORD data must fit in 32 bits")
+				return nil, RegWriteOutput{}, failure.Errorf(failure.Invalid, "REG_DWORD data must fit in 32 bits")
 			}
 			err = k.SetDWordValue(name, uint32(f))
 		} else {
@@ -274,7 +275,7 @@ func (d *Deps) regWrite(_ context.Context, _ *mcp.CallToolRequest, in RegWriteIn
 	case "REG_BINARY":
 		s, ok := in.Data.(string)
 		if !ok {
-			return nil, RegWriteOutput{}, errors.New("data must be a base64 string")
+			return nil, RegWriteOutput{}, failure.Errorf(failure.Invalid, "data must be a base64 string")
 		}
 		b, derr := base64.StdEncoding.DecodeString(s)
 		if derr != nil {
@@ -282,7 +283,7 @@ func (d *Deps) regWrite(_ context.Context, _ *mcp.CallToolRequest, in RegWriteIn
 		}
 		err = k.SetBinaryValue(name, b)
 	default:
-		return nil, RegWriteOutput{}, fmt.Errorf("unsupported type %q", in.Type)
+		return nil, RegWriteOutput{}, failure.Errorf(failure.Invalid, "unsupported type %q", in.Type)
 	}
 	if err != nil {
 		return nil, RegWriteOutput{}, fmt.Errorf("set %q: %w", name, err)
@@ -314,7 +315,7 @@ func (d *Deps) regDelete(ctx context.Context, _ *mcp.CallToolRequest, in RegDele
 		return nil, RegDeleteOutput{}, err
 	}
 	if path == "" {
-		return nil, RegDeleteOutput{}, errors.New("refusing to delete a registry root")
+		return nil, RegDeleteOutput{}, failure.Errorf(failure.Denied, "refusing to delete a registry root")
 	}
 	view, err := regView(in.View)
 	if err != nil {

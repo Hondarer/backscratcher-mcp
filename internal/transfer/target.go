@@ -24,6 +24,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
 	"github.com/hondarer/backscratcher-mcp/internal/diskfree"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/fswalk"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 )
@@ -153,13 +154,13 @@ func (t *Target) gate(op string) error {
 	}
 	ro := !o.write
 	if !t.policy.Enabled(policy.Tool{Name: o.tool, Group: groupFiles, ReadOnly: ro}) {
-		return fmt.Errorf("policy: %s is not enabled on the target (--tools), so it cannot be used for transfers", o.tool)
+		return failure.Errorf(failure.Disabled, "policy: %s is not enabled on the target (--tools), so it cannot be used for transfers", o.tool)
 	}
 	if o.write && t.policy.ReadOnly {
-		return fmt.Errorf("policy: the target is read-only (started without --allow-write), so transfers cannot %s", op)
+		return failure.Errorf(failure.Denied, "policy: the target is read-only (started without --allow-write), so transfers cannot %s", op)
 	}
 	if t.policy.NeedsConfirm(policy.Tool{Name: o.tool, Group: groupFiles, ReadOnly: ro}) {
-		return fmt.Errorf("policy: %s requires confirmation by the user (--confirm), which transfers cannot ask for; start the target without confirmation for it or use the MCP tool", o.tool)
+		return failure.Errorf(failure.Denied, "policy: %s requires confirmation by the user (--confirm), which transfers cannot ask for; start the target without confirmation for it or use the MCP tool", o.tool)
 	}
 	return nil
 }
@@ -168,7 +169,7 @@ func (t *Target) gate(op string) error {
 // recording the audit log.
 func (t *Target) run(ctx context.Context, fr *frameReader, fw *frameWriter, req Request) (res result, err error) {
 	if err = t.gate(req.Op); err == nil && req.Path == "" {
-		err = errors.New("path is required")
+		err = failure.Errorf(failure.Invalid, "path is required")
 	}
 	if err != nil {
 		return refuse(err)
@@ -193,15 +194,17 @@ func (t *Target) run(ctx context.Context, fr *frameReader, fw *frameWriter, req 
 
 // refuse reports a failure before the header of an operation.
 func refuse(err error) (result, error) {
+	info := failure.Cause(err)
 	return result{
-		finalHeader:  &Header{Error: err.Error()},
-		finalTrailer: &Trailer{Error: err.Error()},
+		finalHeader:  &Header{Error: err.Error(), Cause: &info},
+		finalTrailer: &Trailer{Error: err.Error(), Cause: &info},
 	}, err
 }
 
 // finish reports a failure after the header of an operation.
 func finish(res result, err error) (result, error) {
-	res.finalTrailer = &Trailer{Error: err.Error()}
+	info := failure.Cause(err)
+	res.finalTrailer = &Trailer{Error: err.Error(), Cause: &info}
 	return res, err
 }
 
@@ -393,7 +396,7 @@ func (t *Target) pull(ctx context.Context, fw *frameWriter, req Request) (result
 			return refuse(fmt.Errorf("read the first %d bytes: %w", req.Offset, err))
 		}
 		if req.PrefixSHA256 != "" && !strings.EqualFold(req.PrefixSHA256, hex.EncodeToString(h.Sum(nil))) {
-			return refuse(errors.New("the first bytes of the file differ from the partial copy; start from the beginning"))
+			return refuse(failure.Errorf(failure.Changed, "the first bytes of the file differ from the partial copy; start from the beginning"))
 		}
 	}
 	mode, modTime := formatMode(info.Mode()), formatTime(info.ModTime())
@@ -475,7 +478,7 @@ func (t *Target) push(ctx context.Context, fr *frameReader, fw *frameWriter, req
 		return refuse(fmt.Errorf("invalid size %d or offset %d", req.Size, req.Offset))
 	}
 	if req.Offset > 0 && req.PrefixSHA256 == "" {
-		return refuse(errors.New("prefix_sha256 is required to continue a partial file"))
+		return refuse(failure.Errorf(failure.Invalid, "prefix_sha256 is required to continue a partial file"))
 	}
 	if info, err := os.Lstat(dest); err == nil {
 		switch {
@@ -615,7 +618,7 @@ func openPart(ctx context.Context, part string, offset int64, prefix string) (*o
 		return fail(err)
 	}
 	if !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), prefix) {
-		return fail(errors.New("the partial file differs from the file being sent; start from the beginning"))
+		return fail(failure.Errorf(failure.Changed, "the partial file differs from the file being sent; start from the beginning"))
 	}
 	if err := f.Truncate(offset); err != nil {
 		return fail(err)
@@ -708,10 +711,10 @@ func (t *Target) mkdir(req Request) (result, error) {
 // symlink creates a link; it replaces a file or link only with overwrite, never a directory.
 func (t *Target) symlink(req Request) (result, error) {
 	if req.Target == "" {
-		return refuse(errors.New("path and target are required"))
+		return refuse(failure.Errorf(failure.Invalid, "path and target are required"))
 	}
 	if strings.ContainsRune(req.Target, 0) {
-		return refuse(errors.New("target cannot contain a NUL byte"))
+		return refuse(failure.Errorf(failure.Invalid, "target cannot contain a NUL byte"))
 	}
 	p, err := policy.CleanEntry(req.Path)
 	if err != nil {

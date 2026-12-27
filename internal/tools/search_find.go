@@ -6,9 +6,10 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
-	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // SearchFindInput is the input of search_find.
@@ -22,6 +23,7 @@ type SearchFindInput struct {
 	Details     bool     `json:"details,omitempty" jsonschema:"return entries with path, type, size, mode and mod_time (same form as fs_list, with path instead of name) and an empty paths array; default false omits entries"`
 	Sort        string   `json:"sort,omitempty" jsonschema:"path (default: walk order) or mtime (newest first)"`
 	MaxResults  int      `json:"max_results,omitempty" jsonschema:"max paths to return (default 1000, max 10000; larger values are an error)"`
+	Cursor      string   `json:"cursor,omitempty" jsonschema:"pass next_cursor from the same query, without offset"`
 	Offset      int      `json:"offset,omitempty" jsonschema:"paths to skip (after sorting); pass next_offset to continue a truncated search"`
 }
 
@@ -46,10 +48,14 @@ type SearchFindOutput struct {
 	Paths []string `json:"paths" jsonschema:"matching paths (the search root is not included); empty when details is true"`
 	// omitzero keeps an empty entries array when details is true and nothing matched,
 	// and omits the field when details is false (a nil slice). omitempty would drop both.
-	Entries    []FindEntry `json:"entries,omitzero" jsonschema:"set when details is true: one record per match (path, type, size, mode, mod_time), in the same form as fs_list with path instead of name; omitted otherwise"`
-	Skipped    int         `json:"skipped,omitempty" jsonschema:"unreadable entries skipped (with details, also matches whose information could not be read)"`
-	Truncated  bool        `json:"truncated,omitempty" jsonschema:"stopped at max_results or the output limit (or at 100000 candidates when sorting by mtime); continue with offset=next_offset"`
-	NextOffset int         `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
+	Entries             []FindEntry `json:"entries,omitzero" jsonschema:"set when details is true: one record per match (path, type, size, mode, mod_time), in the same form as fs_list with path instead of name; omitted otherwise"`
+	Skipped             int         `json:"skipped,omitempty" jsonschema:"unreadable entries skipped (with details, also matches whose information could not be read)"`
+	CandidatesTruncated bool        `json:"candidates_truncated,omitempty" jsonschema:"more than 100000 matching candidates in walk order; newest result outside those candidates is not considered"`
+	NextCursor          string      `json:"next_cursor,omitempty" jsonschema:"opaque position for the next page on the same target process"`
+	CursorWarning       string      `json:"cursor_warning,omitempty" jsonschema:"position_changed when the previous position changed or disappeared"`
+	PageLimitReason     string      `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated           bool        `json:"truncated,omitempty" jsonschema:"stopped at max_results or the output limit (or at 100000 candidates when sorting by mtime); continue only when next_cursor or next_offset is present"`
+	NextOffset          int         `json:"next_offset,omitempty" jsonschema:"offset of the first result not returned (only when truncated)"`
 }
 
 // maxSortCandidates caps the candidates collected when sorting by modification time.
@@ -65,11 +71,11 @@ func (d *Deps) searchFind(ctx context.Context, req *mcp.CallToolRequest, in Sear
 	}
 	pattern, err := compileGlob(in.Pattern)
 	if err != nil {
-		return nil, SearchFindOutput{}, fmt.Errorf("pattern: %w", err)
+		return nil, SearchFindOutput{}, failure.Errorf(failure.Invalid, "pattern: %w", err)
 	}
 	excludes, err := compileExcludes(in.Exclude)
 	if err != nil {
-		return nil, SearchFindOutput{}, fmt.Errorf("exclude: %w", err)
+		return nil, SearchFindOutput{}, failure.Errorf(failure.Invalid, "exclude: %w", err)
 	}
 	if in.Type != "" {
 		if _, err := enumArg("type", in.Type, "", "file", "dir"); err != nil {
@@ -86,23 +92,31 @@ func (d *Deps) searchFind(ctx context.Context, req *mcp.CallToolRequest, in Sear
 	prog := d.progress(ctx, req)
 	visited := 0
 
-	type found struct {
-		path  string
-		mtime time.Time
-		entry FindEntry
+	filter := in
+	filter.Cursor, filter.MaxResults, filter.Offset, filter.Sort, filter.Path = "", 0, 0, order, absPath(root)
+	if filter.Gitignore == nil {
+		filter.Gitignore = new(true)
 	}
-	var all []found
+	filter.ExcludeDirs = mergeExcludeDirs(in.ExcludeDirs)
+	resume, err := openPage(in.Cursor, in.Offset, "search_find", filter)
+	if err != nil {
+		return nil, SearchFindOutput{}, err
+	}
+	var all bestMatches
+	var scanned, eligible int
+	keep := min(in.Offset, maxSortCandidates-maxResults) + maxResults
 	out := SearchFindOutput{Paths: []string{}}
 	if in.Details {
 		out.Entries = []FindEntry{}
 	}
 	// take applies the count and output limits. With details, the limited item is the entry.
-	take := func(item any, path string, entry FindEntry) error {
+	take := func(item any, path string, entry FindEntry, key pageKey) error {
 		include, stop := pg.take(item)
 		if stop {
 			return errStop
 		}
 		if include {
+			resume.last, resume.lastPos = key, pg.pos
 			if in.Details {
 				out.Entries = append(out.Entries, entry)
 			} else {
@@ -116,6 +130,15 @@ func (d *Deps) searchFind(ctx context.Context, req *mcp.CallToolRequest, in Sear
 			return nil
 		}
 		visited++
+		if d.visitEntry != nil {
+			d.visitEntry()
+		}
+		key := pageKey{Path: rel, Kind: de.Type()}
+		if !byMtime {
+			if skip, e := resume.skip(key, de.IsDir()); skip {
+				return e
+			}
+		}
 		prog.report(float64(visited), 0, fmt.Sprintf("visited %d entries, %d matched", visited, pg.pos), false)
 		if skip, err := skipExcluded(root, path, rel, de, excludes); skip {
 			return err
@@ -136,43 +159,54 @@ func (d *Deps) searchFind(ctx context.Context, req *mcp.CallToolRequest, in Sear
 			}
 		}
 		if byMtime {
-			if len(all) >= maxSortCandidates {
-				out.Truncated = true // the candidates beyond the limit are not sorted in
+			if scanned >= maxSortCandidates {
+				out.CandidatesTruncated = true // the candidates beyond the limit are not sorted in
 				return errStop
 			}
-			f := found{path: path}
+			scanned++
+			f := found{key: key, path: path}
 			if info != nil {
-				f.mtime = info.ModTime()
+				f.key.Mtime = info.ModTime().UTC()
 			}
 			if in.Details {
 				f.entry = findEntry(path, info)
 			}
-			all = append(all, f)
+			if !resume.afterTime(f.key) {
+				return nil
+			}
+			eligible++
+			all.consider(f, keep)
 			return nil
 		}
 		if in.Details {
 			entry := findEntry(path, info)
-			return take(entry, path, entry)
+			return take(entry, path, entry, key)
 		}
-		return take(path, path, FindEntry{})
+		return take(path, path, FindEntry{}, key)
 	})
 	if err != nil {
 		return nil, SearchFindOutput{}, err
 	}
 	if byMtime {
-		slices.SortStableFunc(all, func(a, b found) int { return b.mtime.Compare(a.mtime) })
+		slices.SortFunc(all, func(a, b found) int { return a.key.compare(b.key) })
 		for _, f := range all {
 			item := any(f.path)
 			if in.Details {
 				item = f.entry
 			}
-			if err := take(item, f.path, f.entry); err != nil {
+			if err := take(item, f.path, f.entry, f.key); err != nil {
 				break
 			}
 		}
 	}
+	if !pg.truncated && eligible > len(all) {
+		pg.truncated = true
+		pg.reason = "items"
+	}
+	out.NextCursor, out.CursorWarning, out.NextOffset = resume.finish(pg)
 	out.Skipped += skipped
-	out.Truncated = out.Truncated || pg.truncated
-	out.NextOffset = pg.next()
+	out.PageLimitReason = pg.reason
+	out.Truncated = out.CandidatesTruncated || pg.truncated
+
 	return nil, out, nil
 }

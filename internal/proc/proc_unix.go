@@ -4,10 +4,11 @@ package proc
 
 import (
 	"context"
-	"fmt"
 	"os/exec"
 	"strings"
 	"syscall"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // StartOutsideJob starts cmd. On Windows the same function starts it outside the job object
@@ -70,7 +71,7 @@ func lookupSignal(name string) (syscall.Signal, string, error) {
 			return s.sig, s.kill, nil
 		}
 	}
-	return 0, "", fmt.Errorf("unknown signal %q (use one of: %s)", name, signalNames)
+	return 0, "", failure.Errorf(failure.Invalid, "unknown signal %q (use one of: %s)", name, signalNames)
 }
 
 // Signal sends a named signal to pid.

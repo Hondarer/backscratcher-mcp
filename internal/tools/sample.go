@@ -2,8 +2,9 @@ package tools
 
 import (
 	"context"
-	"errors"
 	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // Bounds of the sample_ms argument of the tools that measure a rate (sys_get_info, proc_list,
@@ -14,7 +15,7 @@ const (
 )
 
 // errSampleMS is the error of an out-of-range sample_ms.
-var errSampleMS = errors.New("sample_ms must be 0 or between 100 and 5000")
+var errSampleMS = failure.Errorf(failure.Invalid, "sample_ms must be 0 or between 100 and 5000")
 
 // validateSampleMS accepts 0 (no sampling) and values from minSampleMS to maxSampleMS.
 func validateSampleMS(ms int) error {

@@ -4,9 +4,10 @@ package tools
 
 import (
 	"context"
-	"errors"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 func (d *Deps) netConfig(context.Context) (hostNetConfig, error) {
-	return hostNetConfig{}, errors.New("net_get_config is supported on Linux and Windows; use exec_run with netstat -rn and cat /etc/resolv.conf")
+	return hostNetConfig{}, failure.Errorf(failure.Unsupported, "net_get_config is supported on Linux and Windows; use exec_run with netstat -rn and cat /etc/resolv.conf")
 }

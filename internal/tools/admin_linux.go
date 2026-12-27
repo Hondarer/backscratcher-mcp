@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -15,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	"github.com/hondarer/backscratcher-mcp/internal/procfs"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
@@ -228,7 +228,7 @@ func controlService(ctx context.Context, d *Deps, in SvcControlInput, action str
 		}
 	}
 	if props["LoadState"] == "not-found" {
-		return out, fmt.Errorf("unit %s not found", in.Name)
+		return out, failure.Errorf(failure.Missing, "unit %s not found", in.Name)
 	}
 	pid, _ := strconv.Atoi(props["MainPID"])
 	out.Service = &Service{
@@ -410,7 +410,7 @@ func journalTime(line []byte) time.Time {
 // because journalctl -g requires PCRE2 build support.
 func journalArgs(in LogQueryInput) ([]string, error) {
 	if in.EventID != 0 {
-		return nil, errors.New("event_id is for the Windows Event Log")
+		return nil, failure.Errorf(failure.Unsupported, "event_id is for the Windows Event Log")
 	}
 	argv := []string{"journalctl", "--no-pager", "-o", "json"}
 	if in.User {
@@ -428,7 +428,7 @@ func journalArgs(in LogQueryInput) ([]string, error) {
 	case "kernel":
 		argv = append(argv, "-k")
 	default:
-		return nil, fmt.Errorf("log %q: on Linux use kernel or leave it empty", in.Log)
+		return nil, failure.Errorf(failure.Invalid, "log %q: on Linux use kernel or leave it empty", in.Log)
 	}
 	if in.Until != "" {
 		tm, err := parseSince(in.Until)
@@ -448,7 +448,7 @@ func journalArgs(in LogQueryInput) ([]string, error) {
 			p = "info"
 		}
 		if !slices.Contains(journalPriorities, p) {
-			return nil, fmt.Errorf("unknown priority %q (use one of: %s)", in.Priority, strings.Join(journalPriorities, ", "))
+			return nil, failure.Errorf(failure.Invalid, "unknown priority %q (use one of: %s)", in.Priority, strings.Join(journalPriorities, ", "))
 		}
 		argv = append(argv, "-p", p)
 	}

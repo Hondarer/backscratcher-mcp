@@ -20,6 +20,7 @@ import (
 	"github.com/hondarer/backscratcher-mcp/internal/audit"
 	"github.com/hondarer/backscratcher-mcp/internal/bytesize"
 	"github.com/hondarer/backscratcher-mcp/internal/channel"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/policy"
 	xfer "github.com/hondarer/backscratcher-mcp/internal/transfer"
 	"github.com/hondarer/backscratcher-mcp/internal/wire"
@@ -99,7 +100,7 @@ func (t *transfer) register(srv *mcp.Server) {
 		Description: "Copy a local file or directory tree to the remote host, directly and verified by SHA-256, without passing the contents through the conversation. " +
 			"Files that are already identical on the remote host are skipped, so it also syncs. remote_path is the full target path " +
 			"(for a single file, an existing remote directory or a path ending in / receives the file inside it). Replacing a different file or symbolic link requires overwrite. " +
-			"Transferred files keep their modification times (and permissions on non-Windows). Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be sent.",
+			"Transferred files keep their modification times (and permissions on non-Windows). Directory transfers create empty directories and preserve relative symbolic links that stay inside the source root, unless excluded. dry_run lists what would be sent. Even on a read-only target, would-send predicts a difference only; it does not authorize writes or guarantee the transfer.",
 		Annotations: &mcp.ToolAnnotations{DestructiveHint: new(true), OpenWorldHint: new(false)},
 	}, t.audited("transfer_push", t.push))
 	mcp.AddTool(srv, &mcp.Tool{
@@ -134,7 +135,7 @@ func (in TransferInput) parallelism() (int, error) {
 	case in.Parallel == 0:
 		return defaultParallel, nil
 	case in.Parallel < 1 || in.Parallel > maxParallel:
-		return 0, fmt.Errorf("parallel must be 1 to %d: %d", maxParallel, in.Parallel)
+		return 0, failure.Errorf(failure.Invalid, "parallel must be 1 to %d: %d", maxParallel, in.Parallel)
 	}
 	return in.Parallel, nil
 }

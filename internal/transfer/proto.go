@@ -22,6 +22,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // Operations of a Request.
@@ -106,7 +108,8 @@ type Request struct {
 
 // Header answers a request. A non-empty Error ends the operation: nothing follows but the trailer.
 type Header struct {
-	Error string `json:"error,omitempty"`
+	Error string        `json:"error,omitempty"`
+	Cause *failure.Info `json:"cause,omitempty"`
 	// manifest: absolute path of the root.
 	Root string `json:"root,omitempty"`
 	// pull: size, permission bits (octal) and modification time of the file as opened, and the offset
@@ -144,7 +147,8 @@ type Entry struct {
 
 // Trailer ends an operation. A non-empty Error means that the operation failed after its header.
 type Trailer struct {
-	Error string `json:"error,omitempty"`
+	Error string        `json:"error,omitempty"`
+	Cause *failure.Info `json:"cause,omitempty"`
 	// SHA256 and Size describe the whole file of a pull or a push; Mode and ModTime are those of the
 	// source file of a pull.
 	SHA256  string `json:"sha256,omitempty"`

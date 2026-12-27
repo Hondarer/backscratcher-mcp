@@ -41,15 +41,18 @@ type HostEntry struct {
 
 // NetGetConfigOutput is the output of net_get_config.
 type NetGetConfigOutput struct {
-	Routes         []Route     `json:"routes"`
-	TotalRoutes    int         `json:"total_routes"`
-	DNSServers     []string    `json:"dns_servers"`
-	SearchDomains  []string    `json:"search_domains"`
-	HostsEntries   []HostEntry `json:"hosts_entries"`
-	HostsTruncated bool        `json:"hosts_truncated,omitempty" jsonschema:"hosts_entries was cut to fit the output limit"`
-	Truncated      bool        `json:"truncated,omitempty" jsonschema:"routes were cut by max_routes or the output limit"`
-	NextOffset     int         `json:"next_offset,omitempty" jsonschema:"offset that continues a truncated route list"`
-	Note           string      `json:"note,omitempty"`
+	Routes        []Route     `json:"routes"`
+	TotalRoutes   int         `json:"total_routes"`
+	DNSServers    []string    `json:"dns_servers"`
+	SearchDomains []string    `json:"search_domains"`
+	HostsEntries  []HostEntry `json:"hosts_entries"`
+
+	HostsPageLimitReason string `json:"hosts_page_limit_reason,omitempty"`
+	HostsTruncated       bool   `json:"hosts_truncated,omitempty" jsonschema:"hosts_entries was cut to fit the output limit"`
+	PageLimitReason      string `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated            bool   `json:"truncated,omitempty" jsonschema:"routes were cut by max_routes or the output limit"`
+	NextOffset           int    `json:"next_offset,omitempty" jsonschema:"offset that continues a truncated route list"`
+	Note                 string `json:"note,omitempty"`
 }
 
 // hostNetConfig is what an OS reports; net_get_config pages it.
@@ -94,6 +97,7 @@ func (d *Deps) netGetConfig(ctx context.Context, _ *mcp.CallToolRequest, in NetG
 				out.HostsEntries = append(out.HostsEntries, h)
 			}
 		}
+		out.HostsPageLimitReason = hp.reason
 		out.HostsTruncated = hp.truncated
 		if limit >= 0 {
 			b, _ := json.Marshal(out)
@@ -110,6 +114,7 @@ func (d *Deps) netGetConfig(ctx context.Context, _ *mcp.CallToolRequest, in NetG
 			out.Routes = append(out.Routes, r)
 		}
 	}
+	out.PageLimitReason = pg.reason
 	out.Truncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }

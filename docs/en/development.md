@@ -1064,6 +1064,12 @@ podman run --rm --network none --user 1000:1000 --entrypoint sh \
 
 `IMAGE` is a Linux image with `sh`, `tar`, `gzip`, `sha256sum`, `pgrep`, and `ssh-keygen`. Verified with Oracle Linux 8, 9, and 10 images.
 
+## Failure classification and paging benchmarks
+
+Use `internal/failure` at the point where the cause is known. Preserve it before redaction. Avoid parsing messages or recommending retries when dispatch is uncertain. Ordinary paging is successful.
+
+Run `go test ./internal/tools -run '^$' -bench '^BenchmarkPageWalk$' -benchmem` for 16-item pages across 32 directories of 32 files each. Compare time, allocated bytes, allocations and visited entries. Modification-time order still scans candidates even when retaining only the top entries.
+
 ## Verified scope
 
 The verification of how processes end ([How processes are ended](#how-processes-are-ended)) is as follows.
@@ -1072,6 +1078,7 @@ Table: Verification of ending sudo commands
 
 | Target | Status | Method and environment |
 |---|---|---|
+| Paging benchmark | Verified | Automated tests (WSL, Oracle Linux 8.10, amd64, glibc 2.28, Go 1.27.5) |
 | Ending root commands of `exec_sudo` at a timeout, a cancellation, and the end of the connection | Verified | Automated tests (CI `ubuntu-latest`, `macos-latest` (`macos-26-arm64`, arm64), and `macos-26-intel` (amd64 macOS); `sudo` without a password) |
 | Ending at a timeout and a cancellation with `sudo` that needs a password (kill with `sudo -A`) | Verified | Automated tests (CI `sudo` job: sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04, a user whose sudo asks for the password, `timestamp_timeout=0` in sudoers) |
 | Ending at a timeout and a cancellation of `exec_sudo` with `use_pty` enabled | Verified | The same runs with `Defaults:bstest use_pty` and with `Defaults:bstest !use_pty` added to sudoers (sudo-rs 0.2.13 on ubuntu-latest and traditional sudo (Sudo version 1.9.15p5) on ubuntu-24.04). Before each run, the job checks by behaviour that the settings apply (`sudo -n` fails right after `sudo -A`; in a pseudo-terminal, the terminal names outside and inside `sudo` differ with `use_pty` enabled and are the same with it disabled) |

@@ -1,10 +1,11 @@
 package tools
 
 import (
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // parseSince parses a relative duration ("30m", "2h", "1d") or timestamp.
@@ -23,5 +24,5 @@ func parseSince(s string) (time.Time, error) {
 			return t, nil
 		}
 	}
-	return time.Time{}, fmt.Errorf("cannot parse time %q (use 30m, 2h, 1d or 2026-10-30 09:00)", s)
+	return time.Time{}, failure.Errorf(failure.Invalid, "cannot parse time %q (use 30m, 2h, 1d or 2026-10-30 09:00)", s)
 }

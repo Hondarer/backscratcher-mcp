@@ -14,7 +14,7 @@ Table: Transfer configuration
 
 When registered via `backscratcher bridge`, two transfer tools are exposed:
 
-- `transfer_push`: copies a local file or directory to the remote host.
+- `transfer_push`: copies a local file or directory to the remote host. A read-only target allows a preview (`dry_run: true`). `would-send` predicts differences without guaranteeing permission or space. Inspect `failed` and `files` after a transfer.
 - `transfer_pull`: copies a remote file or directory to the local machine.
 
 ```json

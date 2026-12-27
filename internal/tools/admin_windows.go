@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sys/windows/svc"
 	"golang.org/x/sys/windows/svc/mgr"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/proc"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
@@ -25,11 +26,11 @@ import (
 
 func killProcess(_ context.Context, _ *Deps, in ProcKillInput, sig string) ([]int, error) {
 	if in.Sudo {
-		return nil, errors.New("sudo is not available on Windows; run backscratcher in an elevated session to kill other users' processes")
+		return nil, failure.Errorf(failure.Unsupported, "sudo is not available on Windows; run backscratcher in an elevated session to kill other users' processes")
 	}
 	if in.Tree {
 		if sig != "kill" {
-			return nil, fmt.Errorf("signal %q is not supported on Windows (only kill)", sig)
+			return nil, failure.Errorf(failure.Unsupported, "signal %q is not supported on Windows (only kill)", sig)
 		}
 		return proc.KillTree(in.PID)
 	}
@@ -59,7 +60,7 @@ func openService(m *mgr.Mgr, name string, access uint32) (*mgr.Service, error) {
 	h, err := windows.OpenService(m.Handle, p, access)
 	if err != nil {
 		if errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
-			return nil, fmt.Errorf("service %q not found (use the service name, not the display name; see svc_list)", name)
+			return nil, failure.Errorf(failure.Missing, "service %q not found (use the service name, not the display name; see svc_list)", name)
 		}
 		if errors.Is(err, windows.ERROR_ACCESS_DENIED) {
 			return nil, fmt.Errorf("access denied to service %q (changing services needs an elevated session)", name)
@@ -95,7 +96,7 @@ func startModeName(c mgr.Config) string {
 
 func listServices(_ context.Context, _ *Deps, user bool) ([]Service, error) {
 	if user {
-		return nil, errors.New("user applies to systemd on Linux")
+		return nil, failure.Errorf(failure.Unsupported, "user applies to systemd on Linux")
 	}
 	m, err := connectSCM()
 	if err != nil {
@@ -158,7 +159,7 @@ var errInProgress = errors.New("in progress")
 func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action string, wait time.Duration) (SvcControlOutput, error) {
 	var out SvcControlOutput
 	if in.User || in.Sudo {
-		return out, errors.New("user and sudo apply to Linux only")
+		return out, failure.Errorf(failure.Unsupported, "user and sudo apply to Linux only")
 	}
 	m, err := connectSCM()
 	if err != nil {
@@ -246,7 +247,7 @@ func controlService(ctx context.Context, _ *Deps, in SvcControlInput, action str
 func restartWithin(wait time.Duration, stop, start func(wait time.Duration) error) error {
 	deadline := time.Now().Add(wait)
 	if err := stop(wait); errors.Is(err, errInProgress) {
-		return fmt.Errorf("the service did not stop within wait_sec (%d s), so it was not started; check with svc_status that it has stopped, then use action start", int(wait.Seconds()))
+		return failure.Uncertain(failure.Timeout).Wrap(fmt.Errorf("the service did not stop within wait_sec (%d s), so it was not started; check with svc_status that it has stopped, then use action start", int(wait.Seconds())))
 	} else if err != nil {
 		return err
 	}
@@ -387,12 +388,12 @@ func eventArgs(in LogQueryInput, query string, n int) []string {
 // read so far by its EventRecordID.
 func logPager(d *Deps, in LogQueryInput) (logPage, error) {
 	if in.User || in.Sudo {
-		return nil, errors.New("user and sudo apply to Linux only")
+		return nil, failure.Errorf(failure.Unsupported, "user and sudo apply to Linux only")
 	}
 	if in.Cursor != "" {
 		// The cursor goes into the XPath filter: only an EventRecordID is accepted.
 		if _, err := strconv.ParseUint(in.Cursor, 10, 64); err != nil {
-			return nil, fmt.Errorf("invalid cursor %q: pass the next_cursor of a previous log_query result", in.Cursor)
+			return nil, failure.Errorf(failure.Invalid, "invalid cursor %q: pass the next_cursor of a previous log_query result", in.Cursor)
 		}
 	}
 	if _, err := eventQuery(in, ""); err != nil {
@@ -434,7 +435,7 @@ func eventQuery(in LogQueryInput, before string) (string, error) {
 	if in.Priority != "" {
 		lv, ok := eventLevels[strings.ToLower(in.Priority)]
 		if !ok {
-			return "", fmt.Errorf("unknown priority %q (use critical, error, warning, information or verbose)", in.Priority)
+			return "", failure.Errorf(failure.Invalid, "unknown priority %q (use critical, error, warning, information or verbose)", in.Priority)
 		}
 		var ors []string
 		for l := 1; l <= lv; l++ {

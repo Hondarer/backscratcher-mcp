@@ -33,7 +33,7 @@ backscratcher connect [options] -H PROXY HOST PORT   (local, ProxyCommand of ssh
 backscratcher ssh-pass set|delete|list|dir [USER@HOST]  (local, stores SSH passwords)
 backscratcher ssh|scp [ARGS...]                     (local, ssh and scp with the stored passwords)
 backscratcher session start|status|stop|list|approve|logs [...]  (local, sessions for agents without MCP)
-backscratcher call TOOL [--session NAME]... [--pretty] [--field KEY] [KEY=VALUE ...]  (local, calls a tool of a session)
+backscratcher call TOOL [--session NAME]... [--json-errors] [--pretty] [--field KEY] [KEY=VALUE ...]  (local, calls a tool of a session)
 backscratcher tools [--schema] [TOOL ...]           (local, lists the tools of a session)
 backscratcher args encode|decode [...]              (local and target, makes and checks --args-b64 values)
 backscratcher profile list|show|dir [NAME]          (local, connection profiles)
@@ -566,12 +566,37 @@ After those replacements, when `--redact` or `--redact-pattern` has any pattern,
 
 `command` and `argv` are logged as given. The `net_request_http` URL is logged as given except for the user information and query values above. Do not pass secrets such as passwords or tokens on the command line or in a URL; pass them via `stdin` or `headers` instead.
 
+## Call failures and retries
+
+`backscratcher call TOOL --json-errors` suppresses progress and logs. Both `--json-errors=1` and `--json-errors=true` enable this mode. Passing `--json-errors` after `--` or as another option’s value leaves the output format unchanged.
+
+A single failure or preflight failure writes one JSON line with `error`, `code` and `retry` to standard error. Multiple preflight details appear under `sessions`. After execution, individual failures appear in the result on standard output under their session names. `--field` selects successful values and `--pretty` formats standard output. Exit codes stay the same. Check `exit_code` separately for commands inside `exec_run`.
+
+Find `code` and `retry` under `backscratcher/error` in `_meta` for MCP `isError` results or in JSON-RPC `data` when available. Failed `batch_call` entries carry both fields directly. `retry=yes` indicates safe resubmission after recovery, such as a temporary refusal before dispatch. For `no` review inputs, permissions or targets. For `unknown` check execution state first, especially after losing a response. There is no automatic replay.
+
+Table: Cause codes
+
+| Code | Meaning |
+| --- | --- |
+| `INVALID_ARGUMENT` | Invalid arguments |
+| `TOOL_DISABLED` | Excluded by configuration |
+| `UNSUPPORTED_OS` | Unsupported OS |
+| `POLICY_DENIED` | Policy refusal |
+| `RECONNECTING` | Reconnecting |
+| `DISCONNECTED` | Connection lost |
+| `TIMEOUT` | Deadline exceeded |
+| `FILE_CHANGED` | File mismatch |
+| `TARGET_NOT_FOUND` | Target missing |
+| `OUTPUT_LIMIT` | Output limit prevented a result |
+| `UNKNOWN` | Insufficient information |
+
 ## Verified scope
 
 Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
+| Cause and retry propagation | Verified | Automated tests (WSL, Oracle Linux 8.10, amd64, glibc 2.28, Go 1.27.5) |
 | Default read-only mode (hiding the modifying tools without `--allow-write`, the error of a write transfer, the limits of `net_request_http` and `net_exchange`, the note in `instructions`, the display in `restrictions` and `help_get`) and publishing the tools with `--allow-write` together with `--tools`, `--allow-path` and `--confirm` | Verified | Automated tests (`go test ./cmd/backscratcher ./internal/policy ./internal/server ./internal/transfer ./internal/bridge`). Linux (amd64) |
 | Unit and integration tests across all packages (startup options, policy, tools, session environment, audit log, bridge, session, CLI) | Verified | Automated tests (`go test ./...`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS); `ubuntu-latest` includes `-race`) |
 | `--deny-private` (unrestricted by default), audit-log `session_id` and `pid`, `call_id`, `result`, same-day rotation with `--log-max-bytes`, and owner-only file permissions | Verified | Automated tests (`go test ./internal/policy ./internal/audit ./internal/server ./internal/tools`). The CI matrix is the row above |

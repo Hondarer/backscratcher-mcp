@@ -1,10 +1,11 @@
 package tools
 
 import (
-	"fmt"
 	"path"
 	"runtime"
 	"strings"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // glob matches file names or slash-separated relative paths.
@@ -30,7 +31,7 @@ func compileGlob(pattern string) (*glob, error) {
 	for _, e := range expandBraces(p) {
 		for _, seg := range strings.Split(e, "/") {
 			if _, err := path.Match(seg, ""); err != nil {
-				return nil, fmt.Errorf("invalid glob %q: %w", pattern, err)
+				return nil, failure.Errorf(failure.Invalid, "invalid glob %q: %w", pattern, err)
 			}
 		}
 		g.patterns = append(g.patterns, e)

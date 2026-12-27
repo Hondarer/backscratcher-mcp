@@ -12,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -74,9 +75,9 @@ func (d *Deps) fsEdit(ctx context.Context, _ *mcp.CallToolRequest, in FsEditInpu
 	ops := in.Edits
 	switch {
 	case len(ops) > 0 && (in.OldString != "" || in.NewString != "" || in.ReplaceAll):
-		return nil, FsEditOutput{}, errors.New("use either old_string/new_string or edits, not both")
+		return nil, FsEditOutput{}, failure.Errorf(failure.Invalid, "use either old_string/new_string or edits, not both")
 	case len(ops) == 0 && in.OldString == "":
-		return nil, FsEditOutput{}, errors.New("old_string is required (to create or overwrite a whole file, use fs_write)")
+		return nil, FsEditOutput{}, failure.Errorf(failure.Invalid, "old_string is required (to create or overwrite a whole file, use fs_write)")
 	case len(ops) == 0:
 		ops = []EditOp{{OldString: in.OldString, NewString: in.NewString, ReplaceAll: in.ReplaceAll}}
 	}
@@ -96,16 +97,16 @@ func (d *Deps) fsEdit(ctx context.Context, _ *mcp.CallToolRequest, in FsEditInpu
 			where = fmt.Sprintf("edits[%d]: ", i)
 		}
 		if op.OldString == "" {
-			return nil, FsEditOutput{}, fmt.Errorf("%sold_string must not be empty", where)
+			return nil, FsEditOutput{}, failure.Errorf(failure.Invalid, "%sold_string must not be empty", where)
 		}
 		old, repl, n := matchEdit(text, op, nl)
 		switch {
 		case old == repl:
-			return nil, FsEditOutput{}, fmt.Errorf("%sold_string and new_string are identical", where)
+			return nil, FsEditOutput{}, failure.Errorf(failure.Invalid, "%sold_string and new_string are identical", where)
 		case n == 0:
 			return nil, FsEditOutput{}, fmt.Errorf("%s%s", where, notFoundMessage(in.Path, text, op.OldString))
 		case n > 1 && !op.ReplaceAll:
-			return nil, FsEditOutput{}, fmt.Errorf("%sold_string occurs %d times in %s (at lines %s). Include more surrounding lines to make it unique, or set replace_all",
+			return nil, FsEditOutput{}, failure.Errorf(failure.Invalid, "%sold_string occurs %d times in %s (at lines %s). Include more surrounding lines to make it unique, or set replace_all",
 				where, n, in.Path, joinInts(occurrenceLines(text, old, 10)))
 		}
 		text, spans = replaceTracked(text, old, repl, spans)
@@ -114,7 +115,7 @@ func (d *Deps) fsEdit(ctx context.Context, _ *mcp.CallToolRequest, in FsEditInpu
 
 	b, err := tf.enc.Encode(text)
 	if err != nil {
-		return nil, FsEditOutput{}, fmt.Errorf("new text cannot be written as %s: %w", tf.enc.Name, err)
+		return nil, FsEditOutput{}, failure.Errorf(failure.Invalid, "new text cannot be written as %s: %w", tf.enc.Name, err)
 	}
 	data := append(append([]byte{}, tf.bom...), b...)
 	if !in.DryRun {
@@ -225,7 +226,7 @@ func openText(ctx context.Context, path, charset string) (textFile, []byte, erro
 	case w.Enc.IsUTF8():
 		return textFile{}, nil, fmt.Errorf("%s is not valid UTF-8; specify its charset", path)
 	}
-	return textFile{}, nil, fmt.Errorf("%s cannot be decoded as %s without loss; specify the correct charset", path, w.Enc.Name)
+	return textFile{}, nil, failure.Errorf(failure.Invalid, "%s cannot be decoded as %s without loss; specify the correct charset", path, w.Enc.Name)
 }
 
 // overwriteFile replaces the content of an existing file, keeping its owner and permissions.

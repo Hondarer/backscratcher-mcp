@@ -3,10 +3,11 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // ---- proc_inspect ----
@@ -32,28 +33,30 @@ type FDInfo struct {
 
 // ProcInspectOutput is the output of proc_inspect.
 type ProcInspectOutput struct {
-	PID               int      `json:"pid"`
-	PPID              int      `json:"ppid"`
-	Name              string   `json:"name"`
-	User              string   `json:"user,omitempty"`
-	State             string   `json:"state,omitempty"`
-	Exe               string   `json:"exe,omitempty"`
-	Cwd               string   `json:"cwd,omitempty"`
-	CommandLine       string   `json:"command_line,omitempty"`
-	Threads           int      `json:"threads"`
-	CPUTimeMS         int64    `json:"cpu_time_ms" jsonschema:"user plus kernel CPU time so far"`
-	RSSBytes          uint64   `json:"rss_bytes" jsonschema:"resident memory (Windows: working set)"`
-	VSZBytes          uint64   `json:"vsz_bytes" jsonschema:"virtual memory size (Windows: committed private memory)"`
-	SwapBytes         uint64   `json:"swap_bytes"`
-	Cgroup            string   `json:"cgroup,omitempty"`
-	OpenFDs           []FDInfo `json:"open_fds"`
-	TotalFDs          int      `json:"total_fds"`
-	FDsTruncated      bool     `json:"fds_truncated,omitempty"`
-	NextOffset        int      `json:"next_offset,omitempty" jsonschema:"offset that continues a truncated open_fds list"`
-	UnsupportedFields []string `json:"unsupported_fields,omitempty" jsonschema:"fields this OS cannot report or this process did not let the caller read; they are zero or empty"`
-	Note              string   `json:"note,omitempty"`
-	CPUPercent        *float64 `json:"cpu_percent,omitempty" jsonschema:"CPU used over sample_ms in percent of one CPU (100 = one full CPU, more with several); only with sample_ms, and not when the CPU time cannot be read"`
-	SampledMS         int64    `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only with sample_ms"`
+	PID         int      `json:"pid"`
+	PPID        int      `json:"ppid"`
+	Name        string   `json:"name"`
+	User        string   `json:"user,omitempty"`
+	State       string   `json:"state,omitempty"`
+	Exe         string   `json:"exe,omitempty"`
+	Cwd         string   `json:"cwd,omitempty"`
+	CommandLine string   `json:"command_line,omitempty"`
+	Threads     int      `json:"threads"`
+	CPUTimeMS   int64    `json:"cpu_time_ms" jsonschema:"user plus kernel CPU time so far"`
+	RSSBytes    uint64   `json:"rss_bytes" jsonschema:"resident memory (Windows: working set)"`
+	VSZBytes    uint64   `json:"vsz_bytes" jsonschema:"virtual memory size (Windows: committed private memory)"`
+	SwapBytes   uint64   `json:"swap_bytes"`
+	Cgroup      string   `json:"cgroup,omitempty"`
+	OpenFDs     []FDInfo `json:"open_fds"`
+	TotalFDs    int      `json:"total_fds"`
+
+	FDsPageLimitReason string   `json:"fds_page_limit_reason,omitempty"`
+	FDsTruncated       bool     `json:"fds_truncated,omitempty"`
+	NextOffset         int      `json:"next_offset,omitempty" jsonschema:"offset that continues a truncated open_fds list"`
+	UnsupportedFields  []string `json:"unsupported_fields,omitempty" jsonschema:"fields this OS cannot report or this process did not let the caller read; they are zero or empty"`
+	Note               string   `json:"note,omitempty"`
+	CPUPercent         *float64 `json:"cpu_percent,omitempty" jsonschema:"CPU used over sample_ms in percent of one CPU (100 = one full CPU, more with several); only with sample_ms, and not when the CPU time cannot be read"`
+	SampledMS          int64    `json:"sampled_ms,omitempty" jsonschema:"measured period in milliseconds; only with sample_ms"`
 
 	// Counters for cpu_percent (see Process).
 	cpuNs    uint64
@@ -70,7 +73,7 @@ type fdSource struct {
 
 func (d *Deps) procInspect(ctx context.Context, _ *mcp.CallToolRequest, in ProcInspectInput) (*mcp.CallToolResult, ProcInspectOutput, error) {
 	if in.PID <= 0 {
-		return nil, ProcInspectOutput{}, fmt.Errorf("pid must be positive, got %d", in.PID)
+		return nil, ProcInspectOutput{}, failure.Errorf(failure.Invalid, "pid must be positive, got %d", in.PID)
 	}
 	if err := nonNegativeArg("offset", in.Offset); err != nil {
 		return nil, ProcInspectOutput{}, err
@@ -112,6 +115,7 @@ func (d *Deps) procInspect(ctx context.Context, _ *mcp.CallToolRequest, in ProcI
 			out.OpenFDs = append(out.OpenFDs, fd)
 		}
 	}
+	out.FDsPageLimitReason = pg.reason
 	out.FDsTruncated, out.NextOffset = pg.truncated, pg.next()
 	return nil, out, nil
 }
@@ -132,7 +136,7 @@ func inspectSampled(ctx context.Context, pid int, withFDs bool, sampleMS int) (P
 		n++
 		out, fds, err := inspectProcess(ctx, pid, withFDs && n == 2)
 		if err != nil && n == 2 && ctx.Err() == nil {
-			err = fmt.Errorf("process %d exited during sampling: %w", pid, err)
+			err = failure.Errorf(failure.Missing, "process %d exited during sampling: %w", pid, err)
 		}
 		return reading{out, fds}, err
 	})
@@ -143,7 +147,7 @@ func inspectSampled(ctx context.Context, pid int, withFDs bool, sampleMS int) (P
 	out.SampledMS = sampledMS(elapsed)
 	if a.out.cpuOK && out.cpuOK {
 		if a.out.startKey != out.startKey {
-			return ProcInspectOutput{}, fdSource{}, fmt.Errorf("process %d exited during sampling (its pid was reused)", pid)
+			return ProcInspectOutput{}, fdSource{}, failure.Errorf(failure.Missing, "process %d exited during sampling (its pid was reused)", pid)
 		}
 		if v, ok := cpuPercent(a.out.cpuNs, out.cpuNs, elapsed); ok {
 			out.CPUPercent = &v

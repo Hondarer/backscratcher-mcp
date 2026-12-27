@@ -181,12 +181,17 @@ Startup initialization (`--init-command`) is trusted as administrator configurat
 
 The audit log records `session_env_init` and `session_env_clear`. Initialization records include the origin (`source`: `startup` or `env_init`), shell, result, and variable names or failure reason. Environment variable values and the startup initialization command are not recorded. However, the `env_init` command is recorded as an ordinary `tool_call` argument, so do not put secrets in its command text.
 
+## Environment after reconnection
+
+The `environment_recovery` field of `session status` reports the last completed reconnect. It is initially absent. Wait while `reconnecting`. It is `not_needed` without saved settings, `applied` when `env_init` returns `applied=true` without an error, and `failed` otherwise. Even when `ready`, check warnings, the audit log and `session_env` in `sys_get_info` before rerunning `env_init` if needed. Manual setup leaves this record intact. Only the last successful setup is saved. A successful `env_clear` removes it.
+
 ## Verified scope
 
 Table: Verified scope of the session environment
 
 | Target | Status | Method and environment |
 |---|---|---|
+| Reapplying the environment on reconnect | Verified | Automated tests (WSL, Oracle Linux 8.10, amd64, glibc 2.28, Go 1.27.5) |
 | Automated tests (Windows) | Verified | `go test ./...` on Windows 11 x86_64 (including session environment tests with Windows PowerShell 5.1 and pwsh 7.7) |
 | Automated tests (Linux) | Verified | Linux/amd64 test binaries (`CGO_ENABLED=0`) under WSL on Oracle Linux 8 x86_64 |
 | CI (Ubuntu, Windows, macOS) | Verified | GitHub Actions: `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), and `macos-26-intel` (amd64 macOS) running `go test ./...` (`ubuntu-latest` also runs `go test -race ./...`) |

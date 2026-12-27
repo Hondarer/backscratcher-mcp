@@ -265,6 +265,16 @@ Table: 文字コードの変換の対象
 
 `base64` モードでの読み書き時は、文字コードも改行コードも変換しません。
 
+## 公開状態とページの続き
+
+`sys_get_info.capabilities` の各ツールの `available` は接続先での公開状態です。`conditional` は読み取り専用 (`read_only`)、パス (`path`)、コマンド (`command`)、宛先 (`host`)、利用者確認 (`confirm`) のうち適用される条件を示します。非公開または条件なしでは省略します。項目がない旧版では未確認です。個々の引数での許可や bridge のツールは保証しません。`help_get` の `overview` と `limits` で `batch_call` の `triage` の各操作の可否を実行前に確認できます。
+
+一覧の `page_limit_reason` は次の項目が入らなかった理由です。件数は `items`、出力量は `bytes` で、同時なら件数を優先します。先頭の 1 件は大きくても返します。独立した一覧には `fds_page_limit_reason`、`hosts_page_limit_reason` などを使います。
+
+`search_find` と `fs_manifest` は `next_cursor` を同じ接続先プロセスと同じ条件で `cursor` に渡すか、`next_offset` を `offset` に渡して続けます。ページ件数は変更できます。`cursor` と 0 以外の `offset` は併用できません。パス順は親を先にしたディレクトリ走査順です。マニフェストは種類別配列を通して位置を数え、`include` 指定時は通常ファイルだけを扱います。`cursor_warning=position_changed` は前の境界の消失、種類や順序の変化を検出したことを表します。走査中の変更によって重複や欠落が生じる場合があります。
+
+`search_find` の `mtime` は走査順の先頭 10 万候補を更新日時の降順、同時刻なら走査順に並べます。10 万件を超えた候補を除外すると `candidates_truncated=true` になり、全体の最新順は保証できません。`truncated=true` でも `next_cursor` と `next_offset` がどちらもなければ、それ以上のページはありません。`details` の有無で 1 ページの件数が変わる場合があります。
+
 ## ツール一覧
 
 Table: ツール一覧
@@ -426,7 +436,7 @@ Table: exec_run の出力
 実行中のジョブがあるときは、エラーの文に、[`job_start`](#job_start) の上限と同じ形の一覧と `job_stop` の案内を続けます。
 
 ```text
-too many running commands (16/16, --max-exec); wait for one to finish, or stop a background job with job_stop: job-3 (make test)
+too many running commands (16/16, --max-exec); wait for one to finish, or stop a background job with job_stop: job-0123456789abcdef0123456789abcdef-3 (make test)
 ```
 
 括弧内の 2 つの数は、実行中の件数と `--max-exec` の値です。  
@@ -511,7 +521,7 @@ stateDiagram-v2
 
 Figure: ジョブの状態遷移
 
-- ジョブ ID は `job-1`、`job-2` のように `backscratcher` プロセスごとに連番で採番します。
+- ジョブ ID は接続先のジョブ管理開始時に生成する 128 ビットの乱数 (16 進数 32 桁) と連番を含みます。`job_start` が返した `id` 全体を使います。再接続後は `job_list` で確認します。旧形式の ID は使えません。連番を切り出すスクリプトを修正し、接続先も更新してください。
 - 入出力方式はパイプ接続 (既定) と疑似端末接続 (`pty: true`) の 2 種類です。
 - 標準出力と標準エラーは単一ストリームに統合し、UTF-8 変換後に保持します (`offset` や `output_bytes` は変換後 UTF-8 のバイト数です)。
 - 出力リング バッファーは直近の少なくとも `--max-output` の 4 倍 (既定 256 KiB) を保持し、それを超えた古い出力から破棄します。
@@ -526,7 +536,7 @@ Figure: ジョブの状態遷移
 疑似端末のジョブを含み、終了済みジョブは数えません。
 
 ```text
-too many running jobs (32/32, --max-jobs); stop one with job_stop: job-3 (make test), job-7 (tail -f /var/log/syslog)
+too many running jobs (32/32, --max-jobs); stop one with job_stop: job-0123456789abcdef0123456789abcdef-3 (make test), job-0123456789abcdef0123456789abcdef-7 (tail -f /var/log/syslog)
 ```
 
 括弧内の 2 つの数は、実行中の件数と `--max-jobs` の値です。  
@@ -609,7 +619,7 @@ Table: job_read の出力
 `offset` と `max_bytes` は無視され、`wait_sec`、`until`、`idle_ms` の待機完了時点の画面と累積バイト数 (`next_offset`) を返します (`pty` 以外のジョブではエラーになります)。
 
 ```json
-{"id": "job-3", "screen": true, "wait_sec": 5, "idle_ms": 500}
+{"id": "job-0123456789abcdef0123456789abcdef-3", "screen": true, "wait_sec": 5, "idle_ms": 500}
 ```
 
 ### job_write
@@ -660,11 +670,11 @@ the process did not read its input within 10s; the rest is written in the backgr
 `pty` ジョブでは制御キーを文字コードとして送信します (Ctrl-C は `\u0003`、Ctrl-D は `\u0004`、Esc は `\u001b`、上矢印は `\u001b[A`)。
 
 ```json
-{"id": "job-3", "input": "y\n"}
+{"id": "job-0123456789abcdef0123456789abcdef-3", "input": "y\n"}
 ```
 
 ```json
-{"id": "job-4", "input": "\u0003"}
+{"id": "job-0123456789abcdef0123456789abcdef-4", "input": "\u0003"}
 ```
 
 ### job_stop
@@ -1518,8 +1528,9 @@ Table: search_find の引数
 | `exclude_dirs` | string[] | | 追加で除外するディレクトリ名 (既定の `.git`、`.hg`、`.svn` に加える。`[]` は何も除外しない。規則は [検索](#検索) の「exclude_dirs の規則」の表を参照) |
 | `gitignore` | boolean | | `.gitignore` 対象を除外する (省略時は `true`) |
 | `details` | boolean | | `true` のとき `entries` を返し、`paths` は空の配列にする (省略時は `false`) |
-| `sort` | string | | `path` (既定、走査順) または `mtime` (更新日時の新しい順、最大 10 万件まで収集してソート) |
+| `sort` | string | | `path` (既定、走査順) または `mtime` (更新日時の新しい順、走査順で先頭の 10 万件が対象) |
 | `max_results` | integer | | 最大取得件数 (省略時は `1000`、上限は `10000`。超えるとエラー) |
+| `cursor` | string | | 前回の `next_cursor`。0 以外の `offset` と併用不可 |
 | `offset` | integer | | 読み飛ばす件数 (`mtime` ソート時はソート後の位置。前回の `next_offset` を渡すと続きを返す) |
 
 Table: search_find の出力
@@ -1529,10 +1540,14 @@ Table: search_find の出力
 | `paths` | string[] | 一致したパスの配列 (`path` 自体は含めない)。`details: true` のときは空の配列 |
 | `entries` | object[] | `details: true` のときの一致項目 (`path`、`type`、`size`、`mode`、`mod_time`)。書式は [`fs_list`](#fs_list) の項目と同じで、`name` の代わりに `path` (`paths` と同じ表記)。情報を読めなかった項目は含めず `skipped` に数える。省略時と `false` では出力しない |
 | `skipped` | integer | 読み取れなかった項目数 (`details: true` では、情報を読めなかった一致項目も含む) |
-| `truncated` | boolean | `max_results`、出力の上限、または `mtime` ソート時の 10 万件上限で打ち切った場合に `true`。`details` の有無で変わらない |
-| `next_offset` | integer | `max_results` または出力の上限で打ち切った場合の続きの位置。`details` の有無で変わらない |
+| `truncated` | boolean | `max_results`、出力の上限、または `mtime` ソート時の 10 万件上限で打ち切った場合に `true` |
+| `page_limit_reason` | string | 件数 (`items`) または出力量 (`bytes`) |
+| `next_cursor` | string | 同じ条件で続けるための値 |
+| `cursor_warning` | string | 再開点の変化を検出すると `position_changed` |
+| `candidates_truncated` | boolean | `mtime` で 10 万件を超える候補を除外した場合に `true` |
+| `next_offset` | integer | `max_results` または出力の上限で打ち切った場合の続きの位置 |
 
-`details: true` のとき、並べ替え、`max_results`、`offset`、`truncated`、`next_offset` は `details` を省いたときと同じです。出力のバイト数の上限は `entries` に適用します。
+`details: true` のときも並べ替えと件数の上限は同じです。出力のバイト数の上限を `entries` に適用するため、続きの位置が変わる場合があります。
 
 ## 差分の確認
 
@@ -1548,6 +1563,7 @@ Table: fs_manifest の引数
 | `include` | string | | 対象ファイルの [glob](#glob) |
 | `exclude_dirs` | string[] | | 追加で除外するディレクトリ名 (既定の `.git`、`.hg`、`.svn` に加える。`[]` は何も除外しない。規則は [検索](#検索) の「exclude_dirs の規則」の表を参照) |
 | `max_files` | integer | | 最大取得件数。ファイル、ディレクトリ、シンボリック リンク、`others` の項目を合わせて数える (`include` を指定した場合はファイルだけ)。省略時は `2000`、上限は `20000`。超えるとエラー |
+| `cursor` | string | | 前回の `next_cursor`。0 以外の `offset` と併用不可 |
 | `offset` | integer | | 読み飛ばす件数。`max_files` と同じく数える (前回の `next_offset` を渡すと続きを返す) |
 
 Table: fs_manifest の出力
@@ -1561,6 +1577,9 @@ Table: fs_manifest の出力
 | `others` | string[] | 基準ディレクトリより下の、通常のファイル、ディレクトリ、シンボリック リンクのどれでもない項目 (FIFO、ソケット、デバイス、Windows のジャンクション) の、基準ディレクトリからの相対パス (常に `/` 区切り) |
 | `skipped` | integer | 読み取れなかった項目数 |
 | `truncated` | boolean | `max_files` または出力の上限で打ち切った場合に `true` |
+| `page_limit_reason` | string | 件数 (`items`) または出力量 (`bytes`) |
+| `next_cursor` | string | 同じ条件で続けるための値 |
+| `cursor_warning` | string | 再開点の変化を検出すると `position_changed` |
 | `next_offset` | integer | 打ち切った場合の続きの位置 |
 
 走査で入ったディレクトリは `dirs` に、たどらずに読み取ったシンボリック リンクは `links` に入ります。  
@@ -1675,6 +1694,7 @@ Table: sys_get_info の出力
 | `pid`、`executable` | integer、string | `backscratcher` のプロセス ID と実行ファイル パス |
 | `version`、`go_version` | string | `backscratcher` のバージョンとビルド時の Go バージョン |
 | `tool_groups` | string[] | 公開中のツール グループ一覧 |
+| `capabilities` | object | 接続先でのツール別の公開状態と条件 |
 | `restrictions` | string[] | 適用中の制限一覧 (`項目: 値`、制限がない場合は省略) |
 | `deny_private` | boolean | `--deny-private` が有効なときだけ `true`。無効なときはこのキーはない |
 | `permit_proxy`、`proxy_url_file` | boolean、string | クライアント経由 HTTP プロキシの有効状態と認証 URL ファイルのパス |
@@ -2656,6 +2676,7 @@ Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 |---|---|---|
+| カーソル、件数と出力量の境界、公開状態 | 検証済 | 自動テスト (WSL, Oracle Linux 8.10, amd64, glibc 2.28, Go 1.27.5) |
 | Linux での上記すべてのツールと項目 | 検証済 | CI (`ubuntu-latest` (amd64)、`ubuntu-24.04-arm` (arm64)、glibc、Go 1.27.5) および自動テスト (`go test -race ./internal/tools ./internal/server`) |
 | OS 共通の処理 (`fs_diff`、`archive_list`、`archive_read`、`log_read_file`、`fs_read` の `tail_lines`、`fs_edit` の `diff`、一覧の分割) の Windows と macOS での動作 | 検証済 | CI (`windows-latest` (Windows Server 2025)、`macos-latest` (arm64)、`macos-26-intel` (amd64)、Go 1.27.5) |
 | Windows の `net_list_connections`、`net_get_config`、`proc_inspect`、`sys_get_info` のホスト情報、`proc_list` の `cpu_time_ms`・`threads`・`vsz_bytes` | 検証済 | CI (`windows-latest` (Windows Server 2025)、Go 1.27.5) |

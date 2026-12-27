@@ -16,6 +16,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/hondarer/backscratcher-mcp/internal/cmdline"
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/session"
 	"github.com/hondarer/backscratcher-mcp/internal/version"
 )
@@ -29,7 +30,7 @@ const (
 	exitInterrupted = cmdline.ExitInterrupted // interrupted; the call was cancelled on the target
 )
 
-const callUsage = `usage: backscratcher call TOOL [--session NAME]... [--json FILE] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
+const callUsage = `usage: backscratcher call TOOL [--session NAME]... [--json FILE] [--json-errors] [--quiet] [--pretty] [--field KEY] [KEY=VALUE | KEY:=JSON ...]
 
 Call a tool of a running backscratcher session (see backscratcher session --help) and print the
 tool's JSON result on one line. TOOL comes first, so that agent permission rules can allow
@@ -68,7 +69,9 @@ result is a JSON string), and a session that failed has {"error": "..."}. --pret
 whole object and --field KEY applies to each session's value (strings are JSON strings with no
 added newline).
 
-Progress and log messages go to standard error unless --quiet. Ctrl+C cancels the call on the
+--json-errors suppresses progress and logs. A failure writes one JSON line with error, code
+and retry to standard error. Individual failures after multi-session dispatch stay on stdout.
+Progress and log messages go to standard error unless --quiet or --json-errors. Ctrl+C cancels the call on the
 target.
 
 Arguments are checked against the whole input schema of the tool before it is called.
@@ -104,9 +107,9 @@ the connection was lost.
 
 // Call runs backscratcher call and returns the exit code.
 func Call(args []string, cio cmdline.IO) int {
-	stdin, stdout, stderr := cio.Stdin, cio.Stdout, cio.Stderr
 	fs := cmdline.NewFlags("backscratcher call", callUsage)
 	fs.Interleave = true
+	structured := fs.Bool("json-errors", false, "emit structured error, code and retry fields and suppress progress")
 	var sessions sessionList
 	fs.Var(&sessions, "session", "session name (default: $BACKSCRATCHER_SESSION or \"default\"); repeat for several sessions (read-only tools only)")
 	jsonFile := fs.String("json", "", "read the arguments as a JSON object from FILE (\"-\": standard input)")
@@ -115,7 +118,7 @@ func Call(args []string, cio cmdline.IO) int {
 	field := fs.String("field", "", "print only this top-level key of the structured result")
 	switch {
 	case len(args) > 0 && cmdline.IsHelp(args[0]):
-		fs.PrintHelp(stdout)
+		fs.PrintHelp(cio.Stdout)
 		return exitOK
 	case len(args) == 0:
 		return fs.Fail(cio, "TOOL is required")
@@ -123,21 +126,81 @@ func Call(args []string, cio cmdline.IO) int {
 		return fs.Fail(cio, "TOOL must come first")
 	}
 	tool := args[0]
+	stderr := cio.Stderr
+	var capture strings.Builder
+	cio.Stderr = &capture
 	pairs, code, ok := fs.Parse(args[1:], cio)
-	if !ok {
+	if !ok && code == exitUsage {
+		// A bad flag may precede --json-errors. Let the same parser consume
+		// the remaining options, discarding any further diagnostics. The
+		// interleaved parser already separated the positional tail after --.
+		for rest := fs.Args(); len(rest) > 0; rest = fs.Args() {
+			fs.Parse(rest, cmdline.IO{Stdout: io.Discard, Stderr: io.Discard})
+			if len(fs.Args()) >= len(rest) {
+				break
+			}
+		}
+	}
+	var detail *callError
+	if *structured {
+		detail = &callError{}
+		*quiet = true
+	} else {
+		cio.Stderr = stderr
+		if capture.Len() > 0 {
+			fmt.Fprint(stderr, capture.String())
+		}
+	}
+	if ok {
+		code = runCall(cio, tool, sessions, pairs, *jsonFile, *quiet, *pretty, *field, detail)
+	}
+	if detail == nil {
 		return code
 	}
+	if code != exitOK && (capture.Len() != 0 || code != exitToolError || detail.Code != "") {
+		detail.Error = strings.TrimSpace(capture.String())
+		if code == exitUsage {
+			detail.Error, _, _ = strings.Cut(detail.Error, "\n")
+		}
+		if detail.Error == "" {
+			detail.Error = "the tool reported an error"
+		}
+		if detail.Code == "" {
+			detail.Info = defaultCause(code)
+		}
+		_ = encodeJSON(stderr, detail, false)
+	}
+	return code
+}
 
+type callError struct {
+	failure.Info
+	Error    string               `json:"error"`
+	Sessions map[string]callError `json:"sessions,omitempty"`
+}
+
+func defaultCause(code int) failure.Info {
+	if code == exitUsage {
+		return failure.Reject(failure.Invalid)
+	}
+	if code == exitSession {
+		return failure.Uncertain(failure.Disconnected)
+	}
+	return failure.Uncertain(failure.Unknown)
+}
+
+func runCall(cio cmdline.IO, tool string, sessions sessionList, pairs []string, jsonFile string, quiet, pretty bool, field string, detail *callError) int {
+	stdin, stdout, stderr := cio.Stdin, cio.Stdout, cio.Stderr
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if len(sessions) > 1 {
-		return callMulti(ctx, cio, tool, sessions, pairs, *jsonFile, *quiet, *pretty, *field)
+		return callMulti(ctx, cio, tool, sessions, pairs, jsonFile, quiet, pretty, field, detail)
 	}
 	name := ""
 	if len(sessions) == 1 {
 		name = sessions[0]
 	}
-	cs, code := connect(ctx, session.Name(name), *quiet, stderr)
+	cs, code := connect(ctx, session.Name(name), quiet, stderr)
 	if cs == nil {
 		return code
 	}
@@ -145,26 +208,35 @@ func Call(args []string, cio cmdline.IO) int {
 
 	t, err := findTool(ctx, cs, tool)
 	if err != nil {
+		if detail != nil {
+			detail.Info = reportCause(err)
+		}
 		return report(stderr, err)
 	}
 	s, err := parseSchema(t.InputSchema)
 	if err != nil {
+		if detail != nil {
+			detail.Info = failure.Uncertain(failure.Unknown)
+		}
 		fmt.Fprintf(stderr, "backscratcher call: input schema of %s: %v\n", tool, err)
 		return exitSession
 	}
 	var base map[string]any
-	if *jsonFile != "" {
-		if base, err = readArgsFile(*jsonFile, func() ([]byte, error) { return io.ReadAll(stdin) }); err != nil {
+	if jsonFile != "" {
+		if base, err = readArgsFile(jsonFile, func() ([]byte, error) { return io.ReadAll(stdin) }); err != nil {
 			fmt.Fprintf(stderr, "backscratcher call: %v\n", err)
 			return exitUsage
 		}
 	}
 	readStdin := func() ([]byte, error) { return io.ReadAll(stdin) }
-	if *jsonFile == "-" {
+	if jsonFile == "-" {
 		readStdin = nil
 	}
 	callArgs, hints, err := buildArgsHints(s, base, pairs, os.ReadFile, readStdin)
 	if err == nil {
+		if detail != nil {
+			hints = nil
+		}
 		for _, h := range hints {
 			fmt.Fprintf(stderr, "backscratcher call %s: %s\n", tool, h)
 		}
@@ -176,7 +248,7 @@ func Call(args []string, cio cmdline.IO) int {
 	}
 
 	params := &mcp.CallToolParams{Name: tool, Arguments: callArgs}
-	if !*quiet {
+	if !quiet {
 		params.SetProgressToken("backscratcher-call")
 	}
 	res, err := cs.CallTool(ctx, params)
@@ -185,9 +257,15 @@ func Call(args []string, cio cmdline.IO) int {
 		return exitInterrupted
 	}
 	if err != nil {
+		if detail != nil {
+			detail.Info = reportCause(err)
+		}
 		return report(stderr, err)
 	}
 	if res.IsError {
+		if detail != nil {
+			detail.Info = failure.Result(res)
+		}
 		for _, c := range res.Content {
 			if tc, ok := c.(*mcp.TextContent); ok {
 				fmt.Fprintln(stderr, tc.Text)
@@ -195,14 +273,14 @@ func Call(args []string, cio cmdline.IO) int {
 		}
 		return exitToolError
 	}
-	if *field != "" {
-		if err := printField(stdout, res, *field, *pretty); err != nil {
+	if field != "" {
+		if err := printField(stdout, res, field, pretty); err != nil {
 			fmt.Fprintf(stderr, "backscratcher call %s: %v\n", tool, err)
 			return exitToolError
 		}
 		return exitOK
 	}
-	if err := printResult(stdout, res, *pretty); err != nil {
+	if err := printResult(stdout, res, pretty); err != nil {
 		fmt.Fprintf(stderr, "backscratcher call: %v\n", err)
 		return exitToolError
 	}
@@ -441,4 +519,12 @@ func firstSentence(s string) string {
 		return s[:i+1]
 	}
 	return s
+}
+
+func reportCause(err error) failure.Info {
+	var usage *usageError
+	if errors.As(err, &usage) {
+		return failure.Reject(failure.Unknown)
+	}
+	return failure.Cause(err)
 }

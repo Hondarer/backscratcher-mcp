@@ -40,10 +40,11 @@ type ListenerProcess struct {
 
 // NetListListenersOutput is the output of net_list_listeners.
 type NetListListenersOutput struct {
-	Listeners  []Listener `json:"listeners"`
-	Note       string     `json:"note,omitempty"`
-	Truncated  bool       `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
-	NextOffset int        `json:"next_offset,omitempty" jsonschema:"offset of the first listener not returned (only when truncated)"`
+	Listeners       []Listener `json:"listeners"`
+	Note            string     `json:"note,omitempty"`
+	PageLimitReason string     `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool       `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
+	NextOffset      int        `json:"next_offset,omitempty" jsonschema:"offset of the first listener not returned (only when truncated)"`
 }
 
 func (d *Deps) netListListeners(ctx context.Context, _ *mcp.CallToolRequest, in NetListListenersInput) (*mcp.CallToolResult, NetListListenersOutput, error) {
@@ -72,7 +73,7 @@ func (d *Deps) netListListeners(ctx context.Context, _ *mcp.CallToolRequest, in 
 		}
 		return strings.Compare(a.Protocol+a.Address, b.Protocol+b.Address)
 	})
-	out.Listeners, out.Truncated, out.NextOffset = pageSlice(out.Listeners, in.Offset, 0, d.Cfg.MaxOutputBytes)
+	out.Listeners, out.Truncated, out.NextOffset, out.PageLimitReason = pageSlice(out.Listeners, in.Offset, 0, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }
 
@@ -122,10 +123,11 @@ func (cur IfStats) withRates(prev IfStats, elapsed time.Duration) IfStats {
 
 // NetListInterfacesOutput is the output of net_list_interfaces.
 type NetListInterfacesOutput struct {
-	Interfaces []Interface `json:"interfaces"`
-	SampledMS  int64       `json:"sampled_ms,omitempty" jsonschema:"measured time between the two counter reads (with sample_ms)"`
-	Truncated  bool        `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
-	NextOffset int         `json:"next_offset,omitempty" jsonschema:"offset of the first interface not returned (only when truncated)"`
+	Interfaces      []Interface `json:"interfaces"`
+	SampledMS       int64       `json:"sampled_ms,omitempty" jsonschema:"measured time between the two counter reads (with sample_ms)"`
+	PageLimitReason string      `json:"page_limit_reason,omitempty" jsonschema:"items or bytes when the page was cut"`
+	Truncated       bool        `json:"truncated,omitempty" jsonschema:"stopped at the output limit; continue with offset=next_offset"`
+	NextOffset      int         `json:"next_offset,omitempty" jsonschema:"offset of the first interface not returned (only when truncated)"`
 }
 
 // NetListInterfacesInput is the input of net_list_interfaces.
@@ -173,6 +175,6 @@ func (d *Deps) netListInterfaces(ctx context.Context, _ *mcp.CallToolRequest, in
 		}
 		out.Interfaces = append(out.Interfaces, it)
 	}
-	out.Interfaces, out.Truncated, out.NextOffset = pageSlice(out.Interfaces, in.Offset, 0, d.Cfg.MaxOutputBytes)
+	out.Interfaces, out.Truncated, out.NextOffset, out.PageLimitReason = pageSlice(out.Interfaces, in.Offset, 0, d.Cfg.MaxOutputBytes)
 	return nil, out, nil
 }

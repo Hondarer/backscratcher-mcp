@@ -14,6 +14,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // jobMu guards jobHandle. StartOutsideJob holds it across the limit change and the
@@ -136,7 +138,7 @@ func setupProcess(cmd *exec.Cmd, sharedConsole bool) {
 // Signal terminates pid; only "kill" is supported on Windows.
 func Signal(pid int, name string) error {
 	if name != "kill" {
-		return fmt.Errorf("signal %q is not supported on Windows (only kill)", name)
+		return failure.Errorf(failure.Unsupported, "signal %q is not supported on Windows (only kill)", name)
 	}
 	_, err := terminate(uint32(pid))
 	return err
@@ -154,7 +156,7 @@ func Signal(pid int, name string) error {
 // A few passes catch children started while the tree is being terminated.
 func SignalGroup(pid int, name string) error {
 	if name != "kill" {
-		return fmt.Errorf("signal %q is not supported on Windows (only kill)", name)
+		return failure.Errorf(failure.Unsupported, "signal %q is not supported on Windows (only kill)", name)
 	}
 	_, err := KillTree(pid)
 	return err

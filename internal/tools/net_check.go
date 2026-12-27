@@ -4,8 +4,6 @@ import (
 	"cmp"
 	"context"
 	"crypto/tls"
-	"errors"
-	"fmt"
 	"net"
 	"net/url"
 	"strconv"
@@ -14,6 +12,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 )
 
 // ---- net_check ----
@@ -70,10 +70,10 @@ type NetCheckOutput struct {
 
 func (d *Deps) netCheck(ctx context.Context, _ *mcp.CallToolRequest, in NetCheckInput) (*mcp.CallToolResult, NetCheckOutput, error) {
 	if len(in.Targets) == 0 {
-		return nil, NetCheckOutput{}, errors.New("targets is required")
+		return nil, NetCheckOutput{}, failure.Errorf(failure.Invalid, "targets is required")
 	}
 	if len(in.Targets) > 100 {
-		return nil, NetCheckOutput{}, errors.New("at most 100 targets")
+		return nil, NetCheckOutput{}, failure.Errorf(failure.Invalid, "at most 100 targets")
 	}
 	timeout, err := d.Cfg.TimeoutArg("timeout_ms", in.TimeoutMs, time.Millisecond, 5*time.Second)
 	if err != nil {
@@ -113,7 +113,7 @@ func (d *Deps) netCheck(ctx context.Context, _ *mcp.CallToolRequest, in NetCheck
 		return nil, NetCheckOutput{}, err
 	}
 	if in.TLSChain && !useTLS {
-		return nil, NetCheckOutput{}, errors.New("tls_chain requires tls: true")
+		return nil, NetCheckOutput{}, failure.Errorf(failure.Invalid, "tls_chain requires tls: true")
 	}
 	var tlsConf *tls.Config
 	if useTLS {
@@ -236,7 +236,7 @@ func parseTarget(t string) (host string, port int, isTLS bool, err error) {
 		n, err := strconv.Atoi(p)
 		if err != nil {
 			if n, err = net.LookupPort("tcp", p); err != nil {
-				return "", 0, false, fmt.Errorf("bad port %q", p)
+				return "", 0, false, failure.Errorf(failure.Invalid, "bad port %q", p)
 			}
 		}
 		return h, n, false, nil

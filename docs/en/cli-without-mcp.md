@@ -9,9 +9,19 @@ With `backscratcher session start` running on the local machine, the agent calls
 ```bash
 backscratcher session start --detach -- ssh -T target /tmp/backscratcher-1000/backscratcher --mcp
 backscratcher tools
-backscratcher call exec_run command='uname -a'
+backscratcher call sys_get_info
 backscratcher session stop
 ```
+
+For examples with `exec_run` or jobs, open a separate session with `--allow-write` on the target only when authorized to run commands.
+
+```bash
+backscratcher session start --detach --session dev -- ssh -T target /tmp/backscratcher-1000/backscratcher --mcp --allow-write
+backscratcher call exec_run --session dev command='uname -a'
+backscratcher session stop --session dev
+```
+
+Use `backscratcher call sys_get_info --json-errors` for scripts. Check both the exit status and the [error classification](reference.md).
 
 > [!IMPORTANT]
 > Before using it, confirm that your organization's policy allows operating the target through shell commands. A rule that forbids MCP may mean "agents must not operate other machines" rather than just "no MCP servers". In that case this method also goes against the rule.
@@ -111,7 +121,7 @@ With `--detach`, the detached session is started with the content the profile ha
 ```bash
 backscratcher tools                        # tool names and the first sentence of each description
 backscratcher tools --instructions         # target OS, shell, encodings, limits and enabled features
-backscratcher tools --schema exec_run      # full description and input schema (JSON)
+backscratcher tools --schema fs_read      # full description and input schema (JSON)
 backscratcher call help_get topic=commands # detailed help from the target
 ```
 
@@ -277,7 +287,7 @@ Give each target a name and select it with `--session` or `BACKSCRATCHER_SESSION
 backscratcher session start --detach --session web -- ssh -T web /tmp/backscratcher-1000/backscratcher --mcp
 backscratcher session start --detach --session db -- ssh -T db /tmp/backscratcher-1000/backscratcher --mcp
 backscratcher call fs_read --session web path=/etc/hosts
-BACKSCRATCHER_SESSION=db backscratcher call exec_run command=uptime
+BACKSCRATCHER_SESSION=db backscratcher call sys_get_info
 ```
 
 Names consist of 1 to 32 letters, digits, `.`, `_` or `-`.
@@ -446,6 +456,7 @@ Table: Verified scope
 
 | Target | Status | Method and environment |
 | --- | --- | --- |
+| Single and multiple sessions with `--json-errors` | Verified | Automated tests (WSL, Oracle Linux 8.10, amd64, glibc 2.28, Go 1.27.5) |
 | Argument conversion, starting a session, status, list and stop, rejecting a second session with the same name, cleaning up a leftover socket, checking directory permissions, `--idle-timeout`, `--detach` (including the log on failure), confirmation (approval, decline and withdrawal in the terminal, refusal without a terminal, not passing answers from clients), concurrent calls and progress routing, cancellation (interrupt and process end), target disconnection, `--finish-on-eof`, exit codes | Verified | Automated tests. CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL, Oracle Linux 8.10, go1.27.4, including `-race`) |
 | `session logs` (the log after the session ends, `--previous`, `--tail` and `--follow`), renaming `NAME.log` to `NAME.log.1`, the hint on `call`, `status`, `stop` and `tools` for a session that is not running, and `log` in the state JSON | Verified | Automated tests (`internal/session`, `internal/cli`). CI (GitHub Actions `ubuntu-latest`, `ubuntu-24.04-arm` (arm64 Linux), `windows-latest` (Windows Server 2025), `macos-latest` (`macos-26-arm64`, arm64), `macos-26-intel` (amd64 macOS)) and Linux (WSL, amd64, Go 1.27.3, including `-race`) |
 | Use by agents (no MCP, `backscratcher-cli` skill): starting with `--detach`, `tools`, `exec_run`, `fs_write` and `fs_read`, `job_start` and `job_read`, `transfer_push`, `session stop` | Verified | Local machine: Linux (WSL, Oracle Linux 8.10, OpenSSH 8.0p1); target: an Oracle Linux 10.2 container (Podman 4.9.4, OpenSSH 9.9p1, `ssh -T`). Claude Code 2.1.326, GitHub Copilot CLI 1.0.112, Codex CLI 0.169.0 (sandbox `workspace-write`; all steps in one shell call), Grok 1.0.77, each allowed to run `backscratcher` only; agy 1.5.10 (with `--dangerously-skip-permissions`, which skips all approvals) |

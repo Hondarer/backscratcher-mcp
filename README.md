@@ -112,7 +112,7 @@ Table: Supported configurations
 
 ### Tools
 
-The target is read-only by default. Tools that modify the target (`exec_run`, `fs_write`, `fs_edit`, `transfer_push`, and others) are exposed only when the target runs with `--allow-write`.
+The target is read-only by default. Tools that modify the target (`exec_run`, `fs_write`, `fs_edit`, and others) are exposed only when the target runs with `--allow-write`. When transfers are enabled, the bridge offers `transfer_push` with `dry_run=true` even on read-only targets. `would-send` predicts a difference. Actual writes require permission.
 
 Table: Tools provided
 
@@ -340,7 +340,7 @@ Table: サポートされる構成
 
 ### ツール
 
-接続先は既定で読み取り専用です。接続先を変更するツール (`exec_run`、`fs_write`、`fs_edit`、`transfer_push` など) は、接続先を `--allow-write` 付きで起動したときだけ公開します。
+接続先は既定で読み取り専用です。接続先を変更するツール (`exec_run`、`fs_write`、`fs_edit` など) は、接続先を `--allow-write` 付きで起動したときだけ公開します。転送が有効なら、読み取り専用でも bridge の `transfer_push` で `dry_run=true` を使えます。`would-send` は差分の予測です。実際の書き込みには許可が必要です。
 
 Table: 提供するツール
 

@@ -20,6 +20,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/limit"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
@@ -112,7 +113,7 @@ func (d *Deps) readOpenFile(ctx context.Context, f *os.File, info fs.FileInfo, i
 		err = d.readText(ctx, f, in, &out)
 	case "base64":
 		if in.Charset != "" {
-			return FsReadOutput{}, errors.New("charset applies to content_encoding text only")
+			return FsReadOutput{}, failure.Errorf(failure.Invalid, "charset applies to content_encoding text only")
 		}
 		// The budget and the redaction screening apply however the call arrived (directly, through
 		// a bridge or through a session): file transfers use their own channel stream instead.
@@ -137,7 +138,7 @@ func resolveReadOffset(f *os.File, size int64, in *FsReadInput) error {
 		return nil
 	}
 	if in.LineStart > 0 {
-		return errors.New("offset: a negative offset cannot be combined with line_start")
+		return failure.Errorf(failure.Invalid, "offset: a negative offset cannot be combined with line_start")
 	}
 	if size == 0 {
 		// An empty file reports size 0 and has nothing to read. A file such as
@@ -146,7 +147,7 @@ func resolveReadOffset(f *os.File, size int64, in *FsReadInput) error {
 		var b [1]byte
 		n, err := f.ReadAt(b[:], 0)
 		if n > 0 {
-			return errors.New("offset: a negative offset needs a file that reports its size")
+			return failure.Errorf(failure.Invalid, "offset: a negative offset needs a file that reports its size")
 		}
 		if err != nil && !errors.Is(err, io.EOF) {
 			return err
@@ -189,7 +190,7 @@ func (d *Deps) readText(ctx context.Context, f *os.File, in FsReadInput, out *Fs
 	out.BOM = skip > 0
 	out.bom = head[:skip]
 	if in.LineNumbers && in.LineStart <= 0 && in.TailLines <= 0 {
-		return errors.New("line_numbers requires line_start or tail_lines (use line_start: 1 to read from the beginning)")
+		return failure.Errorf(failure.Invalid, "line_numbers requires line_start or tail_lines (use line_start: 1 to read from the beginning)")
 	}
 	if in.TailLines > 0 {
 		err = d.readTail(ctx, f, int64(skip), ch, in, out)
@@ -295,11 +296,11 @@ func (d *Deps) checkReadArgs(in FsReadInput, enc string) error {
 	case in.TailLines == 0:
 		return nil
 	case enc != "text":
-		return errors.New("tail_lines applies to content_encoding text only")
+		return failure.Errorf(failure.Invalid, "tail_lines applies to content_encoding text only")
 	case in.LineStart != 0:
-		return errors.New("tail_lines cannot be combined with line_start")
+		return failure.Errorf(failure.Invalid, "tail_lines cannot be combined with line_start")
 	case in.Offset != 0:
-		return errors.New("tail_lines cannot be combined with offset")
+		return failure.Errorf(failure.Invalid, "tail_lines cannot be combined with offset")
 	}
 	return nil
 }
@@ -579,10 +580,10 @@ func charTooWide(f *os.File, enc textenc.Encoding, start int64, maxBytes, outLim
 		// A read of w bytes ends the file when fewer than w bytes are there.
 		_, consumed, _ := enc.DecodePrefix(window[:min(w, have)], outLimit, have < w)
 		if consumed > 0 {
-			return fmt.Errorf("max_bytes %d is too small for the character at offset %d (%d bytes); use at least %d", maxBytes, start, min(w, have), w)
+			return failure.Errorf(failure.Limit, "max_bytes %d is too small for the character at offset %d (%d bytes); use at least %d", maxBytes, start, min(w, have), w)
 		}
 	}
-	return fmt.Errorf("max_bytes %d is too small for the character at offset %d", maxBytes, start)
+	return failure.Errorf(failure.Limit, "max_bytes %d is too small for the character at offset %d", maxBytes, start)
 }
 
 // hashParts is the SHA-256 of the concatenation of parts, as lowercase hex.
@@ -605,7 +606,7 @@ func (d *Deps) readBase64(f *os.File, in FsReadInput, n int, out *FsReadOutput, 
 		return err
 	}
 	if screen && d.Policy.Redacting() && d.Policy.RedactString(string(buf[:k])) != string(buf[:k]) {
-		return errors.New("policy: the content matches a redaction pattern (--redact), so it cannot be read as base64; read it as text to get it masked")
+		return failure.Errorf(failure.Denied, "policy: the content matches a redaction pattern (--redact), so it cannot be read as base64; read it as text to get it masked")
 	}
 	out.Content = base64.StdEncoding.EncodeToString(buf[:k])
 	out.NextOffset = in.Offset + int64(k)

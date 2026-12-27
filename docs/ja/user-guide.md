@@ -522,6 +522,33 @@ npx @modelcontextprotocol/inspector ssh -T hop1 ssh -T target /tmp/backscratcher
 
 エージェントに「backscratcher の sys_get_info を呼び出して、接続先の OS とホスト名を教えて」と指示し、接続先のホスト名が返ることを確認してください。
 
+## 用途別の接続プロファイル
+
+ホスト名 `target` と `/path/to/backscratcher` を実際の値に置き換えます。保存先と権限は [プロファイルの説明](client.md) を参照してください。`command` は `--mcp` まで、接続先の引数は `target` に書きます。
+
+### 閲覧と検索
+
+転送に必要な `fs_manifest` を公開しないため、bridge に `--no-transfer` を指定します。
+
+```json
+{
+  "command": ["ssh", "-T", "target", "/path/to/backscratcher", "--mcp"],
+  "bridge": ["--no-transfer"],
+  "target": ["--tools", "fs_read,search_grep,fs_list,search_find,fs_stat"]
+}
+```
+
+### 開発 (編集とコマンド実行)
+
+```json
+{
+  "command": ["ssh", "-T", "target", "/path/to/backscratcher", "--mcp"],
+  "target": ["--allow-write", "--tools", "files,search,exec_run,job_start,job_read,job_list,job_write,job_stop"]
+}
+```
+
+開発用はファイルの変更・削除と接続ユーザーの権限での実行を許します。ツールの選択は起動したプログラムの動作を制限しません。`help_get`、`sys_get_info`、`batch_call` は常に公開されます。ほかの公開名は OS と設定で変わり、bridge は転送などのツールを追加します。`backscratcher tools` で確認してください。
+
 ## 使い方
 
 エージェントは初期化応答の案内 (`instructions`)、各ツールの説明、`help_get` ツールを参照して自律的にツールを選択するため、利用者がツールの使い方を指示する必要はありません。
@@ -607,10 +634,10 @@ Table: 変更の例
 なお、`exec_run` で実行した場合も MCP クライアントが進捗通知に対応していれば経過時間と最終行が通知され、キャンセル時にはプロセス ツリーごと停止します。
 
 ```text
-job_start   {"command": "make -C /srv/app test"}             -> {"id": "job-1", "running": true, ...}
-job_read    {"id": "job-1", "offset": 0, "wait_sec": 20}     -> {"output": "...", "next_offset": 4096, ...}
-job_read    {"id": "job-1", "offset": 4096, "wait_sec": 20}  -> {"output": "...", "next_offset": 8192, "more": true, "status": {"running": false, "exit_code": 0}}
-job_read    {"id": "job-1", "offset": 8192, "wait_sec": 20}  -> {"output": "...", "next_offset": 9000, "more": false, "status": {"running": false, "exit_code": 0}}
+job_start   {"command": "make -C /srv/app test"}             -> {"id": "job-0123456789abcdef0123456789abcdef-1", "running": true, ...}
+job_read    {"id": "job-0123456789abcdef0123456789abcdef-1", "offset": 0, "wait_sec": 20}     -> {"output": "...", "next_offset": 4096, ...}
+job_read    {"id": "job-0123456789abcdef0123456789abcdef-1", "offset": 4096, "wait_sec": 20}  -> {"output": "...", "next_offset": 8192, "more": true, "status": {"running": false, "exit_code": 0}}
+job_read    {"id": "job-0123456789abcdef0123456789abcdef-1", "offset": 8192, "wait_sec": 20}  -> {"output": "...", "next_offset": 9000, "more": false, "status": {"running": false, "exit_code": 0}}
 ```
 
 終了したジョブでも `more: true` が返ることがあります。`status.running` が `false` で、かつ `more` が `false` になるまで、エージェントは `next_offset` を次の `offset` にして読みます。  
@@ -620,12 +647,12 @@ job_read    {"id": "job-1", "offset": 8192, "wait_sec": 20}  -> {"output": "..."
 疑似端末を要するプログラム (`sudo`、`ssh`、`python`、`psql` などの REPL) は、エージェントが `pty: true` で起動し、`job_read` の `until` でプロンプトを待ってから `job_write` で入力を送ります。
 
 ```text
-job_start  {"command": "psql -h db.internal app", "pty": true}       -> {"id": "job-2", "pty": true, ...}
-job_read   {"id": "job-2", "wait_sec": 20, "until": "Password.*: $"}  -> {"matched": true, ...}
-job_write  {"id": "job-2", "input": "********\n"}
-job_read   {"id": "job-2", "wait_sec": 20, "until": "app=> $"}        -> {"matched": true, ...}
-job_write  {"id": "job-2", "input": "select count(*) from users;\n"}
-job_read   {"id": "job-2", "wait_sec": 20, "idle_ms": 500}            -> {"output": " count \n-------\n  4213\n..."}
+job_start  {"command": "psql -h db.internal app", "pty": true}       -> {"id": "job-0123456789abcdef0123456789abcdef-2", "pty": true, ...}
+job_read   {"id": "job-0123456789abcdef0123456789abcdef-2", "wait_sec": 20, "until": "Password.*: $"}  -> {"matched": true, ...}
+job_write  {"id": "job-0123456789abcdef0123456789abcdef-2", "input": "********\n"}
+job_read   {"id": "job-0123456789abcdef0123456789abcdef-2", "wait_sec": 20, "until": "app=> $"}        -> {"matched": true, ...}
+job_write  {"id": "job-0123456789abcdef0123456789abcdef-2", "input": "select count(*) from users;\n"}
+job_read   {"id": "job-0123456789abcdef0123456789abcdef-2", "wait_sec": 20, "idle_ms": 500}            -> {"output": " count \n-------\n  4213\n..."}
 ```
 
 `job_stop` は既定でジョブを強制終了します。Linux では `signal` に `interrupt` 等を指定して終了シグナルを送ることができます。`pty` ジョブでは、Linux でも Windows でも `interrupt` で Ctrl-C を送信します。
@@ -817,6 +844,7 @@ Table: 検証済みの範囲
 
 | 対象 | 状態 | 方法と環境 |
 | --- | --- | --- |
+| 公開ツールの選択 | 検証済 | 自動テスト (WSL、Oracle Linux 8.10、amd64、glibc 2.28、Go 1.27.5) |
 | Windows 接続先への `detect.sh`、`deploy.sh` (新規配置、`up to date`、途中切断時に既存ファイル不変・`.new` 非残存)、`probe.sh` (空白と `"` を含むオプション)、ProxyJump 経由の `backscratcher session` (`sys_get_info`・`exec_run`) | 検証済 | Windows 11 (ビルド 26300.9974、amd64) Hyper-V 仮想マシン、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 (`DefaultShell` が `cmd`、Windows PowerShell、PowerShell 7.7.0 の各場合) |
 | Windows 接続先への約 13 MiB の標準入力転送 (SHA-256 一致、標準入力が遅れて届く場合) | 検証済 | Windows 11 Enterprise (ビルド 26300、amd64)、Windows PowerShell 5.1.26100、OpenSSH_for_Windows 9.5p2 |
 | Windows の接続元での `ssh -G` 確認、`HOME=%USERPROFILE%` による設定一致、先頭の `IgnoreUnknown WarnWeakCrypto` | 検証済 | Windows 11 (ビルド 26300、amd64)、Git for Windows OpenSSH_10.6p1 と OpenSSH_for_Windows 9.5p2 |

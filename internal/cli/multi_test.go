@@ -93,6 +93,16 @@ func TestCallSeveralSessions(t *testing.T) {
 	startFake(t, "b", "boom")
 	startFake(t, "c", "nohere")
 
+	mixedError := call("", "boom", "--session", "a", "--session", "b", "--json-errors", "--pretty")
+	var failures map[string]json.RawMessage
+	var item callError
+	if mixedError.code != exitToolError || mixedError.stderr != "" || json.Unmarshal([]byte(mixedError.stdout), &failures) != nil || json.Unmarshal(failures["b"], &item) != nil || item.Code != "UNKNOWN" || item.Retry != "unknown" {
+		t.Error(mixedError)
+	}
+	pre := call("", "echo", "--session", "missing1", "--session", "missing2", "--json-errors")
+	if pre.code != exitSession || pre.stdout != "" || strings.Count(pre.stderr, "\n") != 1 || json.Unmarshal([]byte(pre.stderr), &item) != nil || len(item.Sessions) != 2 {
+		t.Error(pre)
+	}
 	// Argument checks come before anything that needs a session.
 	if r := call("", "echo", "--session", "a", "--session", "a"); r.code != exitUsage || !strings.Contains(r.stderr, "twice") {
 		t.Errorf("same session twice: %+v", r)

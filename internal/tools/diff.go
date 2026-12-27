@@ -8,6 +8,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/hondarer/backscratcher-mcp/internal/failure"
 	"github.com/hondarer/backscratcher-mcp/internal/textenc"
 )
 
@@ -119,7 +120,7 @@ func loadDiffText(ctx context.Context, path string, ch textenc.Choice) (string, 
 func (d *Deps) fsDiff(ctx context.Context, _ *mcp.CallToolRequest, in FsDiffInput) (*mcp.CallToolResult, FsDiffOutput, error) {
 	out := FsDiffOutput{PathA: in.PathA, PathB: in.PathB}
 	if in.PathA == "" || in.PathB == "" {
-		return nil, out, fmt.Errorf("path_a and path_b are required")
+		return nil, out, failure.Errorf(failure.Invalid, "path_a and path_b are required")
 	}
 	ctxLines := 3 // a given 0 is no context, not an omitted argument
 	if in.ContextLines != nil {
