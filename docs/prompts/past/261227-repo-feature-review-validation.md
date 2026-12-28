@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検証記録 (validation)
-最終更新日時: 2026-12-27 19:11:44 JST
+最終更新日時: 2026-12-28 12:00:42 JST
 最終更新エージェント: Claude Code / セッション ID: bfe493cf-eb6c-446a-ba5b-9d0e90518af6
 稼働 OS: Linux (WSL)
 上流文書: `261227-repo-feature-review-overview.md`、`261227-repo-feature-review-discussion.md`、`261227-repo-feature-review-lightadr.md`、`261227-repo-feature-review-design.md`
@@ -12,7 +12,7 @@
 
 ## 対象と環境
 
-[最終仕様](261227-repo-feature-review-design.md) と [簡易 ADR](261227-repo-feature-review-lightadr.md) の 25 件を照合しました。比較元は `main` の `72663aa8` です。Linux (WSL、Oracle Linux 8.10、amd64、glibc 2.28、Intel Xeon Gold 6254、Go 1.27.5、MCP Go SDK 1.9.1) で、ローカル プロセスとプロセス内の接続を使いました。外部ホストへの接続、リモート CI の実行、配布物の更新は行っていません。
+[最終仕様](261227-repo-feature-review-design.md) と [簡易 ADR](261227-repo-feature-review-lightadr.md) の 25 件を照合しました。比較元は `main` の `72663aa8` です。Linux (WSL、Oracle Linux 8.10、amd64、glibc 2.28、Intel Xeon Gold 6254、Go 1.27.5、MCP Go SDK 1.9.1) で、ローカル プロセスとプロセス内の接続を使いました。マージ後の `main` (`4156defb`) は、[外部 CI](#外部-ci-の検証結果) でも確認しました。
 
 Table: 受入条件と確認結果
 
@@ -38,7 +38,7 @@ Table: 原因の判定と試験経路
 | --- | --- | --- | --- |
 | `INVALID_ARGUMENT` | `args.go` の範囲検査、`page_cursor.go` の条件不一致、型付きツールの引数検証 | `no` | `TestFailureCodes`、`TestBatchCallOrderAndRefusals`、`TestCallAndTools`。MCP、一括、CLI |
 | `TOOL_DISABLED` | `batch.go` で定義済みかつ現在の OS で公開対象外 | `no` | `TestBatchCallPolicyRedactAndAudit`。一括 |
-| `UNSUPPORTED_OS` | `admin_linux.go` の Windows 専用条件、OS 固有の非対応実装 | `no` | `TestCause` でラップを確認。別 OS の実行は未検証 |
+| `UNSUPPORTED_OS` | `admin_linux.go` の Windows 専用条件、OS 固有の非対応実装 | `no` | `TestCause` でラップを確認。外部 CI の Windows と macOS でも検証済み |
 | `POLICY_DENIED` | `internal/policy` のパス検査、確認拒否、転送の読み取り専用検査 | `no` | `TestBatchCallPolicyRedactAndAudit`、`TestPolicyReadOnlyRefusesChanges`、`TestRPCData`。一括、転送、JSON-RPC |
 | `RECONNECTING` | `bridge.go` で送信前に拒否、`reconnect.go` の `after` で送信後の切断を検出 | 順に `yes`、`unknown` | `TestReconnectRestoresTheConnection`。送信前は JSON-RPC、送信後は処理関数を直接検査 |
 | `DISCONNECTED` | MCP 接続終了、セッション接続失敗 | `unknown` | `TestCause`、`TestCallSeveralSessions`。共通判定、CLI |
@@ -96,7 +96,7 @@ Table: 1 回当たりの測定値
 ## 自動検査と制約
 
 - レビュー前の `go test -count=1 ./...` は 33 パッケージで検証済みです。5 パッケージにはテスト ファイルがありません。`go vet ./...`、`git diff --check`、`make check-encoding check-gofmt check-completion`、追加した Go ファイルの `gofmt -l` を確認しました。
-- Windows (amd64) と macOS (arm64) の `go build ./...` は検証済みです。両 OS での実行、今回の変更を含む外部 CI、実 SSH 経由の再接続は未検証です。補完の実行は Bash 4.4.20 で検証済みです。zsh と fish は未導入のため未検証です。
+- Windows (amd64) と macOS (arm64) の `go build ./...` は検証済みです。補完の実行は Bash 4.4.20 で検証済みです。両 OS での実行、実 SSH 経由の再接続、zsh と fish の補完は、[外部 CI](#外部-ci-の検証結果) で検証済みです。
 - `go test -race` で `internal/failure`、`tools`、`cli`、`bridge`、`server`、`session`、`jobs`、`transfer` の関連テストを実行し、8 パッケージで競合の報告はありませんでした。
 
 ## 受入前のレビューに対する回帰試験
@@ -134,7 +134,7 @@ Table: 修正と回帰試験
 
 - `go test -count=1` は、通常の名前解決の設定で、テストのある 33 パッケージすべてを検証済みです。
 - `go test -race` を、変更した `internal/failure`、`tools`、`server`、`bridge`、`session`、`cli`、`clientproxy`、`jobs`、`transfer`、`policy`、`textenc`、`forward` の全テストで実行し、競合の報告はありませんでした。`tools` は、次節の修正後に対象のテストだけを再実行しました。
-- `go vet ./...` は Linux (amd64)、Windows (amd64)、macOS (arm64) を対象に確認しました。Windows と macOS での実行、実 SSH 経由の接続、外部 CI は未検証です。
+- `go vet ./...` は Linux (amd64)、Windows (amd64)、macOS (arm64) を対象に確認しました。Windows と macOS での実行と、実 SSH 経由の接続は、[外部 CI](#外部-ci-の検証結果) で検証済みです。
 
 ### 外部の DNS に依存するテストの修正
 
@@ -144,3 +144,22 @@ Table: 修正と回帰試験
 
 - `TestSOCKSFailuresAndIPv6Bind` は 20 回の連続実行で検証済みです。1 回の実行時間は 10 秒のタイムアウトから約 0.01 秒になりました。
 - 修正後の追跡では、`forward`、`policy`、`clientproxy`、`tools` から環境の DNS への問い合わせはありませんでした。`cmd/backscratcher` の追跡は時間内に終わらず、一部が未検証です。
+
+## 外部 CI の検証結果
+
+[プル リクエスト #379](https://github.com/Hondarer/backscratcher-mcp/pull/379) と、マージ後の `main` (`4156defb`) の [CI](https://github.com/Hondarer/backscratcher-mcp/actions/runs/52119716079) で、すべてのジョブが成功しました。次の表は `main` での結果です。Go は 1.27.5 です。
+
+Table: 外部 CI の検証結果
+
+| 対象 | 状態 | 方法と環境 |
+| --- | --- | --- |
+| Linux での全テスト | 検証済 | `go test -count=1 ./...`。Ubuntu 26.04 (amd64)、Ubuntu 24.04 (arm64) |
+| Windows での全テスト | 検証済 | 同上。Windows Server 2025 (amd64) |
+| macOS での全テスト | 検証済 | 同上。macOS 26 (arm64、amd64) |
+| 競合検査 | 検証済 | `make test-race`。Ubuntu 26.04 (amd64) |
+| 補完 | 検証済 | Linux は bash、zsh、fish。macOS は bash、zsh。Windows は Git Bash、PowerShell 7、Windows PowerShell 5.1 |
+| 実 SSH 経由の再接続と `env_init` の再適用 | 検証済 | `skills` ジョブ。Ubuntu 26.04 (amd64) からコンテナーの OpenSSH サーバーへ接続し、`ssh` の強制終了後の再接続、再適用、監査ログを確認 |
+| Windows の接続先への SSH 接続と配置 | 検証済 | `ssh-windows` ジョブ。Windows Server 2025、OpenSSH 9.5。cmd、Windows PowerShell、PowerShell 7、bash の直接接続と多段接続 |
+| Windows での `doctor` のコマンド出力の表示と、環境の再適用に失敗した理由の表示 | 未検証 | `TestDoctorCommandOutput` と `TestReconnectUnapplied` は POSIX のシェルを使うため、Windows では実行しない |
+
+環境に依存するテストは、対象外の OS では実行しません。
